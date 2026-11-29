@@ -46,6 +46,25 @@ export const HIVEKIN = {
    * not a third contender, it is a random punishment.
    */
   clearOf: 10,
+  /**
+   * Whether the clearance check counts Hive towns. Section 192.
+   *
+   * **It does not, and that is a leftover rather than a rule.**
+   * `awayFromEveryone` has skipped `hivekin` since section 125, when this code
+   * placed the Hive and nobody else and the line meant "do not measure my
+   * distance from myself". Section 160 made **every** latecomer arrive through
+   * the same function, and the skip came with it -- so a Wandering Folk or
+   * Unbound arrival is placed by a rule that cannot see a Hive town at all.
+   *
+   * Section 191 measured what that is worth: the Wandering Folk land a median
+   * of **one tile** from a rival town while the check believes it has fourteen.
+   *
+   * Off is the game as measured, so this is a lever and not a correction until
+   * an arm says what it does. The arriving side never has a town of its own at
+   * this moment, so counting everybody does not reintroduce the thing the skip
+   * was written for.
+   */
+  clearOfCountsHive: false,
   /** How much open land has to be within reach of the spot to be worth it. */
   room: 8,
   /**
@@ -363,7 +382,8 @@ function groundWorth(state: GameState, x: number, y: number): number {
 function awayFromEveryone(state: GameState, x: number, y: number): number {
   let nearest = Infinity;
   for (const p of contenders(state)) {
-    if (p.faction === 'hivekin') continue;
+    // Section 192: the skip is `HIVEKIN.clearOfCountsHive`'s whole subject.
+    if (!HIVEKIN.clearOfCountsHive && p.faction === 'hivekin') continue;
     for (const c of playerCities(state, p.id)) {
       const d = Math.max(Math.abs(c.x - x), Math.abs(c.y - y));
       if (d < nearest) nearest = d;

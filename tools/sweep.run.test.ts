@@ -5,7 +5,7 @@ import type { Arm } from './sweep';
 import { rawRows, report, runSweep, seedSet } from './sweep';
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
-import { SETTLERS, applySettlerCosts } from '../src/sim/founding';
+import { HIVEKIN } from '../src/sim/hivekin';
 
 /**
  * The question this sweep is currently asking.
@@ -651,7 +651,62 @@ const buildArms = (): Arm[] => {
    * and the answer then is not a smaller price but a different lever, because
    * the threshold reading will have been wrong.
    */
-  const price = (label: string, apply: () => void): Arm => ({
+  /**
+   * Section 192: **the clearance check that cannot see a Hive town.**
+   *
+   * `arrivalSpot` wants ground `HIVEKIN.clearOf` (10) tiles from everybody and
+   * falls back to 7 and then 4. The distance comes from `awayFromEveryone`,
+   * which has skipped `hivekin` since section 125 -- when this code placed the
+   * Hive and nobody else, and the line meant *do not measure my distance from
+   * myself*. Section 160 made every latecomer arrive through the same
+   * function and the skip came with it.
+   *
+   * Section 191 measured what that is worth. The Wandering Folk land a median
+   * of **one tile** from a rival town while the check believes it has fourteen
+   * -- the two readings disagree in two arrivals of three -- and the Hive's own
+   * two figures match exactly, as they must, because the faction being skipped
+   * is the only one the check is honest about.
+   *
+   * This is the first candidate in nine sections that is **outside the town**,
+   * which is where sections 186 to 190 said to look: each of them opened the
+   * town and found the thing it looked for flat between the games a latecomer
+   * survives and the games it dies.
+   *
+   * ## The arms
+   *
+   * | arm | the clearance check |
+   * |---|---|
+   * | as shipped | skips Hive towns |
+   * | counting the Hive | counts everybody |
+   *
+   * Arm 1 is the canary: it should reproduce section 188's `as shipped` arm bit
+   * for bit, since the lever is read in one place and defaults to the old
+   * behaviour. Check it before reading anything else.
+   *
+   * ## What to read, pre-registered
+   *
+   * **`gone` for the Wandering Folk first**, as in 188, and for the Unbound
+   * beside it -- they are the two sides placed by a rule that is blind to a
+   * neighbour, and 191 measured the mismatch for both. 30 and 33 of 54 is the
+   * figure this is aimed at.
+   *
+   * **`cities` second**, and **`wins` third**, which may not move at all.
+   *
+   * ## The risks, and there are two
+   *
+   * **It moves everybody, not only the weak.** Counting more towns makes every
+   * latecomer land further out, the Hive included -- the Hive's own arrivals
+   * are unaffected, but the Unbound and the Wandering Folk now also keep away
+   * from each other's seats, and a side pushed to the edge of the map may do
+   * worse rather than better. `gone` for *all three* latecomers is the honest
+   * read, not only the two this was aimed at.
+   *
+   * **And it may simply run out of map.** The fallback tiers exist because a
+   * late arrival often cannot find ten clear tiles; adding towns to the count
+   * means more arrivals drop to the third tier or past it, which is the thing
+   * the fix was supposed to avoid. 191's tier table is the place that shows it.
+   */
+  const clearance = (label: string, apply: () => void): Arm => ({
     label,
     apply: () => {
       control();
@@ -660,12 +715,11 @@ const buildArms = (): Arm[] => {
   });
 
   return [
-    // `control()` pins 25, so this arm changes nothing on purpose: it is the
-    // shipped game, named, and the canary against section 184's run.
-    price('as shipped (a Wanderer costs 25)', () => {}),
-    price('a Wanderer at 20', () => {
-      SETTLERS.wanderer = 20;
-      applySettlerCosts();
+    // `control()` pins the skip, so this arm changes nothing on purpose: the
+    // shipped game, named, and the canary against section 188.
+    clearance('as shipped (the check skips Hive towns)', () => {}),
+    clearance('counting the Hive', () => {
+      HIVEKIN.clearOfCountsHive = true;
     }),
   ];
 };
