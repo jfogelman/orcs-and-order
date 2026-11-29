@@ -79,6 +79,12 @@ describe('neighbours', () => {
   it('asks who a latecomer lands next to, and whether it matters', () => {
     control();
     const raiders = process.env.PROBE_RAIDERS === '1';
+    // Section 192's second registered risk: counting every town may simply run
+    // out of map, dropping arrivals to the fallback tiers. This probe is the
+    // only instrument that records which tier fired, so it has to be runnable
+    // with the fix on.
+    const counting = process.env.PROBE_COUNTS_HIVE === '1';
+    if (counting) HIVEKIN.clearOfCountsHive = true;
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -286,7 +292,7 @@ describe('neighbours', () => {
     out.push('');
 
     const report = out.join('\n');
-    writeFileSync(`tools/out/neighbours${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/neighbours${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${counting ? '-counting' : ''}.md`, `${report}\n`, 'utf8');
     console.log(report);
   });
 });

@@ -116,8 +116,10 @@ export const control = () => {
   // Section 190: the ordering arm, pinned off. The shipped game asks the
   // garrison step first for every town, whatever the side holds.
   AI_TUNING.firstTownExpandsFirst = false;
-  // Section 192: the clearance check still skips Hive towns, as shipped.
-  HIVEKIN.clearOfCountsHive = false;
+  // Section 192: the clearance check counts every town, Hives included, since
+  // the arm. A future `as shipped` arm will NOT reproduce section 188's: the
+  // game changed here, and that is the point.
+  HIVEKIN.clearOfCountsHive = true;
   PRODUCTION_TRACE.on = false;
   for (const k of Object.keys(PRODUCTION_TRACE.counts)) delete PRODUCTION_TRACE.counts[k];
   // Section 177: and the road-crew counter, for the same two reasons.

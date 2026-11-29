@@ -18820,3 +18820,96 @@ leftover line in the function that decides where the town goes.
 measured; being better off elsewhere is a prediction, and the Hive may simply
 be the side that kills neighbours, in which case a different neighbour is a
 different death. That is what 216 games are for.
+
+## 192. The clearance check that cannot see a Hive town: measured
+
+Section 191's chain ended at a prediction — that moving them further out
+helps. `HIVEKIN.clearOfCountsHive` makes `awayFromEveryone` count every town,
+off as shipped and pinned in `control()`; three tests, and the one that matters
+asserts the consequence rather than the flag. 216 games, two arms, two seed
+sets.
+
+Canary first: arm 1 reproduces section 188's `as shipped` arm across all 108
+rows and 89 columns, as it must, since the lever is read in one place.
+
+### `gone`, the pre-registered column
+
+Pooled over both seed sets, paired by seed:
+
+| side | as shipped | counting the Hive | rescued | newly lost | p |
+|---|---|---|---|---|---|
+| **Wandering Folk** | 63 / 108 | **40** | 27 | 4 | **0.00002** |
+| **Unbound** | 53 / 108 | **41** | 17 | 5 | **0.017** |
+| Hivekin | 15 | 19 | 8 | 12 | 0.50 |
+| Horde | 11 | 16 | 2 | 7 | 0.18 |
+| Kingdom | 6 | 7 | 0 | 1 | 1.00 |
+
+Both seed sets move the same way for both target sides — 30 → 24 and 33 → 16,
+25 → 18 and 28 → 23. **The Wandering Folk's elimination rate falls from 58% to
+37%**, the Unbound's from 49% to 38%. The second column moves with it on the
+held-out set: **+1.93 cities** (sign test p = 0.0004), **+10.5 pop**
+(p = 0.001), +7.2 units, +7.5 techs. The tuned set agrees in direction and
+reaches nothing (+0.41 cities, +1.6 pop), which is this harness's usual split.
+
+**`wins` did not move.** 3/2 → 2/2 for the Wandering Folk, 7/5 → 6/4 for the
+Unbound, and nothing anywhere else clears the bar. The fix converts
+eliminations into survival and stops there: a side no longer put down beside
+the Hive lives, grows, and still does not win. That is the answer to 191's open
+prediction — moving them out helps, and the help ends at staying alive.
+
+### What the placement actually does now
+
+`npm run neighbours` again with the lever on, same 18 games a set. The probe
+hardcodes the blind reading in `checked`, which makes it a fixed yardstick
+across both arms rather than a mirror of the lever.
+
+| Wandering Folk, every arrival | as shipped | counting |
+|---|---|---|
+| away, mean (tuned / held-out) | 10.4 / 13.3 | **14.6 / 15.8** |
+| away, **min** | **1 / 1** | **10 / 10** |
+| nearest was a Hive town | 33% / 28% | 6% / 17% |
+| rival bodies within 6 at arrival | 2.8 / 2.3 | 0.3 / 0.3 |
+
+| Unbound, every arrival | as shipped | counting |
+|---|---|---|
+| away, mean | 10.2 / 8.6 | **14.0 / 13.2** |
+| away, **min** | **1 / 1** | **10 / 10** |
+| nearest was a Hive town | 39% / 56% | 0% / 11% |
+| rival bodies within 6 at arrival | 4.9 / 5.1 | 0.4 / 0.4 |
+
+**The minimum is the whole fix in one number: 1 becomes 10.** No arrival lands
+inside the clearance any more. And in the games they are still eliminated, the
+Hive is the nearest town in **0%** of them, against 55% and 63% before, with
+`away` at the median going from one tile to eleven and thirteen. The
+eliminations that remain are not placement eliminations.
+
+The Hive's own arrivals read **13.8 and 13.7 in both arms, unchanged to the
+decimal**, which is the control working: the lever adds one player's towns to
+everybody else's measurement and cannot touch that player's own.
+
+### Both registered risks
+
+**It moves everybody: partly true, and not where it was feared.** The Hive is
+untouched, and the Kingdom is flat. The **Horde** is the one that pays — 11
+eliminations to 16, and −0.76 cities a game on the held-out set (p = 0.017).
+That is below the bar on `gone` (p = 0.18), and the obvious mechanism does not
+hold: splitting the games by whether the fix rescued a latecomer, the tuned set
+puts the Horde's loss only in rescued games (−0.36 against ±0.00) but the
+held-out set loses just as much where nothing was rescued (−0.70 against
+−0.83). So the Horde's decline is real enough to log and **unattributed**. It
+wants its own section before anybody calls it a cost of this fix.
+
+**It runs out of map: no.** The tier table is **100% first choice** for every
+side on both sets in both arms. The fallback tiers did not fire before because
+the check could not see the crowd, and they do not fire now because the maps
+have the room. The fix costs nothing in placement quality.
+
+The lever is inert in 45 of 108 games, which are the games where no latecomer
+lands near a Hive town at all.
+
+### What is left
+
+The fix is worth shipping on `gone` alone, and `wins` says the Wandering Folk's
+weakness is now somewhere other than where they are put down — which is where
+sections 186 to 190 looked and found five nulls. The arc has moved the question
+rather than closed it: they survive now, and they still cannot win.

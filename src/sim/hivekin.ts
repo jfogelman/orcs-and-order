@@ -59,12 +59,18 @@ export const HIVEKIN = {
    * Section 191 measured what that is worth: the Wandering Folk land a median
    * of **one tile** from a rival town while the check believes it has fourteen.
    *
-   * Off is the game as measured, so this is a lever and not a correction until
-   * an arm says what it does. The arriving side never has a town of its own at
-   * this moment, so counting everybody does not reintroduce the thing the skip
-   * was written for.
+   * The arriving side never has a town of its own at this moment, so counting
+   * everybody does not reintroduce the thing the skip was written for.
+   *
+   * **On since section 192's arm.** 216 games: the Wandering Folk's
+   * eliminations fall 63 of 108 to 40 (p = 0.00002) and the Unbound's 53 to 41
+   * (p = 0.017), both seed sets agreeing, with cities and pop moving with it.
+   * The nearest rival town at arrival is never nearer than this clearance any
+   * more -- the minimum over 18 games a set goes from **one tile to ten** --
+   * and the fallback tiers still never fire, so it costs nothing in placement.
+   * It does not buy a single win, which is section 192's other finding.
    */
-  clearOfCountsHive: false,
+  clearOfCountsHive: true,
   /** How much open land has to be within reach of the spot to be worth it. */
   room: 8,
   /**
