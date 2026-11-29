@@ -2,7 +2,8 @@ import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
-import { cityYield, freeSupport, productionCostIn, unitUpkeep } from '../src/sim/city';
+import { SETTLER, cityYield, freeSupport, productionCostIn, unitUpkeep } from '../src/sim/city';
+import { foodToGrow } from '../src/sim/city';
 import type { GameState } from '../src/model/types';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -64,6 +65,9 @@ interface Sample {
   item: string;
   banked: number;
   cost: number;
+  /** Food in the box, and what growing to the next size needs. */
+  food: number;
+  toGrow: number;
 }
 
 /**
@@ -155,6 +159,8 @@ describe('shields', () => {
               free: freeSupport(c),
               item: c.producing.kind,
               banked: c.shields,
+              food: c.food,
+              toGrow: foodToGrow(c.size),
               cost:
                 c.producing.kind === 'unit' || c.producing.kind === 'building'
                   ? productionCostIn(s, c, c.producing)
@@ -235,6 +241,45 @@ describe('shields', () => {
           `${mean(rs.map((r) => r.gross)).toFixed(1)} | ${mean(rs.map((r) => r.upkeep)).toFixed(1)} | ` +
           `**${mean(rs.map((r) => r.net)).toFixed(2)}** | ${share(rs.map((r) => r.net <= 0))}% | ` +
           `${median(rs.map((r) => r.banked)).toFixed(0)} |`,
+      );
+    }
+    out.push('');
+
+    out.push(`## the size gate: a town under ${SETTLER.minCitySize} is offered no settler at all`);
+    out.push('');
+    out.push(
+      '`buildOptions` filters settlers out below `SETTLER.minCitySize`, which is',
+      `${SETTLER.minCitySize}. So a town of one cannot queue a settler at any price and in any`,
+      'order, and the wait is **food**, not shields. `at the gate` is the share of',
+      'looks where the town was large enough to be offered one at all.',
+      '',
+    );
+    out.push('| side | looks | size 1 | at the gate | food | needed to grow | surplus a turn |');
+    out.push('|---|---|---|---|---|---|---|');
+    for (const f of sides) {
+      const rs = rows.filter((r) => r.faction === f && r.towns === 1);
+      if (!rs.length) continue;
+      out.push(
+        `| ${f} | ${rs.length} | ${share(rs.map((r) => r.size < SETTLER.minCitySize))}% | ` +
+          `${share(rs.map((r) => r.size >= SETTLER.minCitySize))}% | ` +
+          `${mean(rs.map((r) => r.food)).toFixed(1)} | ${mean(rs.map((r) => r.toGrow)).toFixed(1)} | ` +
+          `${mean(rs.map((r) => r.net)).toFixed(2)} |`,
+      );
+    }
+    out.push('');
+    out.push('The same, split by what became of the side:');
+    out.push('');
+    out.push('| side | survived: size 1 | eliminated: size 1 |');
+    out.push('|---|---|---|');
+    for (const f of sides) {
+      const one = rows.filter((r) => r.faction === f && r.towns === 1);
+      const s1 = one.filter((r) => !r.eliminated);
+      const e1 = one.filter((r) => r.eliminated);
+      if (!s1.length && !e1.length) continue;
+      out.push(
+        `| ${f} | ${s1.length ? share(s1.map((r) => r.size < SETTLER.minCitySize)) + '%' : '-'} ` +
+          `(${s1.length} looks) | ${e1.length ? share(e1.map((r) => r.size < SETTLER.minCitySize)) + '%' : '-'} ` +
+          `(${e1.length} looks) |`,
       );
     }
     out.push('');

@@ -18651,3 +18651,82 @@ side that is easier to kill, and the race could get *shorter* by exactly as
 much as the settler gets sooner. `gone` is the column to read, as in 188, and
 the prediction this time is deliberately weak — the two effects pull opposite
 ways and the sign is genuinely unknown.
+
+## 190. The ordering arm is built, and the measurement says not to run it
+
+Jeremy: *"build the ordering arm."* It is built — `AI_TUNING.firstTownExpandsFirst`,
+pinned off in `control()`, inside the fingerprint already because `AI_TUNING`
+is in `LEVERS`. It puts expansion ahead of the garrison **only while a side
+holds one town and has no settler already walking**, and five tests hold both
+gates.
+
+Writing those tests found something the arm cannot get past.
+
+### A size-one town is offered no settler at all
+
+The first cut of the test gave a one-town side the lever and watched it build
+a **dragon**. Not an ordering fault: `SETTLER.minCitySize` is **2**, and
+`buildOptions` filters settlers out below it. A town of one cannot queue a
+settler at any price and in any order, so there is nothing there to reorder —
+and the wait is **food**, not shields, which is a kind of race no section in
+this arc has looked at.
+
+Section 189's probe had the figure sitting unexamined: one-town looks average
+size 2.0 for the Wandering Folk, 1.5 for the Unbound, 1.0 for the Hive. So the
+gate was measured properly before deciding whether to spend an hour on the arm.
+
+### The gate is real, and it is not the discriminator
+
+| one-town looks | below the gate | at it | food | needed to grow |
+|---|---|---|---|---|
+| Wandering Folk | **42% / 41%** | 58% / 59% | 7.8 / 8.6 | 22.0 / 22.8 |
+| Unbound | 70% / 72% | 30% / 28% | 5.5 / 5.6 | 18.4 / 18.2 |
+
+The Wandering Folk spend about **two-fifths of their one-town time unable to
+build a settler at all** — roughly 25 of their first 40 turns are spent holding
+exactly one town, and two-fifths of that is below the gate. That is real dead
+time and it is worth knowing.
+
+But split by what became of the side:
+
+| below the gate | survived | eliminated |
+|---|---|---|
+| Wandering, tuned | 38% | 47% |
+| Wandering, held-out | 42% | 40% |
+| Unbound, tuned | 72% | 69% |
+| Unbound, held-out | 64% | 86% |
+
+**The two seed sets disagree, for both factions.** By this project's bar the
+size gate does not separate the games they survive from the games they do not.
+
+### So the arm should not be run, and that is the finding
+
+The lever changes the **share** of decisions that go to expansion. Section 187
+already measured that share as flat between the two outcomes, with the sets
+disagreeing on direction. Section 190 now adds that in two-fifths of the
+relevant time there is nothing to reorder at all. An arm whose mechanism is
+"change a quantity that was already measured not to differ" is an arm with a
+null written on the front of it, and 216 games is an expensive way to confirm
+a reading that is already in the file.
+
+It stays built, off, and tested, because the next section that wants it will
+want it exactly as it is.
+
+### Where this leaves five sections of looking inside the town
+
+Everything internal is now closed by measurement: the map (185), lateness
+(185), the arrival package (179c), protection (186), the chooser's priorities
+(187), the settler price (188), production, upkeep and switching (189), and
+now the size gate and the ordering (190).
+
+Each of the last five found the thing it looked for to be flat between the
+games they survive and the games they die. **That is itself the result.** The
+discriminator is not inside the town, and the arc should stop opening it.
+
+What has never been looked at is the neighbour. Section 178's probe already
+holds the beginning of it — the Wandering Folk's cities go to the Unbound 1.2
+a game, to the Kingdom 0.4, to the Horde 0.3 — and section 185 found their
+*settlers* die with "nobody in sight" more often than not, which is a loose
+end of the same kind. The question for 191 is **who is standing next to them,
+and when**, and it is the first one in nine sections that is about somebody
+else.

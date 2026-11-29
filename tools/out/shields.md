@@ -54,6 +54,31 @@ sections 186 and 187 describe.
 | wandering | 903 | 1.7 | 3.3 | 0.1 | **3.21** | 0% | 9 |
 | hivekin | 458 | 1.1 | 3.5 | 0.4 | **3.16** | 0% | 3 |
 
+## the size gate: a town under 2 is offered no settler at all
+
+`buildOptions` filters settlers out below `SETTLER.minCitySize`, which is
+2. So a town of one cannot queue a settler at any price and in any
+order, and the wait is **food**, not shields. `at the gate` is the share of
+looks where the town was large enough to be offered one at all.
+
+| side | looks | size 1 | at the gate | food | needed to grow | surplus a turn |
+|---|---|---|---|---|---|---|
+| orc | 100 | 99% | 1% | 4.5 | 16.1 | 2.05 |
+| human | 124 | 100% | 0% | 4.6 | 16.0 | 2.13 |
+| unbound | 390 | 70% | 30% | 5.5 | 18.4 | 3.48 |
+| wandering | 903 | 42% | 58% | 7.8 | 22.0 | 3.21 |
+| hivekin | 458 | 98% | 2% | 2.0 | 16.5 | 3.16 |
+
+The same, split by what became of the side:
+
+| side | survived: size 1 | eliminated: size 1 |
+|---|---|---|
+| orc | 99% (92 looks) | 100% (8 looks) |
+| human | 100% (116 looks) | 100% (8 looks) |
+| unbound | 72% (172 looks) | 69% (218 looks) |
+| wandering | 38% (468 looks) | 47% (435 looks) |
+| hivekin | 100% (418 looks) | 75% (40 looks) |
+
 ## did the box ever reach a settler?
 
 Per side per game: the fullest the shield box ever got inside the window,

@@ -113,6 +113,9 @@ export const control = () => {
   // arm has to be the shipped game and these are two independent switches.
   BUILD_ORDER.cheapest = true;
   AI_TUNING.keepBuilding = false;
+  // Section 190: the ordering arm, pinned off. The shipped game asks the
+  // garrison step first for every town, whatever the side holds.
+  AI_TUNING.firstTownExpandsFirst = false;
   PRODUCTION_TRACE.on = false;
   for (const k of Object.keys(PRODUCTION_TRACE.counts)) delete PRODUCTION_TRACE.counts[k];
   // Section 177: and the road-crew counter, for the same two reasons.
