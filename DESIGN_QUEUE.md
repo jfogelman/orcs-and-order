@@ -18730,3 +18730,93 @@ a game, to the Kingdom 0.4, to the Horde 0.3 — and section 185 found their
 end of the same kind. The question for 191 is **who is standing next to them,
 and when**, and it is the first one in nine sections that is about somebody
 else.
+
+## 191. They are put down next to the Hive, by a rule that cannot see it
+
+Sections 186 to 190 each opened the town and found the thing they looked for
+flat between the games a latecomer survives and the games it dies. Five nulls
+said the difference is outside. `tools/neighbourprobe.run.test.ts`
+(`npm run neighbours`), 18 games a set, asks who it lands next to.
+
+### The answer, and it is not close
+
+Distance to the nearest rival town at the moment of arrival:
+
+| Wandering Folk | survived | eliminated |
+|---|---|---|
+| away, tuned (mean / median) | **14.6 / 14** | **7.8 / 1** |
+| away, held-out | **18.0 / 17** | **6.0 / 1** |
+| rival bodies within 6 at arrival | 0.0 / 0.0 | 4.5 / 5.9 |
+| closest a rival town ever got | 10.1 / 12.9 | 3.7 / 3.3 |
+
+| Unbound | survived | eliminated |
+|---|---|---|
+| away, median | 15 / 12 | **1 / 1** |
+| rival bodies at arrival | 1.5 / 1.3 | **9.3 / 11.0** |
+
+**In the games they die, they are put down a median of one tile from somebody
+else's town.** In the games they live, fourteen to eighteen. Both seed sets,
+both factions, with a second column moving with it in each case.
+
+### Which rule did that, and what it believed at the time
+
+`arrivalSpot` wants ground `HIVEKIN.clearOf` — ten tiles — from everybody, and
+falls back to seven and then four. It measures with `awayFromEveryone`, which
+**skips `hivekin`**: a line from section 125, when this function placed the
+Hive and nobody else and it meant *do not measure my distance from myself*.
+Section 160 made every latecomer arrive through it and the skip came along.
+
+So the probe records two numbers: the distance that was there, and the
+distance the rule read.
+
+| the two readings disagree | survived | eliminated |
+|---|---|---|
+| Wandering Folk | 0% / 9% | **55% / 57%** |
+| Unbound | 20% / 36% | **63% / 86%** |
+
+The Hive's own arrivals disagree in **0%** of games on both sets, which is
+exactly the control this wants: the faction being skipped is the only one the
+check is honest about.
+
+### The fallback tiers have never once fired
+
+| which clearance tier the placement settled for | first choice | second | third | closer |
+|---|---|---|---|---|
+| every faction, both sets | **100%** | 0% | 0% | 0% |
+
+Every arrival in 72 games believes it got its first choice of ground, because
+`checked` is at or past ten every time. **The three-tier fallback that exists
+for crowded maps cannot fire, because the check never notices the crowd.** A
+side can be placed one tile from a neighbour and the rule records it as the
+best spot on the map.
+
+### And the neighbour has a name
+
+Share of games where the nearest town was the Hive's:
+
+| nearest neighbour is the Hive | survived | eliminated |
+|---|---|---|
+| Wandering Folk | 0% / 9% | **55% / 57%** |
+| Unbound | 20% / 36% | **63% / 86%** |
+
+With the first town going early in exactly those games — lost on turn **72 and
+53** when eliminated, against **145 and 128** when not.
+
+### The chain, with every link measured
+
+1. The clearance check skips Hive towns (read in `awayFromEveryone`).
+2. So a non-Hive latecomer can be placed beside the Hive — median **one tile**
+   — while the rule believes it has fifteen.
+3. The fallback tiers never fire, because the check never sees the crowding.
+4. Those are the games where the Hive is the nearest neighbour: **55 to 86%**
+   of eliminations against 0 to 36% of survivals.
+5. Those are the games the first town falls early, and the side is eliminated.
+
+Nine sections of this arc were spent inside the town. The answer was a
+leftover line in the function that decides where the town goes.
+
+**Section 192 is the fix and the arm**, and it is worth saying what this does
+*not* establish: that moving them further out helps. Being next to the Hive is
+measured; being better off elsewhere is a prediction, and the Hive may simply
+be the side that kills neighbours, in which case a different neighbour is a
+different death. That is what 216 games are for.
