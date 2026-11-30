@@ -47,8 +47,23 @@ function board(): { state: GameState; them: Player } {
 
 describe('the espionage pair in the priority lists', () => {
   it('is the written list when the lever is off, by identity', () => {
+    // `null` is no longer the default -- 5 shipped after the 324-game ladder --
+    // so this says so out loud. It is still the escape hatch an arm uses to
+    // ask for the written order, and it has to cost nothing when it does.
     for (const p of Object.values(PERSONALITIES)) {
-      expect(researchOrder(p.techPriority)).toBe(p.techPriority);
+      const same = withLevers({ aiListAt: null }, () => researchOrder(p.techPriority));
+      expect(same).toBe(p.techPriority);
+    }
+  });
+
+  it('ships at five, which is as low as the prerequisite allows', () => {
+    expect(SPY.aiListAt).toBe(5);
+    for (const [name, p] of Object.entries(PERSONALITIES)) {
+      const moved = researchOrder(p.techPriority);
+      expect(moved.indexOf(SINK_PAIR[0]), `${name} at the shipped position`).toBe(5);
+      expect(moved.indexOf(SINK_PAIR[1]), `${name} keeps the licence second`).toBe(6);
+      // And `mapmaking` is still ahead of them, or the walk steps over both.
+      expect(moved.indexOf('mapmaking'), `${name} keeps the prereq first`).toBeLessThan(5);
     }
   });
 
@@ -100,7 +115,9 @@ describe('the espionage pair in the priority lists', () => {
     // list edit which moves `mapmaking` down cannot quietly make a measured
     // position meaningless.
     for (const [name, p] of Object.entries(PERSONALITIES)) {
-      const prereq = researchOrder(p.techPriority).indexOf('mapmaking');
+      const prereq = withLevers({ aiListAt: null }, () =>
+        researchOrder(p.techPriority),
+      ).indexOf('mapmaking');
       expect(prereq, `${name} should list mapmaking`).toBeGreaterThan(-1);
       expect(prereq, `${name} keeps mapmaking early`).toBeLessThan(5);
     }

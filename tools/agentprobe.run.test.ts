@@ -109,6 +109,15 @@ describe('agents', () => {
     // with the rule on for that reason.
     const researching = process.env.PROBE_AGENT_RESEARCH === '1';
     if (researching) SPY.aiResearches = true;
+    // Section 195 asks the same question of the lever that moves the pair
+    // together, because the sweep cannot answer it: at `aiListAt` 10 the Hive
+    // ends 80 gold poorer with its cities, population, units, advances, route
+    // income, tribute and towns bought all unmoved. Four of the game's six
+    // gold sinks have no column in the sweep, so this is the only instrument
+    // that can name the one that took it.
+    const listAtEnv = process.env.PROBE_LIST_AT;
+    const listAt = listAtEnv === undefined ? null : Number(listAtEnv);
+    if (listAt !== null) SPY.aiListAt = listAt;
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -227,7 +236,8 @@ describe('agents', () => {
     const out: string[] = [];
     out.push(
       `# why the hoarding sides field one agent, ${which} (${seeds.length} games)` +
-        (researching ? ', **with `SPY.aiResearches` on**' : ''),
+        (researching ? ', **with `SPY.aiResearches` on**' : '') +
+        (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`),
     );
     out.push('');
     out.push(
@@ -369,7 +379,7 @@ describe('agents', () => {
     writeFileSync(
       `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${
         researching ? '-researching' : ''
-      }.md`,
+      }${listAt === null ? '' : `-at${listAt}`}.md`,
       `${report}\n`,
       'utf8',
     );

@@ -170,7 +170,8 @@ export const SPY = {
   /**
    * Section 195: **the pair, moved up the priority lists together.**
    *
-   * `null` is the game as shipped. A number is the list position both
+   * **5 as shipped, measured over 324 games.** `null` is the written order,
+   * which is what the game did before this; a number is the list position both
    * espionage advances are walked from instead of their written ones.
    *
    * Section 194 measured why moving one of them is not enough.
@@ -194,8 +195,29 @@ export const SPY = {
    * position applied to all five concentrates itself where the problem is
    * without naming anybody: the Kingdom walks 29 entries deep and has the pair
    * by turn 62 either way, while the Hive walks 19 to 21 and does not.
+   *
+   * ## Why 5, and not 10
+   *
+   * A ladder of `null`, 10 and 5 over 324 games. Both rungs drain the Hive and
+   * **the two cannot be told apart** on it (+27 gold between them, p=0.27):
+   * −80 at ten, −53 at five, both seed sets agreeing in direction. The probe
+   * names the sink -- offers to turn a soldier rise 41% and the gold spent on
+   * them 37%, while the town sink does not move at all.
+   *
+   * The rungs differ in what they cost the Horde, which walks 19 entries and
+   * pays for nine deferred positions the Kingdom's 29-deep walk never notices.
+   * At ten it is eliminated in 29 of 108 games against 16; at five, 16. Wins
+   * move nowhere at either rung, `fights` does not rise, and no victory kind
+   * shifts. So 5 is the rung that buys the drain for nothing measurable in
+   * lives, and the lower bound is not a judgement call: the walk takes the
+   * first *researchable* entry, `someone-elses-business` needs `mapmaking`,
+   * and `mapmaking` is 1st to 5th in all five lists.
+   *
+   * It does not fix section 154's item 1. A 446-gold hoard becomes a 389-gold
+   * hoard, and the next lever is the `actSpy` ladder that puts both sinks
+   * behind sabotage rather than another position on this list.
    */
-  aiListAt: null as number | null,
+  aiListAt: 5 as number | null,
   /** How near one of our own towns counts as "at home", for the watcher. */
   homeReach: 2,
   /**

@@ -19422,3 +19422,161 @@ up**. That distinction is what the next section would otherwise guess at.
 
 Smoke run of 18 games: the three arms differ, the identity guard refused
 nothing, 17.8s a game against `SECONDS_PER_GAME` 18.
+
+### Measured, 324 games
+
+> "Sweep: 3 arms x 2 sets. 324 games, about 97 minutes (58-126, depending on
+> how many run to the turn limit)." Done in 92.8 min, 17.2s a game.
+
+**The canary is exact.** Arm 1 against §194's arm 1: 108 of 108 seed rows, 89
+shared columns, 0 differing. `aiListAt: null` is the identity it claims to be
+and the three arms differ in every one of 108 games.
+
+#### 1. Gold, pre-registered first, and it moved
+
+The first purse this arc has actually drained.
+
+| | baseline | at ten | at five |
+|---|---|---|---|
+| Hive, tuned | 446 | **359** | 389 |
+| Hive, held-out | 470 | **397** | 420 |
+
+Paired over 108 maps, the Hive's end purse falls **−80 at ten** (p=0.001
+pooled; both seed sets significant on their own, 0.018 and 0.035) and **−53 at
+five** (p=0.051 pooled, both sets the same direction). The Unbound fall −48 at
+five (both sets, p=0.135) and not at all at ten; the Wandering Folk move
+nowhere. §194 raised the Hive's reach from 50% of games to 94% and its purse
+went *up* 36 gold; moving the licence with the key turns that around. **So the
+pair was the lock, and §194's failure was the split, not the idea.**
+
+Two things keep it honest. **The rungs are not distinguishable from each
+other** — ten against five on the Hive's purse is +27 gold, p=0.27, so this is
+"moving the pair up drains the Hive", not "earlier is better". §184's price
+ladder was flat in the same way. And **446 → 359 is a fifth of one hoard**:
+§154's item 1 is dented, not fixed.
+
+#### 2. Towns bought and sold: not where the gold went
+
+The hoarders' purchases do not rise at either rung — the Hive's falls, if
+anything (−0.03 at ten, −0.07 at five), and at five it *loses* towns to other
+buyers (+0.16, p=0.041, both sets). The side that buys more is the **Horde**:
++0.10 at ten (p=0.038) and +0.09 at five, the same direction in all four
+cells, from a base of 0.07 to 0.13 a game.
+
+So the Hive's 80 gold did not go into towns, and **four of the game's six gold
+sinks have no column in the sweep** — `rushBuy`, `recruitUnit`, `buyUpgrade`
+and turning a soldier. That is the question the probe instrument was added for
+and it is running.
+
+#### 3. Advances, as a cost: the Horde pays and the Kingdom does not
+
+| | at ten | at five |
+|---|---|---|
+| Horde, tuned | **−2.81** (p<0.001) | −1.54 (p=0.062) |
+| Horde, held-out | **−1.30** (p=0.040) | −1.20 (p=0.127) |
+| Horde, pooled | **−2.06** (p<0.001) | **−1.37** (p=0.016) |
+| Kingdom, pooled | +0.20 (p=0.58) | +0.02 (p=0.97) |
+
+Risk 2 said this would hit the Kingdom too and got the direction wrong: the
+Kingdom walks 29 entries deep and reaches everything either way, so nine
+deferred positions cost it nothing it can count. **The Horde, which walks 19,
+pays the whole bill** — and it is the one side with no hoard to spend.
+
+#### 4. Wins: unmoved, at both rungs
+
+Hive 33 → 35 at ten (p=0.79) and 33 → 31 at five (p=0.84); Kingdom 29 → 26 and
+29 → 30; nobody significant anywhere. **Risk 1 did not land.** Arming the
+winningest side with a purse it spends did not make it win more.
+
+One cell needs a caveat rather than a reading: at five, 23 of 54 tuned games
+ended with nobody winning against the baseline's 14 (p=0.093, and the held-out
+cell moves the other way, 11 → 8). That deflates every win count in that one
+cell, so the Hive's 11 → 8 there is not evidence of anything.
+
+#### The harm that was not pre-registered, and the rung it picks
+
+**The Horde is eliminated far more often at ten: 16 → 29 of 108 (p=0.015).**
+Tuned 6 → 15 (p=0.012) with population −12.8, units −9.9 and cities −1.24 all
+at p ≤ 0.004; held-out 10 → 14 (p=0.42) with the same signs and none of the
+size. Reading that by the standing rule: the **advances** are a cross-set,
+twice-significant finding; the **collapse** is a tuned-set result that the
+held-out set agrees with in direction and not in magnitude, so its size is not
+established.
+
+It is also the one place the two rungs differ. Arm to arm, five fixes it —
+15 → 7 tuned (p=0.039) and 14 → 9 held-out — while giving up nothing on the
+Hive's purse that can be measured. **If anything ships here it is five, and the
+reason is the Horde's life, not the Hive's gold.**
+
+#### What else moved
+
+The Kingdom ends **−138 gold** at ten (p=0.024 pooled, both sets the same
+direction at p≈0.1) with population −4.65 (p=0.032) and trade links −0.50
+(p=0.034). Risk 2 landed, on the purse and the map rather than on research or
+wins. At five it is −31 gold and nothing else, which is the second reason that
+rung is the cheaper one.
+
+### Where the gold went: the instrument answers
+
+Two probe runs, 18 tuned games each, baseline against `aiListAt: 10`, through
+the `PROBE_LIST_AT` hook added for this. `SPY_TRACE` counts every side
+together, so none of this is attributable to the Hive — but it does not need
+to be, because the question is which sink moved.
+
+| sink | baseline | at ten |
+|---|---|---|
+| a town (§184) | 35 attempts, 22 taken, 13 refused, **10,573 gold** | 35 attempts, 15 taken, 20 refused, **9,477 gold** |
+| a soldier (§136) | 333 attempts, 181 taken, 152 refused, **21,479 gold** | **468** attempts, **260** taken, 208 refused, **29,519 gold** |
+
+**It is turning soldiers, not buying towns.** Attempts on a soldier rise 41%,
+offers taken 44%, and the gold spent on them rises 8,040 over 18 games — about
+450 a game across all five sides, which comfortably contains the Hive's −80.
+The town sink does not move at all: the same 35 attempts, and *fewer* of them
+taken. §184's door is not the one that opened.
+
+Two caveats on that table. It is a comparison of totals between two runs, not
+a paired per-game test — the direction and the size are what it establishes,
+not a p-value. And 18 games against the sweep's 108.
+
+The want trace says the same thing from the other side. The `spy` want's
+blocked share — a live want with nothing in the yard, which for a spy means
+the advance is not known — falls for **every** side: orc 96% → 82%, hive 93% →
+82%, wandering 98% → 93%, unbound 97% → 94%, human 93% → 90%. The rule
+reaches, everywhere, as designed.
+
+And the cost shows up in the same table. The `unseen-agent` want's blocked
+share **rises** for every side bar the Kingdom: orc 86% → 92%, hive 78% → 96%,
+unbound 88% → 97%, wandering 91% → 97%. That is the nine deferred positions,
+and one of the things they defer is the *better* agent. The sweep's `techs`
+column counts that cost; this names a piece of it.
+
+The probe's own elimination counts corroborate the sweep's harm on a second
+instrument: the Horde ends with no town in 2 of 18 games at baseline and **5 of
+18** at ten, matching the sweep's tuned 6 → 15 of 54.
+
+### Where this leaves it
+
+**The rule does exactly what it says.** The licence now arrives with the key,
+the advance reaches every side earlier, the Hive spends down a fifth of its
+hoard, and the gold goes into turning soldiers. `fights` does not rise with it
+(473 → 446 tuned, 432 → 424 held-out) and no victory kind moves, so risk 3 has
+nothing to answer for: the hoard converts into soldiers changing sides, not
+into a bigger war.
+
+**The price is one faction's research.** The Horde pays 1.4 advances at five
+and 2.1 at ten, cross-set and significant at both, because it walks 19 entries
+deep where the Kingdom walks 29 and notices nothing. At ten it also dies
+nearly twice as often; at five it does not.
+
+**My recommendation is `aiListAt: 5`**, and the reasons are in that order: it
+is the rung with no measurable cost in eliminations, the two rungs cannot be
+told apart on the thing the section is for, and the drain it buys is real
+though modest — a fifth of one hoard, at p=0.051 pooled with both seed sets
+agreeing in direction. It also makes two advances that five AI personalities
+listed and never reached in half their games actually reachable, which is worth
+something on its own and does not depend on the gold column at all.
+
+**What it does not do is fix §154's item 1.** A 446-gold hoard becomes a
+389-gold hoard. If the purses are meant to be spent rather than trimmed, the
+next lever is not another position on this list — it is the `actSpy` ladder
+that puts both sinks behind sabotage, or a price the AI is willing to pay.

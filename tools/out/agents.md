@@ -36,6 +36,15 @@ Both sinks test `hasFlag(player, 'turning')`, from `everyone-has-a-price` -- 110
 | wandering | 44% | **44%** | 156.0 / 150 | 103.5 |
 | hivekin | 50% | **50%** | 186.4 / 176 | 73.8 |
 
+## and what the sinks were actually asked for
+
+Every side together, not per faction, because `SPY_TRACE` is one set of counters. **An offer refused is a priced risk; an offer never made is a gate further up**, and that is the distinction this table exists for. Both sinks sit on the same ladder in `actSpy`, behind sabotage.
+
+| sink | attempts | taken | refused | gold spent | per game |
+|---|---|---|---|---|---|
+| a town (184) | 35 | 22 | 13 | 10573 | 1.9 attempts |
+| a soldier (136) | 333 | 181 | 152 | 21479 | 18.5 attempts |
+
 ## what the standing want was doing, per decision
 
 `blocked` is a want that was live and the yard had nothing to offer, which for the spy means the advance is not known. `met` is a side that already holds as many as it wants -- including a side holding them all at home.
