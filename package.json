@@ -28,6 +28,11 @@
     "standingprobe": "vitest run --config vitest.sweep.config.ts tools/standingprobe.run.test.ts",
     "throughput": "vitest run --config vitest.sweep.config.ts tools/throughputprobe.run.test.ts",
     "cityloss": "vitest run --config vitest.sweep.config.ts tools/citylossprobe.run.test.ts",
+    "room": "vitest run --config vitest.sweep.config.ts tools/roomprobe.run.test.ts",
+    "settlers": "vitest run --config vitest.sweep.config.ts tools/settlerprobe.run.test.ts",
+    "builds": "vitest run --config vitest.sweep.config.ts tools/buildchoiceprobe.run.test.ts",
+    "shields": "vitest run --config vitest.sweep.config.ts tools/shieldprobe.run.test.ts",
+    "neighbours": "vitest run --config vitest.sweep.config.ts tools/neighbourprobe.run.test.ts",
     "agents": "vitest run --config vitest.sweep.config.ts tools/agentprobe.run.test.ts"
   },
   "devDependencies": {

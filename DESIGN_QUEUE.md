@@ -18155,6 +18155,765 @@ measured cost of about 15% of the rung's activity and no effect on any outcome
 column. It protects one side rather than three, and the two it does not protect
 were never being bought from as often as the end-of-game table implied.
 
+## 185. The Wandering Folk do not get ground down, and the map is not full
+
+Jeremy: *"okay let's do the wandering folk check."* Two probes, 72 games, and
+both of this arc's standing explanations are now measured and wrong.
+
+### They are bimodal, which the win column cannot show
+
+Section 178's city-loss probe, re-run on today's game (it predates sections
+179-184), 18 games a set:
+
+| | tuned | held-out |
+|---|---|---|
+| survived | 7 of 18 — final **7.7**, median 7 | 11 of 18 — final **6.9**, median 7 |
+| eliminated after holding a town | 8 — peak **2.5, median 1.0** | 5 — peak **1.6, median 1.0** |
+| never held a town at all | 3 | 2 |
+| arrival turn, survived vs eliminated | 35 vs 40 | 25 vs 43 |
+
+**When they survive they finish as the largest empire on the board** — 7.7
+cities against the Kingdom's 7.4 and the Horde's 6.3. "The weakest faction" is
+the wrong description of a side that either gets going or never gets a second
+town. The Unbound are the same shape (10 and 11 survived at 6.8 and 6.0; 7 and
+6 eliminated at peak median 1.0).
+
+So **3 wins in 108 is not a strength problem**. It is a survival problem with a
+bimodal distribution behind it, and the mean of a bimodal thing describes
+nobody.
+
+### The Hive kills the easy explanation
+
+It arrives just as late — due 45 and 39 against the Wandering Folk's 38 and 32
+— and is eliminated 3 times and once in eighteen while founding roughly twice
+as many towns a game. **"Late means dead" is false as stated**, so the question
+is what the lateness costs that the Hive does not pay.
+
+Section 179c had already closed the other standing explanation: a bigger
+arrival package makes a weak latecomer larger while it lasts without saving it,
+agreed from three directions. So it is not what they arrive *with* either.
+
+### So: is there anywhere left to stand? No — there is plenty
+
+`canFoundCity` blocks a site for exactly three reasons — water, a terrain
+nothing grows on, and being within `MIN_CITY_SPACING` of a city — and nothing
+about borders or ownership. So "somewhere to put a town" is a count anybody
+could have taken at any moment, and nobody ever had. `npm run room`
+(`tools/roomprobe.run.test.ts`), measured at the first observation each side
+exists, 18 games a set:
+
+| side | arrives | legal sites | within reach | blocked by a neighbour |
+|---|---|---|---|---|
+| Horde / Kingdom | 1 | 961 | 125-159 | 20 |
+| Wandering Folk | 38 / 32 | **806 / 834** | **149 / 161** | 176 / 145 |
+| Unbound | 38 / 46 | 814 / 772 | 151 / 155 | 168 / 207 |
+| Hivekin | 45 / 39 | 784 / 811 | 154 / 177 | 197 / 168 |
+
+**The map does not fill up.** A side arriving on turn 38 still finds ~810 legal
+sites, ~150 of them within eight tiles of its own units. Eighteen per cent of
+the legal land has been taken, and the rest is simply there.
+
+And the room does not separate the outcomes. Wandering Folk, reachable sites
+at arrival: survivors 131, **eliminated 161** on the tuned set — the games they
+died in had *more* room, not less. Held-out: 164 against 155, a difference of
+nothing.
+
+**Section 153's note — "they arrive onto a map the empires have been settling
+since turn one and find nowhere to put a town" — is measured and false.** It
+has been quoted in three sections. It was never checked.
+
+### What does separate them is what they do with it
+
+The same probe, towns founded within forty turns of arriving:
+
+| side | survived | eliminated |
+|---|---|---|
+| Wandering Folk, tuned | **3.0** | **1.7** (median 1.0) |
+| Wandering Folk, held-out | **3.1** | **0.9** (median 1.0) |
+| Unbound, tuned | 4.0 | 1.6 |
+| Unbound, held-out | 3.9 | 1.4 |
+| Hivekin, tuned | 3.5 | 2.7 |
+
+Both sets, every latecomer: **survivors plant three or four towns in their
+first forty turns, the eliminated plant one.** And over all games the Wandering
+Folk plant the fewest of anybody — 2.2 and 2.2, against the Unbound's 2.9, the
+Hive's 3.3 and 3.6, and the starting empires' 3.8 to 4.7 — on the same land,
+with the same room in reach.
+
+So the chain is: **same room, fewer towns, more eliminations.** The question is
+no longer *where* but *why so few*, and it is a question about the first forty
+turns rather than about arrival at all.
+
+### What this does not yet separate, and the next instrument
+
+`founded` counts towns that appeared. It cannot tell **a settler never built**
+from **a settler built and killed on the way**, and those want opposite fixes.
+The later a side arrives the fewer towns it plants in the *same* forty turns,
+which is as consistent with a hostile map as with a slow one.
+
+So the next probe counts, in the window: settlers built, settlers lost and to
+what, and towns founded — and it is section 186's, not this one's.
+
+One asymmetry noticed and deliberately not blamed yet: **the Wanderer costs 25
+shields where every other faction's settler costs 20.** It is the obvious
+suspect for "plants the fewest", it would be a one-line arm, and it is exactly
+the kind of thing this arc has already been wrong about twice by reasoning from
+a plausible mechanism instead of measuring it.
+
+## 186. In the games they die, they build nothing at all
+
+Section 185 left one thing open on purpose: `founded` counts towns that
+appeared, and three different games produce a low count — a settler never
+built, a settler built and killed, a settler built and still walking. Those
+want opposite fixes. `tools/settlerprobe.run.test.ts` (`npm run settlers`)
+follows every settler by unit id between half-turns, 18 games a set.
+
+### One candidate dies immediately
+
+`still walking` is **0.0** for every latecomer on both sets, and
+`founded = built − lost` exactly. A settler either plants a town or is
+killed; none is ever built and left to wander. So "it builds them and never
+uses them" is not a thing that happens, and the question is down to two.
+
+### And the answer is the median, not the mean
+
+| | arrived with | built | founded | lost |
+|---|---|---|---|---|
+| Kingdom | 2.0 | 4.8 / 4.8 | 6.4 / 6.1 | 0.2 / 0.6 |
+| Hivekin | 2.0 | 4.2 / 4.6 | 4.8 / 5.8 | 1.3 / 0.8 |
+| Unbound | 2.0 | 2.8 / 2.1 | 3.9 / 3.5 | 0.9 / 0.6 |
+| **Wandering Folk** | 2.0 | **2.3 / 2.6** | 2.9 / 3.2 | **1.4 / 1.4** |
+
+Split by what became of the side, in the forty turns after it arrives:
+
+| | survived: built | eliminated: built | eliminated: lost |
+|---|---|---|---|
+| Wandering, tuned | 3.4 (median 3.0) | 1.6 (**median 0.0**) | 1.7 |
+| Wandering, held-out | 3.7 (median 4.0) | 0.7 (**median 0.0**) | 1.6 |
+| Unbound, tuned | 4.4 (median 3.5) | 0.9 (**median 0.0**) | 1.1 |
+| Unbound, held-out | 3.2 (median 3.0) | 0.4 (**median 0.0**) | 1.0 |
+
+**In the games a latecomer is eliminated, the median one produces no settlers
+at all.** Not fewer. None. It arrives with its two founders and never builds a
+third in forty turns, on both seed sets and for both factions.
+
+That is a different claim from anything this arc has made, and it rules out
+most of what has been proposed:
+
+- **Not the settler price.** A Wanderer costing 25 against everyone's 20 buys
+  one fewer settler in a run of them. It does not buy zero.
+- **Not protection.** Losses in eliminated games are 1.7 and 1.6 against
+  survivors' 1.0 and 1.4 — a difference, and far too small to be the story
+  when the other column goes to zero.
+- **Not the map, not the package, not lateness**, all three of which section
+  185 and section 179c already closed.
+
+### The Hive dies the other way, which is the control working
+
+Its three eliminated games on the tuned set have it building **5.7** settlers
+and losing **3.3** — the most of anything in the table. The side that is
+eliminated despite building plenty is eliminated by losing them. So the
+instrument can see both failure modes and reports different ones for different
+factions, which is the best evidence available here that it is measuring what
+it claims to. (n = 3, and it is an observation rather than a finding.)
+
+### Two faults of mine, both caught by the data
+
+**The three-game smoke said they build less than half what the Hive does.**
+Over 36 games it is 4.3 against 6.2. The smoke was an artefact and the claim
+was wrong; it is written here because it was reported before it was checked.
+
+**And the first `built` column counted the arrival.** Every latecomer is given
+`HIVEKIN.founders` — two settlers, the same count for every faction — and the
+first cut counted those as production, so a side that built *nothing* read as
+having built two. The probe now separates `arrived with` from `built`, which
+is the difference between "they build fewer" and "they build none" — and the
+corrected column is the entire finding above. A measurement that flatters by
+two is worse than no measurement when the true value is zero.
+
+### What section 187 asks
+
+**What is their one town building instead?** In an eliminated game a latecomer
+holds a town (three and two of those games it never holds one at all, which
+needs no explaining) and spends forty turns not putting a settler in it. That
+is a production-choice question, and sections 169-176 are the precedent for
+answering it: the step counter that found research order acting as build
+priority is the same shape of instrument.
+
+The cheap one-line arm is still there and is still worth running *after* that
+probe rather than before: `wanderer` at 20 instead of 25. On this evidence it
+would change the games they already survive and do nothing for the games they
+do not, which is a prediction worth being wrong about on the record.
+
+## 187. It is not the choice. It is that there is nothing to choose with.
+
+Section 186 left the question as *what is the one town building instead?* and
+section 174's `PRODUCTION_TRACE` is the instrument for it: `chooseProduction`
+is an ordered list of steps and the trace records which one answered.
+`tools/buildchoiceprobe.run.test.ts` (`npm run builds`) differences those
+counts between half-turns, attributes them to each side's own forty-turn
+window, and classifies the game afterwards.
+
+### The expected answer is wrong
+
+The expectation — mine, written into 186 — was that an earlier step was
+crowding expansion out, the way section 174 found a step answering first for
+three factions and never for two. It is not happening.
+
+Wandering Folk, share of that side's decisions in its window:
+
+| | expand | garrison |
+|---|---|---|
+| survived, tuned | 46% | 30% |
+| **eliminated, tuned** | **34%** | 24% |
+| survived, held-out | 35% | 24% |
+| **eliminated, held-out** | **39%** | 37% |
+
+**The two seed sets disagree on the direction** — expansion's share falls in
+one and rises in the other — and so does the garrison share. By this project's
+own bar that is not a finding, and it is the right answer to have got: the
+chooser is asking for settlers in the games they die, at about the rate it asks
+in the games they live. The three-game smoke suggested otherwise and was read
+too early, again.
+
+### What does differ is the volume, and it is nearly circular
+
+In its window a Wandering town takes **12.9 and 8.6** expansion decisions in
+the games it is eliminated, against **36.3 and 31.2** in the games it survives.
+A decision is one call of the chooser, so those are turns of a town building a
+settler.
+
+Against section 186's settler counts, the exchange rate is steady: survivors
+spend 36.3 expansion-turns on 3.4 settlers and 31.2 on 3.7 — call it **eight to
+eleven turns of production per settler**. The eliminated games have **8.6 to
+12.9** expansion-turns, which is one settler's worth, and they produce
+**zero** (median).
+
+**They land just short of the first one.**
+
+**The confound, stated rather than buried**: a side that dies has fewer towns
+for fewer turns, so its *counts* are lower for free, and that is most of the
+gap above. This is why the share table comes first and why its flatness is the
+finding. What the volume figure adds is only the scale — that the gap is about
+one settler wide, not five.
+
+### Which puts the price back, in a different role
+
+Section 186 ruled the Wanderer's **25 shields against everybody else's 20** out
+like this: *"a settler costing 25 buys one fewer settler in a run of them. It
+does not buy zero."* **That reasoning was wrong, and this section is where it
+is withdrawn.** It assumed a side completing settlers in a run, where the
+measured situation is a town that never completes the *first* one. At a
+threshold, twenty per cent off the price is not one settler in five — it is the
+difference between finishing before the side is overrun and not finishing.
+
+The prediction recorded in 186 — *"it should change the games they already
+survive and do nothing for the games they do not"* — is therefore withdrawn
+too. The opposite is now the better guess, and both are on the record.
+
+### What to run, and what would be cheaper than it looks
+
+**The arm: `wanderer` at 20 instead of 25**, two arms on the shared seeds.
+Every other candidate is closed — the map (185), lateness (185), the arrival
+package (179c), protection and the chooser's priorities (186, 187) — so this
+is no longer a guess among many, it is the last one standing with a mechanism
+attached.
+
+Read `gone` first and `wins` second. The claim being tested is not that they
+become stronger; it is that **fewer of their games end before they have a
+second town**, which is a column that already exists.
+
+Two measurements that would sharpen it and are not needed to run it: shields a
+turn in a one-town latecomer, and whether switching production between the
+garrison step and the expansion step keeps the banked shields or spends them
+twice. If switching is lossy, the alternation the shares show is itself a cost
+and the price is only half the story.
+
+## 188. A Wanderer at 20 — MEASURED, 216 games, and it does not work
+
+Jeremy: *"run the arm."* Sections 185 to 187 closed every candidate for the
+Wandering Folk but one, so this is the last one standing: `wanderer` at 20
+instead of 25, where every other faction's settler is 20 already.
+
+### The lever came before the arm, and that is the point
+
+A unit's cost is a literal in the creature table, and the sweep's identity
+guard compares **settings** — an arm that moves something the fingerprint
+cannot see is refused as a duplicate, which is how section 160's `no want` and
+`no dispersal` turned out to be one arm run twice and how section 180's first
+smoke refused its own ladder.
+
+So `src/sim/founding.ts` holds `SETTLERS` and `applySettlerCosts()`,
+`control()` pins them, and `LEVERS` registers them — written before the arm
+rather than after it failed. Nothing changes by default: every figure in it is
+what the creature table already says. All five settlers are listed rather than
+only the suspect, so a later arm on any of them needs no new plumbing.
+
+Pinning in `control()` matters for the reason `BRIBE.floor` is pinned:
+`UNIT_TYPES` is module state shared by every game in a run, so an arm that
+moved a price without it would leak into the next arm.
+
+### What was predicted, and the risk, written down before the arm ran
+
+**`gone` for the Wandering Folk first and on its own merits.** The claim was
+never that they get stronger — it was that fewer of their games end before
+they have a second town. 30 and 33 of 54 at the shipped price is the number it
+was aimed at. Then `cities`, which should rise with it, and `wins` third,
+which may not move at all: a side that stops being eliminated six games in ten
+has been fixed even if it still wins rarely.
+
+**The risk**: a cheaper settler is cheaper in the games they *already*
+survive, where they finish as the largest empire on the board. If `cities`
+rises and `gone` does not move, this made a strong side stronger and did
+nothing for the problem — and the answer then is a different lever, not a
+smaller price, because the threshold reading will have been wrong.
+
+### Measured, 216 games: the registered risk is what happened
+
+The harness's own estimate: *"2 arms x 2 sets. 216 games, about 65 minutes
+(39-84, depending on how many run to the turn limit)."* It finished in **65.1
+min**, 18.1s a game. `sweep-results/2026-11-23T05-15-49-581Z.txt`.
+
+**The canary is clean**: arm 1 reproduces section 184's `floor at four` arm
+over 108 rows and all 89 columns, zero differences. `applySettlerCosts` writes
+what the creature table already held, so the lever machinery is inert and the
+comparison is honest.
+
+#### 1. `gone` — the reading this arm was for — does not move
+
+| Wandering Folk, games ending with no city | tuned | held-out |
+|---|---|---|
+| as shipped | 30 of 54 | 33 of 54 |
+| a Wanderer at 20 | **26** | **33** |
+
+Pooled 63 → 59 of 108, t = −1.16, sign test p = 0.388, and **the two seed sets
+do not agree**: one moves four games and the other moves none. By this
+project's bar that is nothing. Nobody else's `gone` moves either, in either
+direction, on both sets.
+
+**The arm fails its own pre-registered primary reading.**
+
+#### 2. `cities` moves, and that is the risk, not the result
+
+| Wandering Folk | tuned | held-out |
+|---|---|---|
+| cities | **+0.65** (t = +1.46) | **+0.56** (t = +1.76) |
+| population | 24.3 → 29.0 | 17.5 → 21.3 |
+
+Both seed sets agree, both at a similar size, and a second column moves with
+them — which is the bar this project uses, so it is believable. A cheaper
+settler makes the Wandering Folk **bigger**.
+
+And section 188 wrote down before the run what that would mean:
+
+> If `cities` rises and `gone` does not move, this made a strong side stronger
+> and did nothing for the problem — and the answer then is not a smaller price
+> but a different lever, because the threshold reading will have been wrong.
+
+That is exactly what the run says. The extra towns land in the games they were
+already going to survive, where they already finish as the largest empire on
+the board; the games they are eliminated in are untouched.
+
+#### 3. `wins` do nothing, as expected
+
+5 → 7 of 108, flips 3 against 5, p = 0.727. Same winner on **70 of 108** maps —
+38 maps reshuffled, which is a reminder that the whole board moves when a price
+moves, and that any single game is no evidence about any of this.
+
+### So section 187's threshold reading is withdrawn
+
+Section 186 dismissed the price; section 187 withdrew the dismissal on a
+threshold argument — *they land one settler short, so a fifth off is the
+difference between finishing and not*. **The arm says no.** In the games they
+die, a town producing a couple of shields a turn is not two or three turns away
+from a settler, and five shields does not reach it.
+
+That is three positions on this one lever across three sections, and the
+measured one is the last. Written out rather than tidied away, because the
+sequence is the point: a mechanism that sounds right, a prediction made from
+it, and an arm that refuses it.
+
+### What is left, and it is no longer a guess
+
+Every candidate this arc raised is now closed by measurement: the map (185),
+lateness (185), the arrival package (179c), protection (186), the chooser's
+priorities (187), and the settler price (188). What has never been measured is
+the thing all of them were standing in front of:
+
+**How much production does a one-town latecomer actually have?** Section 187
+asked for it and did not need it; now it is the only question left. Two
+figures, both cheap, and `PRODUCTION_TRACE` has nothing to say about either:
+
+- **Shields a turn** in a latecomer's first town, against the 20 to 25 a
+  settler costs and the 8 to 11 turns section 187 measured per settler.
+- **Whether switching between the garrison step and the expansion step keeps
+  the banked shields.** The share table in 187 shows a town alternating
+  between the two. If that alternation is lossy, the town is paying for the
+  settler twice and the price was never the number that mattered.
+
+**Do not ship the 20.** It is a buff to a side in the games it is already
+winning, aimed at a problem it does not touch — and if the Wandering Folk are
+wanted larger for their own sake, that is a different decision and should be
+made as one.
+
+## 189. They can afford it. They do not live long enough to finish it.
+
+Jeremy: *"lets go after the prod figures now."* Section 188 left exactly one
+thing unmeasured — how much production a one-town latecomer actually has — and
+two mechanisms to check. `tools/shieldprobe.run.test.ts` (`npm run shields`),
+18 games a set, one row per town per half-turn inside the window.
+
+### Three candidates closed before the probe finished
+
+**Switching is not lossy** — read out of `city.ts` rather than measured.
+`city.shields` accumulates and is never cleared when the chosen item changes,
+so the garrison-then-settler alternation section 187 found costs nothing by
+itself. The standing choices (coin, beakers, calm) *do* empty the box every
+turn, which is the only way a detour costs anything.
+
+**The forced-calm path is human-only.** `autoCalm` in `turn.ts` is gated on
+`controller === 'human'`, so an AI town is never pushed onto `calm` and never
+loses its box that way.
+
+**Upkeep never bites.** This was the promising one — a unit built in a town is
+homed to it, and `city.shields += cityYield().shields − unitUpkeep()` — so a
+small town paying for its own garrison out of the settler's box looked like
+the whole answer. It is not happening:
+
+| one-town latecomer | size | gross | upkeep | **net** | net ≤ 0 |
+|---|---|---|---|---|---|
+| Wandering Folk | 2.0 | 3.6 | **0.0** | **3.6** | **0%** |
+| Hivekin | 1.0 | 3.6 | 0.0 | 3.6 | 0% |
+| Unbound | 1.5 | 4.7 | 0.0 | 4.7 | 0% |
+
+`freeSupport` is `max(2, size)` and these towns have about one unit homed
+against two or more free. **A one-town Wandering Folk town nets 3.6 shields a
+turn**, which is a 25-shield Wanderer in seven turns of production — and
+section 187 independently measured eight to eleven turns per settler. The two
+instruments agree, and **"they cannot afford a settler" is closed.**
+
+### A column of mine that cannot work, and why
+
+To separate *the box reaches 25 and the settler is chosen against* from *the
+box never reaches 25*, I added a high-water mark of `city.shields` across the
+window. **It is invalid and the result shows it**: the Hive reaches 25 in 27%
+and 6% of the games it survives, while section 186 measured it building 4.2
+and 4.6 settlers a game at a cost of 20.
+
+A side cannot build four settlers without the box reaching twenty. The
+explanation is in the production tick: shields are added and the completion is
+checked **in the same half-turn**, so the box is refilled and spent before any
+observer between half-turns can see the peak. The mark reads the trough.
+
+Which is the same fault as section 186's `built` column counting the arrival,
+and section 186's own lesson restated: a column that cannot see what it claims
+to is worse than no column. It is reported here rather than deleted because
+the comparison *within* a faction is measured the same wrong way on both sides
+and still shows something — the eliminated games bank and finish far less —
+but that is the window being cut short, which is the next paragraph.
+
+### What the numbers do say, put together
+
+Nothing new was needed for this; it is four measured figures multiplied out.
+
+- A settler is **seven turns of dedicated production** (3.6 net a turn against
+  25), and section 187 measured eight to eleven.
+- Expansion takes **34% and 39%** of the chooser's decisions in the games they
+  are eliminated (187), so those seven to eleven turns of production are
+  spread across roughly **twenty to thirty turns of calendar**.
+- A Wandering Folk game that ends in elimination has a lifespan from arrival
+  with a **median of 30 and 36 turns** (185).
+
+**They need about as long to finish their first settler as they survive.** It
+is a race, they lose it about half the time, and that is the whole of it. No
+step is starving them, no price is out of reach, no map is full.
+
+It also explains section 188's failure exactly. Twenty shields instead of
+twenty-five is six turns of production instead of seven — **three calendar
+turns off a twenty-five turn race**. That is not nothing, and it is far too
+little, which is precisely what 216 games said.
+
+### What to try, and it is not a price
+
+The lever this points at is the **share**, not the cost: a latecomer's first
+town should finish a settler before it does anything else, because the thing
+that kills it is the calendar.
+
+`chooseProduction` puts the garrison step first and re-asks it every turn, so
+a town that dips below its garrison target goes back to defenders — three
+turns a defender at this net, repeatedly, while the settler waits. **The arm
+is to let a side with one town put expansion ahead of the garrison** until it
+has a second, which is an ordering change inside a function that already has
+an ordering, and is a lever the fingerprint can see if it is added as one.
+
+The risk to write down now: a one-town side with no garrison is a one-town
+side that is easier to kill, and the race could get *shorter* by exactly as
+much as the settler gets sooner. `gone` is the column to read, as in 188, and
+the prediction this time is deliberately weak — the two effects pull opposite
+ways and the sign is genuinely unknown.
+
+## 190. The ordering arm is built, and the measurement says not to run it
+
+Jeremy: *"build the ordering arm."* It is built — `AI_TUNING.firstTownExpandsFirst`,
+pinned off in `control()`, inside the fingerprint already because `AI_TUNING`
+is in `LEVERS`. It puts expansion ahead of the garrison **only while a side
+holds one town and has no settler already walking**, and five tests hold both
+gates.
+
+Writing those tests found something the arm cannot get past.
+
+### A size-one town is offered no settler at all
+
+The first cut of the test gave a one-town side the lever and watched it build
+a **dragon**. Not an ordering fault: `SETTLER.minCitySize` is **2**, and
+`buildOptions` filters settlers out below it. A town of one cannot queue a
+settler at any price and in any order, so there is nothing there to reorder —
+and the wait is **food**, not shields, which is a kind of race no section in
+this arc has looked at.
+
+Section 189's probe had the figure sitting unexamined: one-town looks average
+size 2.0 for the Wandering Folk, 1.5 for the Unbound, 1.0 for the Hive. So the
+gate was measured properly before deciding whether to spend an hour on the arm.
+
+### The gate is real, and it is not the discriminator
+
+| one-town looks | below the gate | at it | food | needed to grow |
+|---|---|---|---|---|
+| Wandering Folk | **42% / 41%** | 58% / 59% | 7.8 / 8.6 | 22.0 / 22.8 |
+| Unbound | 70% / 72% | 30% / 28% | 5.5 / 5.6 | 18.4 / 18.2 |
+
+The Wandering Folk spend about **two-fifths of their one-town time unable to
+build a settler at all** — roughly 25 of their first 40 turns are spent holding
+exactly one town, and two-fifths of that is below the gate. That is real dead
+time and it is worth knowing.
+
+But split by what became of the side:
+
+| below the gate | survived | eliminated |
+|---|---|---|
+| Wandering, tuned | 38% | 47% |
+| Wandering, held-out | 42% | 40% |
+| Unbound, tuned | 72% | 69% |
+| Unbound, held-out | 64% | 86% |
+
+**The two seed sets disagree, for both factions.** By this project's bar the
+size gate does not separate the games they survive from the games they do not.
+
+### So the arm should not be run, and that is the finding
+
+The lever changes the **share** of decisions that go to expansion. Section 187
+already measured that share as flat between the two outcomes, with the sets
+disagreeing on direction. Section 190 now adds that in two-fifths of the
+relevant time there is nothing to reorder at all. An arm whose mechanism is
+"change a quantity that was already measured not to differ" is an arm with a
+null written on the front of it, and 216 games is an expensive way to confirm
+a reading that is already in the file.
+
+It stays built, off, and tested, because the next section that wants it will
+want it exactly as it is.
+
+### Where this leaves five sections of looking inside the town
+
+Everything internal is now closed by measurement: the map (185), lateness
+(185), the arrival package (179c), protection (186), the chooser's priorities
+(187), the settler price (188), production, upkeep and switching (189), and
+now the size gate and the ordering (190).
+
+Each of the last five found the thing it looked for to be flat between the
+games they survive and the games they die. **That is itself the result.** The
+discriminator is not inside the town, and the arc should stop opening it.
+
+What has never been looked at is the neighbour. Section 178's probe already
+holds the beginning of it — the Wandering Folk's cities go to the Unbound 1.2
+a game, to the Kingdom 0.4, to the Horde 0.3 — and section 185 found their
+*settlers* die with "nobody in sight" more often than not, which is a loose
+end of the same kind. The question for 191 is **who is standing next to them,
+and when**, and it is the first one in nine sections that is about somebody
+else.
+
+## 191. They are put down next to the Hive, by a rule that cannot see it
+
+Sections 186 to 190 each opened the town and found the thing they looked for
+flat between the games a latecomer survives and the games it dies. Five nulls
+said the difference is outside. `tools/neighbourprobe.run.test.ts`
+(`npm run neighbours`), 18 games a set, asks who it lands next to.
+
+### The answer, and it is not close
+
+Distance to the nearest rival town at the moment of arrival:
+
+| Wandering Folk | survived | eliminated |
+|---|---|---|
+| away, tuned (mean / median) | **14.6 / 14** | **7.8 / 1** |
+| away, held-out | **18.0 / 17** | **6.0 / 1** |
+| rival bodies within 6 at arrival | 0.0 / 0.0 | 4.5 / 5.9 |
+| closest a rival town ever got | 10.1 / 12.9 | 3.7 / 3.3 |
+
+| Unbound | survived | eliminated |
+|---|---|---|
+| away, median | 15 / 12 | **1 / 1** |
+| rival bodies at arrival | 1.5 / 1.3 | **9.3 / 11.0** |
+
+**In the games they die, they are put down a median of one tile from somebody
+else's town.** In the games they live, fourteen to eighteen. Both seed sets,
+both factions, with a second column moving with it in each case.
+
+### Which rule did that, and what it believed at the time
+
+`arrivalSpot` wants ground `HIVEKIN.clearOf` — ten tiles — from everybody, and
+falls back to seven and then four. It measures with `awayFromEveryone`, which
+**skips `hivekin`**: a line from section 125, when this function placed the
+Hive and nobody else and it meant *do not measure my distance from myself*.
+Section 160 made every latecomer arrive through it and the skip came along.
+
+So the probe records two numbers: the distance that was there, and the
+distance the rule read.
+
+| the two readings disagree | survived | eliminated |
+|---|---|---|
+| Wandering Folk | 0% / 9% | **55% / 57%** |
+| Unbound | 20% / 36% | **63% / 86%** |
+
+The Hive's own arrivals disagree in **0%** of games on both sets, which is
+exactly the control this wants: the faction being skipped is the only one the
+check is honest about.
+
+### The fallback tiers have never once fired
+
+| which clearance tier the placement settled for | first choice | second | third | closer |
+|---|---|---|---|---|
+| every faction, both sets | **100%** | 0% | 0% | 0% |
+
+Every arrival in 72 games believes it got its first choice of ground, because
+`checked` is at or past ten every time. **The three-tier fallback that exists
+for crowded maps cannot fire, because the check never notices the crowd.** A
+side can be placed one tile from a neighbour and the rule records it as the
+best spot on the map.
+
+### And the neighbour has a name
+
+Share of games where the nearest town was the Hive's:
+
+| nearest neighbour is the Hive | survived | eliminated |
+|---|---|---|
+| Wandering Folk | 0% / 9% | **55% / 57%** |
+| Unbound | 20% / 36% | **63% / 86%** |
+
+With the first town going early in exactly those games — lost on turn **72 and
+53** when eliminated, against **145 and 128** when not.
+
+### The chain, with every link measured
+
+1. The clearance check skips Hive towns (read in `awayFromEveryone`).
+2. So a non-Hive latecomer can be placed beside the Hive — median **one tile**
+   — while the rule believes it has fifteen.
+3. The fallback tiers never fire, because the check never sees the crowding.
+4. Those are the games where the Hive is the nearest neighbour: **55 to 86%**
+   of eliminations against 0 to 36% of survivals.
+5. Those are the games the first town falls early, and the side is eliminated.
+
+Nine sections of this arc were spent inside the town. The answer was a
+leftover line in the function that decides where the town goes.
+
+**Section 192 is the fix and the arm**, and it is worth saying what this does
+*not* establish: that moving them further out helps. Being next to the Hive is
+measured; being better off elsewhere is a prediction, and the Hive may simply
+be the side that kills neighbours, in which case a different neighbour is a
+different death. That is what 216 games are for.
+
+## 192. The clearance check that cannot see a Hive town: measured
+
+Section 191's chain ended at a prediction — that moving them further out
+helps. `HIVEKIN.clearOfCountsHive` makes `awayFromEveryone` count every town,
+off as shipped and pinned in `control()`; three tests, and the one that matters
+asserts the consequence rather than the flag. 216 games, two arms, two seed
+sets.
+
+Canary first: arm 1 reproduces section 188's `as shipped` arm across all 108
+rows and 89 columns, as it must, since the lever is read in one place.
+
+### `gone`, the pre-registered column
+
+Pooled over both seed sets, paired by seed:
+
+| side | as shipped | counting the Hive | rescued | newly lost | p |
+|---|---|---|---|---|---|
+| **Wandering Folk** | 63 / 108 | **40** | 27 | 4 | **0.00002** |
+| **Unbound** | 53 / 108 | **41** | 17 | 5 | **0.017** |
+| Hivekin | 15 | 19 | 8 | 12 | 0.50 |
+| Horde | 11 | 16 | 2 | 7 | 0.18 |
+| Kingdom | 6 | 7 | 0 | 1 | 1.00 |
+
+Both seed sets move the same way for both target sides — 30 → 24 and 33 → 16,
+25 → 18 and 28 → 23. **The Wandering Folk's elimination rate falls from 58% to
+37%**, the Unbound's from 49% to 38%. The second column moves with it on the
+held-out set: **+1.93 cities** (sign test p = 0.0004), **+10.5 pop**
+(p = 0.001), +7.2 units, +7.5 techs. The tuned set agrees in direction and
+reaches nothing (+0.41 cities, +1.6 pop), which is this harness's usual split.
+
+**`wins` did not move.** 3/2 → 2/2 for the Wandering Folk, 7/5 → 6/4 for the
+Unbound, and nothing anywhere else clears the bar. The fix converts
+eliminations into survival and stops there: a side no longer put down beside
+the Hive lives, grows, and still does not win. That is the answer to 191's open
+prediction — moving them out helps, and the help ends at staying alive.
+
+### What the placement actually does now
+
+`npm run neighbours` again with the lever on, same 18 games a set. The probe
+hardcodes the blind reading in `checked`, which makes it a fixed yardstick
+across both arms rather than a mirror of the lever.
+
+| Wandering Folk, every arrival | as shipped | counting |
+|---|---|---|
+| away, mean (tuned / held-out) | 10.4 / 13.3 | **14.6 / 15.8** |
+| away, **min** | **1 / 1** | **10 / 10** |
+| nearest was a Hive town | 33% / 28% | 6% / 17% |
+| rival bodies within 6 at arrival | 2.8 / 2.3 | 0.3 / 0.3 |
+
+| Unbound, every arrival | as shipped | counting |
+|---|---|---|
+| away, mean | 10.2 / 8.6 | **14.0 / 13.2** |
+| away, **min** | **1 / 1** | **10 / 10** |
+| nearest was a Hive town | 39% / 56% | 0% / 11% |
+| rival bodies within 6 at arrival | 4.9 / 5.1 | 0.4 / 0.4 |
+
+**The minimum is the whole fix in one number: 1 becomes 10.** No arrival lands
+inside the clearance any more. And in the games they are still eliminated, the
+Hive is the nearest town in **0%** of them, against 55% and 63% before, with
+`away` at the median going from one tile to eleven and thirteen. The
+eliminations that remain are not placement eliminations.
+
+The Hive's own arrivals read **13.8 and 13.7 in both arms, unchanged to the
+decimal**, which is the control working: the lever adds one player's towns to
+everybody else's measurement and cannot touch that player's own.
+
+### Both registered risks
+
+**It moves everybody: partly true, and not where it was feared.** The Hive is
+untouched, and the Kingdom is flat. The **Horde** is the one that pays — 11
+eliminations to 16, and −0.76 cities a game on the held-out set (p = 0.017).
+That is below the bar on `gone` (p = 0.18), and the obvious mechanism does not
+hold: splitting the games by whether the fix rescued a latecomer, the tuned set
+puts the Horde's loss only in rescued games (−0.36 against ±0.00) but the
+held-out set loses just as much where nothing was rescued (−0.70 against
+−0.83). So the Horde's decline is real enough to log and **unattributed**. It
+wants its own section before anybody calls it a cost of this fix.
+
+**It runs out of map: no.** The tier table is **100% first choice** for every
+side on both sets in both arms. The fallback tiers did not fire before because
+the check could not see the crowd, and they do not fire now because the maps
+have the room. The fix costs nothing in placement quality.
+
+The lever is inert in 45 of 108 games, which are the games where no latecomer
+lands near a Hive town at all.
+
+### What is left
+
+The fix is worth shipping on `gone` alone, and `wins` says the Wandering Folk's
+weakness is now somewhere other than where they are put down — which is where
+sections 186 to 190 looked and found five nulls. The arc has moved the question
+rather than closed it: they survive now, and they still cannot win.
+
 ## 193. Both gold sinks are behind one 60-beaker advance
 
 Section 154's item 1 — *the AI banks hundreds of gold into nothing* — has had
