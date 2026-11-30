@@ -222,16 +222,62 @@ export const STANDING_WANTS: StandingWant[] = [
  * anything in this yard falls through to the next, which is what lets a side
  * with one Hive and no Totem still build its garrison.
  */
+/**
+ * Section 193: which standing want was live, and whether the yard could answer
+ * it.
+ *
+ * `PRODUCTION_TRACE` records the step that *answered*, which cannot tell a
+ * want that was satisfied from a want that was live and unanswerable -- both
+ * read as some later step having answered. The three hoarding sides field
+ * **1.17 to 1.38 agents against a `SPY.aiWants` of 2** (section 183), and the
+ * two sinks built for section 154's item 1 both need an agent abroad, so the
+ * question is which of these it is:
+ *
+ * | tag | what it means |
+ * |---|---|
+ * | `off` | `when()` is false: the rule is switched off for this side |
+ * | `met` | already has as many as it wants |
+ * | `live` | wants one, and the yard offered one -- answered here |
+ * | `blocked` | **wants one, and the yard had nothing to offer** |
+ *
+ * `blocked` is the one worth counting. For the spy it means the advance is not
+ * known yet, because `buildOptions` offers only `unlockedUnits`, and every
+ * faction's cheap agent arrives on one 60-beaker advance
+ * (`someone-elses-business`).
+ */
+export const WANT_TRACE: { on: boolean; counts: Record<string, number> } = {
+  on: false,
+  counts: {},
+};
+
+function note(player: Player, id: string, tag: string): void {
+  if (!WANT_TRACE.on) return;
+  const key = `${player.faction}|${id}|${tag}`;
+  WANT_TRACE.counts[key] = (WANT_TRACE.counts[key] ?? 0) + 1;
+}
+
 export function wantedHere(
   state: GameState,
   player: Player,
   offered: Offered,
 ): ProductionItem | null {
+  let answer: ProductionItem | null = null;
   for (const want of STANDING_WANTS) {
-    if (!want.when(state, player)) continue;
-    if (want.have(state, player) >= want.target(state, player)) continue;
+    if (!want.when(state, player)) {
+      note(player, want.id, 'off');
+      continue;
+    }
+    if (want.have(state, player) >= want.target(state, player)) {
+      note(player, want.id, 'met');
+      continue;
+    }
     const item = want.pick(offered);
-    if (item) return item;
+    // Every want is tagged on every pass, including the ones after the first
+    // answer -- the loop used to stop at the first item and so would the
+    // counting, which would read "nobody else wanted anything" as a fact about
+    // the sides rather than about the return.
+    note(player, want.id, item ? 'live' : 'blocked');
+    if (item && !answer) answer = item;
   }
-  return null;
+  return answer;
 }
