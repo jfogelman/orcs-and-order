@@ -1173,6 +1173,20 @@ export function chooseProduction(
   // Aboard a ship counts: a settler on its way across is not a settler to replace.
   const settlers = allUnitsOf(state, city.owner).filter((u) => unitType(u.type).settler).length;
 
+  // 0a. Section 190: a side down to its one town puts the settler first.
+  //
+  // Ahead of the garrison deliberately -- it is the only step that can be,
+  // since the garrison is what otherwise answers every time the target dips.
+  // Gated on having no settler already walking, or a side with one town would
+  // ask for a second settler while the first is still looking for a spot.
+  //
+  // Off by default; see `AI_TUNING.firstTownExpandsFirst` for the measured
+  // reasoning and for the risk that this makes the town easier to take.
+  if (AI_TUNING.firstTownExpandsFirst && cities <= 1 && settlers === 0) {
+    const first = options.units.find((u) => u.settler);
+    if (first) return step(owner, '0a first town expands', { kind: 'unit', id: first.id });
+  }
+
   // 1. Somebody has to hold the gate.
   if (garrison < personality.garrisonPerCity) {
     const defender = [...options.units]
@@ -2937,6 +2951,32 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
  * selling its own buildings off the moment upkeep exceeded income.
  */
 export const AI_TUNING = {
+  /**
+   * Whether a side holding one town builds a settler before a garrison.
+   * Section 190, and **off is the game as measured**.
+   *
+   * Sections 185-189 ended on a race rather than a shortage. A one-town
+   * latecomer earns 3.6 shields a turn net, which is a settler in seven turns
+   * of production; expansion takes about a third of its decisions, so the
+   * first settler is twenty to thirty turns of calendar away; and a game that
+   * ends in elimination gives it a median of thirty to thirty-six turns from
+   * arriving. It needs about as long to finish its first settler as it
+   * survives.
+   *
+   * `chooseProduction` asks the garrison step first and re-asks it every
+   * turn, so a town that dips below its garrison target goes back to
+   * defenders -- three turns each at this net -- while the settler waits.
+   * This moves expansion in front of the garrison, and **only while a side
+   * holds one town and has no settler already walking**: the moment it has a
+   * second town, or a settler on the road, the ordinary order returns.
+   *
+   * **The risk, written down with the lever**: a one-town side with no
+   * garrison is a one-town side that is easier to take, so the race may
+   * shorten by as much as the settler arrives sooner. The two effects pull
+   * opposite ways and the sign is genuinely unknown, which is why this is a
+   * lever and not a change.
+   */
+  firstTownExpandsFirst: false,
   /**
    * Whether a city part-way through a building keeps at it. Section 176.
    *

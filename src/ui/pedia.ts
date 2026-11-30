@@ -768,7 +768,10 @@ export const HIVE_RULES = topicPane(
   recruited &mdash; and there is exactly one <strong>Queen</strong>, who is the
   reason any of it works. When they are not on the map at the start of a game
   the ground simply opens somewhere nobody had claimed and they are there,
-  with no explanation offered and none apparently required.</p>
+  with no explanation offered and none apparently required. Whoever is arriving,
+  the ground is at least <strong>${HIVEKIN.clearOf} tiles from anybody's
+  town</strong> &mdash; and that now means <em>anybody's</em>, Hives included,
+  which it did not until the day somebody checked.</p>
   <p class="flavor">
   <strong>When that happens is not their rule any more.</strong> Section 139
   made arrival a fact about <em>the level and the slot</em> rather than about

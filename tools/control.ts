@@ -38,6 +38,7 @@ import { TURNING } from '../src/sim/turning';
 import { GOSSIP } from '../src/sim/gossip';
 import { INCITE } from '../src/sim/incite';
 import { BRIBE } from '../src/sim/bribery';
+import { SETTLERS, applySettlerCosts } from '../src/sim/founding';
 import { HIVE_WORKS } from '../src/sim/hivekin';
 import { DIPLOMACY_AI } from '../src/ai/diplomacy';
 import { NEW_GAME } from './sweep';
@@ -112,6 +113,13 @@ export const control = () => {
   // arm has to be the shipped game and these are two independent switches.
   BUILD_ORDER.cheapest = true;
   AI_TUNING.keepBuilding = false;
+  // Section 190: the ordering arm, pinned off. The shipped game asks the
+  // garrison step first for every town, whatever the side holds.
+  AI_TUNING.firstTownExpandsFirst = false;
+  // Section 192: the clearance check counts every town, Hives included, since
+  // the arm. A future `as shipped` arm will NOT reproduce section 188's: the
+  // game changed here, and that is the point.
+  HIVEKIN.clearOfCountsHive = true;
   PRODUCTION_TRACE.on = false;
   for (const k of Object.keys(PRODUCTION_TRACE.counts)) delete PRODUCTION_TRACE.counts[k];
   // Section 177: and the road-crew counter, for the same two reasons.
@@ -209,6 +217,13 @@ export const control = () => {
   // file exists to stop, and SPY itself was missing from here for two slices.
   BRIBE.enabled = true;
   BRIBE.ai = true;
+  // Section 188: settler prices, pinned onto the unit table. A no-op on the
+  // shipped game -- every figure is what the creature table already says --
+  // and the reason it exists is that `UNIT_TYPES` is module state shared by
+  // every game in a run, so an arm that moved a price without this would leak
+  // into the next arm.
+  SETTLERS.wanderer = 25;
+  applySettlerCosts();
   // **Pinned, and this is not decoration.** An arm that sets `BRIBE.floor = 1`
   // mutates the shared object, so without this line the *next* arm inherits
   // it and two arms silently become one. Section 59's omission, which is the
