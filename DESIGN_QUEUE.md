@@ -19319,3 +19319,106 @@ absence of. The arm wants one more instrument first: `SPY_TRACE` already counts
 `townOffers`, `townsBought` and `townOffersRefused`, and putting those in the
 probe separates *never tried* from *tried and refused* before another rule gets
 built on a guess.
+
+## 195. The pair, moved up the lists together
+
+Section 194's lever delivered the key and not the licence. This is the form
+that cannot do that, built and running; nothing below the risks is measured
+yet, and everything above them was written before the arm finished.
+
+### The rule
+
+`SPY.aiListAt`, **`null` as shipped** and pinned in `control()`, inside the
+fingerprint already because `SPY` is in `LEVERS`. `researchOrder(priority)`
+lifts the two espionage advances out of a side's `techPriority` and splices
+them back in at that position, keeping their own order; at `null` it returns
+the list it was given, by identity.
+
+> `someone-elses-business` unlocks the agent. `everyone-has-a-price` grants the
+> `turning` flag that both sinks test. They move **together**, or the thing
+> §194 measured happens again.
+
+**Uniform, with no faction special case, and that is the design.** §164 refused
+a reordering because the advance it wanted was in no list, so reaching it meant
+adding one to five lists and changing what every side studies in every game.
+These two are already in all five, and one position applied to all five
+concentrates itself where the problem is without naming anybody: the Kingdom
+walks 29 entries deep and has the pair by turn 62 either way; the Hive walks 19
+to 21 and does not.
+
+### What the tests found, which is a constraint on the arm
+
+Two of them failed first, both for the same reason, and it is the reason the
+arm's values are 10 and 5 rather than 0 and 5:
+
+**The walk takes the first *researchable* entry.** `someone-elses-business`
+needs `mapmaking`. Put the pair at position 0 and it is two entries every side
+steps straight over, so the lever reads as *no change* for a reason that has
+nothing to do with the idea being tested. `mapmaking` is 1st to 5th in all five
+lists, which makes 5 the lowest position that means anything — and that
+ordering is now asserted, so a later list edit that moves `mapmaking` down
+cannot quietly make a measured position meaningless.
+
+The same shape caught §194's `missingAgentTech` (an advance named but not yet
+researchable) and §190's standing gate. It is worth naming once: **a priority
+list is walked, not read, so a position is only as early as its prerequisites.**
+
+### The arms
+
+| arm | `SPY.aiListAt` | the pair sits |
+|---|---|---|
+| as shipped | `null` | 14th to 20th, as written |
+| the pair at ten | 10 | 11th and 12th in every list |
+| the pair at five | 5 | 6th and 7th in every list |
+
+A ladder rather than one point, because §184's price ladder measured dead and
+that was worth knowing. Arm 1 is the canary and must reproduce **§194's arm
+1**, which was itself §192's `counting the Hive` arm.
+
+### What to read, pre-registered
+
+**`gold` for the three hoarders first**, as in §194 and for the same reason:
+this is a sink-reach rule and what it has to do is drain purses that end on 446
+to 470. §194 took the Hive from 50% of games holding the agent advance to 94%
+and its purse went *up* 36 gold. **If that happens again with the licence moved
+too, the keys were never the lock**, and §154's item 1 needs a different
+section entirely rather than a fourth attempt at the same door.
+
+**`bought` and `sold` second**, §184's columns, where the hoarders sit at 0.06
+to 0.19 a game.
+
+**`techs` third, and as a cost rather than a curiosity.** §194 cost the Horde
+0.94 advances for front-running one chain on a condition. This defers 9 to 15
+list positions for **every** side in **every** game, which is the largest
+research change made here.
+
+**`wins` fourth.**
+
+### Three risks, written down first
+
+**It arms the winningest side.** The Hive wins 33 of 108 and is the clearest
+hoarder. §194's version did not move `wins` at all (33 → 35, p=0.80) — but
+§194 never delivered the licence, so that reading does not transfer.
+
+**It is aimed at nobody, so it hits the Kingdom too.** The Kingdom's pair moves
+14/15 → 6/7 and it already had agents by turn 62; what it gains is nine
+deferred advances for a side that knows 29 of them. If `wins` moves, it is as
+likely to be the Kingdom losing as the Hive gaining, and `techs` is where that
+shows.
+
+**Earlier agents are not only a purse.** Sabotage, incitement and reading all
+arrive on the same advance, and §161's endings can be wrecked. A win column
+that moves here may have nothing to do with gold — `fights` and the
+victory-kind spread are the places to look before claiming it did.
+
+### The instrument added first
+
+`npm run agents` now also reports, from `SPY_TRACE`, what the two sinks were
+actually **asked** for: town offers made, taken and refused, and the same for
+turning a soldier, with the gold each spent. §194 could say that purses did not
+fall and could not say whether an agent with the means ever tried, and **an
+offer refused is a priced risk while an offer never made is a gate further
+up**. That distinction is what the next section would otherwise guess at.
+
+Smoke run of 18 games: the three arms differ, the identity guard refused
+nothing, 17.8s a game against `SECONDS_PER_GAME` 18.

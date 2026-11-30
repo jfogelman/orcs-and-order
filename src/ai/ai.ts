@@ -22,6 +22,7 @@ import {
   lastReading,
   missingAgentTech,
   readCity,
+  researchOrder,
   searchFrom,
   wantsAnAgentBadly,
 } from '../sim/spying';
@@ -2969,7 +2970,9 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
     }
   }
 
-  for (const wanted of personality.techPriority) {
+  // Section 195: the walk reads the list through `researchOrder`, which is the
+  // identity until `SPY.aiListAt` says otherwise.
+  for (const wanted of researchOrder(personality.techPriority)) {
     const match = options.find((t) => t.id === wanted);
     if (match) {
       setResearch(state, player, match.id);

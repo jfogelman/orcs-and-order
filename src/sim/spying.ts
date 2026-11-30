@@ -167,6 +167,35 @@ export const SPY = {
    * whether the floor matters at all, the way section 184's price ladder did.
    */
   aiHoard: 200,
+  /**
+   * Section 195: **the pair, moved up the priority lists together.**
+   *
+   * `null` is the game as shipped. A number is the list position both
+   * espionage advances are walked from instead of their written ones.
+   *
+   * Section 194 measured why moving one of them is not enough.
+   * `someone-elses-business` unlocks the agent and `everyone-has-a-price`
+   * grants the `turning` flag that both sinks test, and they sit at 18/19,
+   * 14/15, 20/21, 16/17 and 20/21 of lists that are 26 to 35 entries long. A
+   * side that learns 13 to 21 advances in a whole game reaches entry 20 at the
+   * end of the game or never, which is why the three hoarders have the first
+   * of the pair in 22 to 61% of games and around turn 150 to 191.
+   *
+   * 194's branch front-ran the first one on a condition and the second one
+   * stayed where it was: the Hive got its agent 81 turns earlier and its
+   * licence to spend two turns *later*, because the walk resumed at its own
+   * first researchable entry and position 21 still waited for the walk. So the
+   * pair has to move together or not at all.
+   *
+   * **Uniform, with no faction special case, and that is the design.** Section
+   * 164 refused a reordering because the advance it wanted was in *no* list,
+   * so reaching it meant adding one to five lists and changing what every side
+   * researches in every game. These two are already in all five, and one
+   * position applied to all five concentrates itself where the problem is
+   * without naming anybody: the Kingdom walks 29 entries deep and has the pair
+   * by turn 62 either way, while the Hive walks 19 to 21 and does not.
+   */
+  aiListAt: null as number | null,
   /** How near one of our own towns counts as "at home", for the watcher. */
   homeReach: 2,
   /**
@@ -687,6 +716,32 @@ function readingOf(state: GameState, city: City): CityReading {
             parts,
           },
   };
+}
+
+/**
+ * The two advances both gold sinks are waiting on, in the order they chain.
+ *
+ * Named rather than derived, unlike `missingAgentTech` -- the flag an advance
+ * grants is not something the tech table can be asked for by shape, and
+ * `turning` is tested by name in `canBuyTown` and `canTurn` already.
+ */
+export const SINK_PAIR = ['someone-elses-business', 'everyone-has-a-price'];
+
+/**
+ * A side's research priorities, with section 195's reordering applied.
+ *
+ * The pair is lifted out and spliced back in at `SPY.aiListAt`, keeping its
+ * own order, so the licence still follows the key -- one entry later, not
+ * eighty turns later. Off (`null`) this returns the list it was given, and the
+ * identity is what `control()` relies on.
+ */
+export function researchOrder(priority: string[]): string[] {
+  const at = SPY.aiListAt;
+  if (at === null) return priority;
+  const rest = priority.filter((id) => !SINK_PAIR.includes(id));
+  const ours = SINK_PAIR.filter((id) => priority.includes(id));
+  const where = Math.max(0, Math.min(at, rest.length));
+  return [...rest.slice(0, where), ...ours, ...rest.slice(where)];
 }
 
 /**

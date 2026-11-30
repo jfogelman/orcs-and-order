@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
-import { SPY } from '../src/sim/spying';
+import { SPY, SPY_TRACE } from '../src/sim/spying';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
 import type { GameState } from '../src/model/types';
@@ -116,11 +116,31 @@ describe('agents', () => {
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
 
     const rows: Side[] = [];
+    /**
+     * Section 194: what the two sinks were actually *attempted*.
+     *
+     * `SPY_TRACE` counts these for every side at once, so this cannot be
+     * attributed to a faction -- and it does not need to be. The question it
+     * settles is whether an agent that is abroad, with the licence in hand,
+     * ever reaches the branch at all: an offer made and refused is a priced
+     * risk, an offer never made is a gate further up. Both sinks, because
+     * buying a town (184) and turning a soldier (136) sit on the same ladder
+     * in `actSpy` behind sabotage.
+     */
+    const sinks = { townOffers: 0, townsBought: 0, townRefused: 0, townGold: 0, offers: 0, offersTaken: 0, offersRefused: 0, soldierGold: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
     for (const seed of seeds) {
       for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
+      SPY_TRACE.townOffers = 0;
+      SPY_TRACE.townsBought = 0;
+      SPY_TRACE.townOffersRefused = 0;
+      SPY_TRACE.goldSpentOnTowns = 0;
+      SPY_TRACE.offers = 0;
+      SPY_TRACE.offersTaken = 0;
+      SPY_TRACE.offersRefused = 0;
+      SPY_TRACE.goldSpentBuying = 0;
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -193,6 +213,14 @@ describe('agents', () => {
         rows.push(side);
       }
       for (const [k, v] of Object.entries(WANT_TRACE.counts)) wants[k] = (wants[k] ?? 0) + v;
+      sinks.townOffers += SPY_TRACE.townOffers;
+      sinks.townsBought += SPY_TRACE.townsBought;
+      sinks.townRefused += SPY_TRACE.townOffersRefused;
+      sinks.townGold += SPY_TRACE.goldSpentOnTowns;
+      sinks.offers += SPY_TRACE.offers;
+      sinks.offersTaken += SPY_TRACE.offersTaken;
+      sinks.offersRefused += SPY_TRACE.offersRefused;
+      sinks.soldierGold += SPY_TRACE.goldSpentBuying;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -272,6 +300,26 @@ describe('agents', () => {
           `${got.length ? f1(mean(got.map((r) => (r.turnsWith > 0 ? r.knewOn + r.turnsWith - r.turningOn : 0)))) : '--'} |`,
       );
     }
+    out.push('');
+    out.push('## and what the sinks were actually asked for');
+    out.push('');
+    out.push(
+      'Every side together, not per faction, because `SPY_TRACE` is one set of ' +
+        'counters. **An offer refused is a priced risk; an offer never made is ' +
+        'a gate further up**, and that is the distinction this table exists ' +
+        'for. Both sinks sit on the same ladder in `actSpy`, behind sabotage.',
+    );
+    out.push('');
+    out.push(`| sink | attempts | taken | refused | gold spent | per game |`);
+    out.push('|---|---|---|---|---|---|');
+    out.push(
+      `| a town (184) | ${sinks.townOffers} | ${sinks.townsBought} | ${sinks.townRefused} | ` +
+        `${sinks.townGold} | ${f1(sinks.townOffers / seeds.length)} attempts |`,
+    );
+    out.push(
+      `| a soldier (136) | ${sinks.offers} | ${sinks.offersTaken} | ${sinks.offersRefused} | ` +
+        `${sinks.soldierGold} | ${f1(sinks.offers / seeds.length)} attempts |`,
+    );
     out.push('');
     out.push('## what the standing want was doing, per decision');
     out.push('');

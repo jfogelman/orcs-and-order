@@ -781,6 +781,88 @@ const buildArms = (): Arm[] => {
    * the side to read first -- it is the one §193 could measure without the
    * survival confound.
    */
+  /**
+   * Section 195: **the pair, moved up the lists together.**
+   *
+   * Section 193 found that both gold sinks wait on espionage research and gave
+   * the wrong reason (the advance is listed, it is just listed late -- see the
+   * correction in §193). Section 194 built a situational branch that front-ran
+   * the first advance on a condition, measured it over 216 games, and found
+   * what the dependency graph hides: **the licence does not follow the key
+   * when the key is taken out of order.**
+   *
+   * `someone-elses-business` unlocks the agent. `everyone-has-a-price` grants
+   * the `turning` flag that `canBuyTown` and `canTurn` both test. They sit at
+   * 18/19, 14/15, 20/21, 16/17 and 20/21 of lists 26 to 35 entries long, and
+   * 194's branch moved only the first:
+   *
+   * | side | agent advance, off -> on | `turning`, off -> on |
+   * |---|---|---|
+   * | hivekin, held-out | 50% @183 -> **94% @102** | 44% @184 -> 50% @**186** |
+   * | unbound, tuned | 56% @191 -> 78% @**101** | 50% @202 -> 50% @**215** |
+   * | orc, tuned | 94% @119 -> 94% @**66** | 94% @128 -> 89% @**138** |
+   *
+   * Every side's licence arrived *later*, both seed sets agreeing, because the
+   * 85 beakers came out of the walk and the walk still had to reach entry 21.
+   * So this moves the pair together, uniformly, with no faction special case:
+   * one position applied to all five lists concentrates itself where the
+   * problem is, since the Kingdom walks 29 entries deep and has the pair by
+   * turn 62 either way while the Hive walks 19 to 21 and does not.
+   *
+   * ## The arms, and why these two positions
+   *
+   * | arm | `SPY.aiListAt` | the pair sits |
+   * |---|---|---|
+   * | as shipped | `null` | 14th to 20th, as written |
+   * | the pair at ten | 10 | 11th and 12th in every list |
+   * | the pair at five | 5 | 6th and 7th in every list |
+   *
+   * A ladder rather than one point, because §184's price ladder measured dead
+   * and that was worth knowing. **Neither value can go lower**: the walk takes
+   * the first *researchable* entry, `someone-elses-business` needs `mapmaking`,
+   * and `mapmaking` is 1st to 5th in these lists -- so a pair placed above it
+   * is two entries every side steps straight over. A test asserts that
+   * ordering so a later list edit cannot make a measured position meaningless.
+   *
+   * Arm 1 is the canary and must reproduce **section 194's arm 1**, which was
+   * itself §192's `counting the Hive` arm. Check it before anything else.
+   *
+   * ## What to read, pre-registered
+   *
+   * **`gold` for the three hoarders first**, as in 194 and for the same
+   * reason: this is a sink-reach rule and what it has to do is drain purses
+   * that end on 446 to 470. 194 raised the Hive from 50% of games with the
+   * agent advance to 94% and its purse went *up* 36 gold; if that happens
+   * again with the licence moved too, then the keys were never the lock and
+   * §154's item 1 needs a different section entirely.
+   *
+   * **`bought` and `sold` second**, §184's columns, where the hoarders sit at
+   * 0.06 to 0.19 a game.
+   *
+   * **`techs` third, and this time as a cost rather than a curiosity.** 194
+   * cost the Horde 0.94 advances for front-running one 85-beaker chain on a
+   * condition. This defers 9 to 15 list positions for **every** side in
+   * **every** game, which is the largest research change ever made here.
+   *
+   * **`wins` fourth.**
+   *
+   * ## Three risks, written down first
+   *
+   * **It arms the winningest side.** Unchanged from 194: the Hive wins 33 of
+   * 108 and is the clearest hoarder. 194's version did not move `wins` at all
+   * (33 -> 35, p=0.80), but 194 never delivered the licence.
+   *
+   * **It is not aimed at anybody, so it hits the Kingdom too.** The Kingdom's
+   * pair moves 14/15 -> 6/7 and it already had agents by turn 62; what it
+   * gains is nine deferred advances for a side that knows 29 of them. If
+   * `wins` moves it is as likely to be the Kingdom losing as the Hive gaining,
+   * and `techs` is where that shows.
+   *
+   * **Earlier agents are not only a purse.** Sabotage, incitement and reading
+   * all arrive with the same advance, and §161's endings can be wrecked. A
+   * win column that moves here may have nothing to do with gold -- `fights`
+   * and the victory-kind spread are the places to look before claiming it did.
+   */
   const research = (label: string, apply: () => void): Arm => ({
     label,
     apply: () => {
@@ -790,11 +872,14 @@ const buildArms = (): Arm[] => {
   });
 
   return [
-    // `control()` pins the branch off, so this arm changes nothing on purpose:
-    // the shipped game, named, and the canary against section 192's arm 2.
-    research('as shipped (the lists, then cheapest-first)', () => {}),
-    research('a hoard buys an agent', () => {
-      SPY.aiResearches = true;
+    // `control()` pins `aiListAt` to null, so this arm changes nothing on
+    // purpose: the shipped game, named, and the canary against 194's arm 1.
+    research('as shipped (the pair 14th to 20th)', () => {}),
+    research('the pair at ten', () => {
+      SPY.aiListAt = 10;
+    }),
+    research('the pair at five', () => {
+      SPY.aiListAt = 5;
     }),
   ];
 };

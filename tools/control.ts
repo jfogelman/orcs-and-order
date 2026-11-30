@@ -209,6 +209,10 @@ export const control = () => {
   // inherits the game rather than the previous arm.
   SPY.aiResearches = false;
   SPY.aiHoard = 200;
+  // Section 195: the priority lists are walked as written. `null` is the
+  // identity in `researchOrder`, so an arm that does not touch this inherits
+  // the shipped order rather than the previous arm's reordering.
+  SPY.aiListAt = null;
   // Slice 5: and agents wreck what somebody is building, both sides.
   SABOTAGE.enabled = true;
   SABOTAGE.ai = true;
