@@ -125,11 +125,14 @@ export const SPY = {
    * Section 193 measured why section 154's item 1 has outlived two sinks.
    * Every cheap agent in the game arrives on one advance
    * (`someone-elses-business`, 60 beakers over `mapmaking`'s 25), both built
-   * sinks need an agent abroad, and **that advance is in no
-   * `personality.techPriority` list at all** -- five lists, 34 to 69 advances
-   * each. Every side reaches it only by `chooseResearch`'s cheapest-first
-   * fallback, so the Kingdom has it by turn 80 and the three hoarders have it
-   * in 28 to 61% of games, around turn 140 to 200.
+   * sinks need an agent abroad, and the three hoarders have that advance in 28
+   * to 61% of games, around turn 140 to 200, against the Kingdom's turn 62.
+   *
+   * **Not because it is unlisted.** Section 193 said it was in no
+   * `personality.techPriority` list and that was wrong -- it is 16th to 20th
+   * of every one of the five, which are 26 to 35 entries long. The cause is
+   * **position against depth**: a side that learns 13 to 21 advances in a
+   * whole game reaches entry 20 at the end of it or never.
    *
    * The Hive is the measured case, because it is not the side that dies: it
    * survived 15 and 17 of 18 games, banked 531 and 440 gold in them, and knew

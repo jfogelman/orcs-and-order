@@ -19032,15 +19032,49 @@ somebody else's town.
 `personality.techPriority` in order, then falls back to **the cheapest
 researchable advance**.
 
-**`someone-elses-business` is in no personality's list at all** — five lists,
-34 to 69 advances each, and the agent advance is in none of them. Every side in
-the game reaches it only by the cheapest-first fallback. That is why the
-Kingdom has it by turn 80 (it researches fast, works down its list and the
-60-beaker advance falls out of the bottom) and why a side that learns 13 to 21
-advances in a whole game does not.
+> ### Corrected in section 194, and the correction is mine
+>
+> This section said **`someone-elses-business` is in no personality's list at
+> all — five lists, 34 to 69 advances each**. That is **false**, and section
+> 194 was built on it. The advance is in **all five** lists, and has been since
+> section 136 slice 8 (`e0e6ff8`), which put it there for this exact reason:
+>
+> | list | entries | `someone-elses-business` | `everyone-has-a-price` |
+> |---|---|---|---|
+> | orc | 35 | **18th** | 19th |
+> | human | 30 | **14th** | 15th |
+> | hivekin | 32 | **20th** | 21st |
+> | wandering | 26 | **16th** | 17th |
+> | unbound | 30 | **20th** | 21st |
+>
+> The lists are 26 to 35 entries, not 34 to 69. The quotation from section 164
+> below is about the **exorcism** advances, where "in no list at all" is true,
+> and this section carried it across to a different advance without checking
+> that it still applied — an argument by analogy dressed as a code reading.
+>
+> **Everything measured above stands, and the mechanism gets sharper.** The
+> cause is not absence from the lists but **position in them against how deep a
+> side ever gets**: 16th to 20th, for a side that learns 13 to 21 advances in a
+> whole game. The Kingdom, 14th of a list it works 29 entries into, has it by
+> turn 62. The Hive, 20th of a list it gets 19 to 21 entries into, has it in
+> half its games and on turn 177 when it has it at all. That fits every figure
+> in both probes, and it is checkable rather than asserted.
+>
+> It also changes the next lever. This section ruled reordering out on section
+> 164's reasoning — but that reasoning is about *adding* an advance to lists
+> where it is missing, and this one is already there. Moving it up four places
+> in three lists is a far smaller change than section 164 refused, and section
+> 193 excluded the cheap fix for a reason that does not hold. See section 194.
+
+**`someone-elses-business` sits late in every personality's list** — 16th to
+20th of 26 to 35 — and a side that learns 13 to 21 advances in a whole game
+reaches position 20 at the end of the game or never. That is why the Kingdom
+has it by turn 62 (it researches fast and works 29 entries down) and why a side
+that learns 13 to 21 advances does not.
 
 **This is section 164's finding in a different column**, and that comment
-already says what it costs to fix the wrong way:
+already says what it costs to fix the wrong way — bearing in mind that it is
+talking about an advance in *no* list, which this one is not:
 
 > The advance that unlocks an exorcist sits 23rd of 30 in the Kingdom's list,
 > 28th of 32 in the Hive's, and is **in no list at all** for the Horde [...]
@@ -19050,17 +19084,19 @@ already says what it costs to fix the wrong way:
 ### What this closes, and the next lever
 
 **Section 154's item 1 is not a missing sink.** Two sinks exist, both work for
-the side that can reach them, and the sides that hoard are behind a door that
-nothing in the AI ever decides to open. A third sink built now would be the
-third thing behind the same door — which is what §183's recommendation ("a sink
-that does not need an agent abroad") would have had us build.
+the side that can reach them, and the sides that hoard reach the door at the
+end of the game or not at all. A third sink built now would be the third thing
+behind the same door — which is what §183's recommendation ("a sink that does
+not need an agent abroad") would have had us build. (Section 194 found a
+*second* door behind the first one: both sinks also want the `turning` flag,
+from `everyone-has-a-price`, one place further down the same lists.)
 
 The four candidates this section opened with are answered: the yard is not the
 problem (the want sits at 2b and `off` is 0 everywhere), built-and-killed is
 not the problem (losses are 0.2 to 3.4 against the empires' 5.9 to 7.7), and
 the want being met is not the problem — the Hive's spy want reads `met` in only
 **20% and 11%** of the decisions that reach it, against the Kingdom's 70% and
-77%. It is the advance.
+77%. It is the advance — and, section 194 adds, the advance *after* it.
 
 **The next lever is §164's shape, not a reordering**: a situational branch in
 `chooseResearch` — *a side with a hoard and no agent researches the agent
@@ -19084,9 +19120,11 @@ move.
 
 ## 194. A hoard, and no way to spend it
 
-Section 193 ended with the diagnosis and a named next lever. This is that
-lever, built. Nothing is measured yet: the arm is running, and the reading and
-the risks below were written before it finished.
+Section 193 ended with a diagnosis and a named next lever. This is that lever,
+built, measured on 216 games and **not shipped** -- and the diagnosis it was
+built on turned out to be wrong, which is corrected in §193 above and explained
+below. The rule, the reading and the three risks were written down before the
+arm finished; the results follow them.
 
 ### The rule
 
@@ -19136,7 +19174,7 @@ The test board matters for the same reason. A side at turn one studies
 discriminating board is a side that **already has `mapmaking`** and must choose
 between the agent advance and its own list. With the rule on it studies
 `someone-elses-business`; with the rule off it studies something else, because
-the advance is in no list.
+the advance sits twenty entries down the list and the walk has not reached it.
 
 ### The arms, and the reading
 
@@ -19175,3 +19213,109 @@ is the one §193 could measure without the survival confound.
 
 Smoke run of 12 games: the arms differ, the identity guard refused nothing,
 17.9s a game against `SECONDS_PER_GAME` 18.
+
+### Measured: 216 games, and the rule does not ship
+
+Arm 1 reproduced §192's `counting the Hive` arm on all 108 rows and 89 shared
+columns, so the branch is inert when off and everything below is the lever. The
+run took 66.5 min, 18.5s a game against `SECONDS_PER_GAME` 18. The arms differ
+in **every** game of both sets.
+
+**`gold`, read first as registered, and the rule did not reach the sink.**
+
+| side | A | B | pooled delta | p(t) | sign |
+|---|---|---|---|---|---|
+| hivekin | 446 / 470 | 453 / 534 | **+35.9** | 0.180 | 58/48 |
+| unbound | 395 / 260 | 363 / 320 | **+13.9** | 0.669 | 57/45 |
+| wandering | 335 / 289 | 325 / 262 | **−18.4** | 0.625 | 48/50 |
+| human | 722 / 669 | 608 / 562 | −110.6 | 0.163 | 47/61 |
+
+Two of the three hoarders ended **richer**, none of it significant. The Hive —
+the side §193 could measure without a survival confound — gained 36 gold.
+
+**`bought` and `sold`, second: nothing.** Hive bought 0.19/0.07 → 0.11/0.06,
+Unbound 0.02/0.00 → 0.11/0.00, Wandering 0.13/0.09 → 0.06/0.06, every p from
+0.13 to 1.0. The only column that moved is the **Horde's `sold`, −0.15 pooled
+(p=0.024**, both sets agreeing at −0.15), which is fewer Horde towns bought
+*off* them by a slightly poorer Kingdom — a consequence, not the mechanism.
+
+**`wins`, third: unmoved, and the first registered risk did not land.** Hive
+33 → 35 of 108 (p=0.80), Kingdom 29 → 30, Unbound 10 → 12, Horde 7 → 5,
+Wandering 4 → 1. The Hive was not armed.
+
+**The second registered risk did land.** The Horde's `techs` fell **−0.94
+pooled** (−0.91 tuned, −0.96 held-out, p=0.065): 85 beakers spent on agents are
+85 not spent on the tree, exactly as written down before the run.
+
+### Why the purse did not move, which took an instrument
+
+The sweep says the rule changed every game and drained nothing, so the probe
+was re-run on current `main` with the lever on and off, both seed sets — and
+`SPY.aiResearches` does precisely what it was built to do:
+
+| side (held-out) | knew the advance | turn learned | ever abroad | built | gold |
+|---|---|---|---|---|---|
+| hivekin | 50% → **94%** | 183 → **102** | 44% → **89%** | 4.6 → 10.9 | 464 → **498** |
+| unbound | 22% → **56%** | 186 → 139 | 11% → **39%** | 1.1 → 3.4 | 271 → 274 |
+| wandering | 67% → 72% | 156 → 114 | 56% → 67% | 5.6 → 7.2 | 232 → 223 |
+| orc | 94% → 94% | 131 → **63** | 94% → 94% | 12.3 → 10.9 | 102 → 162 |
+
+The Hive goes from half its games knowing the advance to nineteen in twenty,
+from 44% to 89% with an agent abroad, builds more than twice as many — and ends
+richer. **The agent is not what the gold is waiting for.**
+
+**It is the advance after it.** Both sinks test `hasFlag(player, 'turning')` —
+`canBuyTown` in bribery.ts, `canTurn` in turning.ts — and that flag comes from
+`everyone-has-a-price`, 110 beakers, prereq `someone-elses-business`, sitting
+**one place further down the same lists** (19th, 15th, 21st, 17th, 21st). A new
+column in the probe follows it:
+
+| side | agent advance (off → on) | **`turning`** (off → on) |
+|---|---|---|
+| hivekin, held-out | 50% @183 → **94% @102** | 44% @184 → 50% @**186** |
+| hivekin, tuned | 50% @177 → 72% @110 | 50% @186 → 44% @**192** |
+| unbound, tuned | 56% @191 → 78% @**101** | 50% @202 → 50% @**215** |
+| unbound, held-out | 22% @186 → 56% @139 | 22% @193 → 33% @**226** |
+| orc, tuned | 94% @119 → 94% @**66** | 94% @128 → 89% @**138** |
+
+**The licence does not follow the key when the key is taken out of order.** The
+branch front-runs one advance; the list-walk then resumes at its *first*
+researchable entry, and position 21 still waits until the walk reaches 21. The
+Hive gets its agent 81 turns earlier and its authority to spend two turns
+*later*. Every side's `turning` turn moves **later** with the rule on, both seed
+sets agreeing, because the 85 beakers came out of the walk.
+
+One honest note on how this was found: read off the dependency graph, `turning`
+looks like a second door, and the **baseline** table says it is not one — it
+arrives within about seven turns of the agent advance for every side, because
+positions 20 and 21 come back-to-back in walk order. It only separates when one
+of them is front-run. The claim was wrong as a graph reading and right as a
+measurement, and it is the arm that settled it.
+
+### The decision, and the next lever
+
+**Not shipped.** `SPY.aiResearches` stays `false`: it was registered as a
+sink-reach rule, the sink did not drain, and the cost column moved. The lever,
+the helpers, the five tests and this arm stay in the tree, because the next
+lever is a variant of this one and will want all of it.
+
+**One result worth keeping that nobody asked for.** The Unbound get bigger:
+`pop` **+4.94 pooled (p=0.006)**, both sets agreeing (+6.39 and +3.50), sign
+test 0.029; `cities` **+0.60 (p=0.032)**, both sets agreeing; eliminations 41 →
+35 of 108. Two columns, both seed sets — that clears the bar. `units` is +15.8
+tuned against +2.7 held-out, so that one is a tuned-set story and is not
+claimed. The plausible mechanism is the cost column read from the other side —
+everybody else reaching their exorcist advance later — and **nothing here times
+the exorcist advance**, so it is a hypothesis with a matching column, not a
+finding.
+
+**The next lever is the one §193 ruled out on a false premise: move the pair.**
+§193 refused a reordering on §164's reasoning, which is about an advance missing
+from the lists; these two are already in all five, 16th-to-20th and
+19th-to-21st. Moving both up a handful of places in the three hoarders' lists is
+a far smaller change than §164 declined, and it is the only form that delivers
+the key and the licence together — which is what this section measured the
+absence of. The arm wants one more instrument first: `SPY_TRACE` already counts
+`townOffers`, `townsBought` and `townOffersRefused`, and putting those in the
+probe separates *never tried* from *tried and refused* before another rule gets
+built on a guess.

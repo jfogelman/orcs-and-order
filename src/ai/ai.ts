@@ -2947,10 +2947,15 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
   // **Third situational branch, and the third one for the same reason.** Both
   // gold sinks in the game -- turning a soldier (136) and buying a town (184)
   // -- need an agent standing next to somebody else's town, and every cheap
-  // agent arrives on one advance that is **in no `techPriority` list at all**.
-  // So a side reaches it only by the cheapest-first fallback below: the
-  // Kingdom by turn 80, and the three sides whose gold is actually dead in 28
-  // to 61% of games, around turn 140 to 200 (section 193, 36 games).
+  // agent arrives on one advance that sits **16th to 20th of the five
+  // `techPriority` lists**, which are 26 to 35 entries long. A side that
+  // learns 13 to 21 advances in a whole game reaches entry 20 at the end of
+  // the game or never: the Kingdom has it by turn 62 and the three sides whose
+  // gold is actually dead have it in 28 to 61% of games, around turn 140 to
+  // 200 (section 193, 36 games).
+  //
+  // (Section 193 said the advance was in no list at all. It was wrong, and
+  // section 194 says so at length; the measured turns are unaffected.)
   //
   // Asked after the exorcist on purpose. That one is about being able to fight
   // something on the map; this is about money, and a side that cannot answer

@@ -1,10 +1,13 @@
 // Section 194: a side with a hoard and no agent researches the way to one.
 //
 // Section 193 measured the gate. Both gold sinks in the game need an agent
-// abroad, every cheap agent arrives on one advance, and that advance is in no
-// `personality.techPriority` list at all -- so a side reaches it only by
-// `chooseResearch`'s cheapest-first fallback, which a side learning 13 to 21
-// advances in a game never gets down to.
+// abroad, every cheap agent arrives on one advance, and that advance sits at
+// list position 16 to 20 of 26 to 35 -- which a side learning 13 to 21
+// advances in a whole game reaches at the end of it or never.
+//
+// (Section 193 said the advance was in no list at all, and section 194 was
+// built on that. It is in all five. The measured turns are unaffected; the
+// correction is in the queue.)
 //
 // What is asserted here is the **consequence**: the side picks the advance it
 // needs rather than what it would otherwise have picked, and stops the moment
@@ -118,7 +121,8 @@ describe('a side with a hoard and no agent', () => {
 
     expect(on).toBe('someone-elses-business');
     // The line that makes this about the rule: left to itself it studies
-    // something else, because the advance is in no priority list.
+    // something else, because the advance sits twenty entries down the list
+    // and the walk has not reached it.
     expect(off).not.toBe('someone-elses-business');
   });
 

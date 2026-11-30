@@ -713,9 +713,15 @@ const buildArms = (): Arm[] => {
    * outlived two sinks. Section 193 measured why, and it is not a missing
    * sink: both sinks need an agent abroad, every cheap agent arrives on one
    * advance (`someone-elses-business`, 60 beakers over `mapmaking`'s 25), and
-   * **that advance is in no `personality.techPriority` list at all** -- five
-   * lists, 34 to 69 advances each. Every side reaches it only by
-   * `chooseResearch`'s cheapest-first fallback.
+   * the sides that hoard learn it on turn 140 to 200 or not at all.
+   *
+   * **Section 193 gave the wrong reason for that and this section was built on
+   * it.** 193 said the advance is in no `personality.techPriority` list; it is
+   * in **all five**, 16th to 20th of lists 26 to 35 long, and has been since
+   * section 136 slice 8. The real cause is position against depth -- a side
+   * that learns 13 to 21 advances in a game reaches entry 20 at the end or
+   * never -- which fits every figure below and is checkable rather than
+   * asserted. The arm is unaffected: it front-runs the advance either way.
    *
    * | side | knew it | turn learned | ever had one abroad |
    * |---|---|---|---|

@@ -5,6 +5,7 @@ import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
 import { SPY } from '../src/sim/spying';
 import { unitType } from '../src/model/units';
+import { hasFlag } from '../src/sim/rules';
 import type { GameState } from '../src/model/types';
 
 /**
@@ -73,6 +74,18 @@ interface Side {
   /** First turn an agent of this side stood more than `homeReach` from home. */
   firstAbroad: number;
   techs: number;
+  /**
+   * Section 194: the turn the `turning` flag arrived, or -1.
+   *
+   * **The second door, and the one that is actually shut.** Both sinks test
+   * `hasFlag(player, 'turning')` -- `canBuyTown` in bribery.ts and `canTurn`
+   * in turning.ts -- and that flag comes from `everyone-has-a-price`, 110
+   * beakers behind the agent advance and 19th to 21st of the same priority
+   * lists. So an agent abroad is necessary and not sufficient, which is the
+   * only reading that fits a probe where reach doubled and the purse did not
+   * move. Counted rather than argued, because a zero explains nothing.
+   */
+  turningOn: number;
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -90,6 +103,12 @@ describe('agents', () => {
     control();
     WANT_TRACE.on = true;
     const raiders = process.env.PROBE_RAIDERS === '1';
+    // Section 194 asks this probe the follow-up question it was built for: the
+    // sweep says the rule changes every game and drains no purse, so the thing
+    // to know is whether the advance arrives and an agent follows it. Runnable
+    // with the rule on for that reason.
+    const researching = process.env.PROBE_AGENT_RESEARCH === '1';
+    if (researching) SPY.aiResearches = true;
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -126,12 +145,14 @@ describe('agents', () => {
             turnsWith: 0,
             firstAbroad: -1,
             techs: 0,
+            turningOn: -1,
           });
 
           if (side.knewOn < 0 && p.techs.includes(SPY_TECH)) {
             side.knewOn = s.turn;
             side.goldWhenKnew = p.gold;
           }
+          if (side.turningOn < 0 && hasFlag(p, 'turning')) side.turningOn = s.turn;
 
           const mine = s.units.filter((u) => u.owner === p.id && unitType(u.type).spy);
           const ids = new Set(mine.map((u) => u.id));
@@ -176,7 +197,10 @@ describe('agents', () => {
 
     const sides = [...new Set(rows.map((r) => r.faction))];
     const out: string[] = [];
-    out.push(`# why the hoarding sides field one agent, ${which} (${seeds.length} games)`);
+    out.push(
+      `# why the hoarding sides field one agent, ${which} (${seeds.length} games)` +
+        (researching ? ', **with `SPY.aiResearches` on**' : ''),
+    );
     out.push('');
     out.push(
       'Every faction\'s cheap agent arrives on one 60-beaker advance, ' +
@@ -227,6 +251,28 @@ describe('agents', () => {
       );
     }
     out.push('');
+    out.push('## the licence to spend, which is the second door');
+    out.push('');
+    out.push(
+      "Both sinks test `hasFlag(player, 'turning')`, from " +
+        '`everyone-has-a-price` -- 110 beakers behind the agent advance, and ' +
+        '19th to 21st of the same lists. An agent abroad without this flag ' +
+        'cannot buy a town or turn a soldier, whatever it is standing next to.',
+    );
+    out.push('');
+    out.push('| side | had the agent advance | **had `turning`** | turn it arrived | turns left after |');
+    out.push('|---|---|---|---|---|');
+    for (const f of sides) {
+      const rs = rows.filter((r) => r.faction === f);
+      const got = rs.filter((r) => r.turningOn >= 0);
+      out.push(
+        `| ${f} | ${share(rs.map((r) => r.knewOn >= 0))}% | ` +
+          `**${share(rs.map((r) => r.turningOn >= 0))}%** | ` +
+          `${got.length ? `${f1(mean(got.map((r) => r.turningOn)))} / ${median(got.map((r) => r.turningOn))}` : '--'} | ` +
+          `${got.length ? f1(mean(got.map((r) => (r.turnsWith > 0 ? r.knewOn + r.turnsWith - r.turningOn : 0)))) : '--'} |`,
+      );
+    }
+    out.push('');
     out.push('## what the standing want was doing, per decision');
     out.push('');
     out.push(
@@ -273,7 +319,9 @@ describe('agents', () => {
     const report = out.join('\n');
     console.log(report);
     writeFileSync(
-      `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`,
+      `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${
+        researching ? '-researching' : ''
+      }.md`,
       `${report}\n`,
       'utf8',
     );
