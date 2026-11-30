@@ -1,0 +1,282 @@
+import { describe, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { control } from './control';
+import { WANT_TRACE } from '../src/ai/wants';
+import { SPY } from '../src/sim/spying';
+import { unitType } from '../src/model/units';
+import type { GameState } from '../src/model/types';
+
+/**
+ * Section 193: **why the sides with the dead gold field one agent.**
+ *
+ * Section 154's item 1 has had two sinks built for it -- turning a soldier
+ * (136) and buying a town (184) -- and section 183 measured why neither
+ * reaches the sides that hoard: **both need an agent abroad, and the hoarders
+ * do not go abroad.** Agents a game, with the purse beside it:
+ *
+ * | side | agents | gold |
+ * |---|---|---|
+ * | human | 3.21 | 716 |
+ * | orc | 2.71 | 119 |
+ * | hivekin | 1.38 | **490** |
+ * | unbound | 1.29 | **356** |
+ * | wandering | 1.17 | **376** |
+ *
+ * `SPY.aiWants` is **2**, so the three hoarders sit *below the want*, which
+ * means this is not a side choosing something else over an agent. Four things
+ * could produce it, and they want opposite fixes:
+ *
+ * 1. **The advance.** Every faction's cheap agent arrives on one 60-beaker
+ *    advance, `someone-elses-business` (prereq `mapmaking`), and
+ *    `buildOptions` offers only `unlockedUnits`. The hoarders know 13 to 19
+ *    advances against the Kingdom's 28 to 30 (section 192's table), so they
+ *    may simply not have it, or have it with no game left to use it.
+ * 2. **The yard.** The want sits at step 2b, after the garrison and the
+ *    settler, so a one-town side may answer it only when those two are quiet.
+ * 3. **Built and killed.** `agents` in 183 is a count at the *end*. A side
+ *    that builds three and loses three reads the same as a side that built
+ *    one, and section 186 was caught by exactly this distinction in the
+ *    settler column.
+ * 4. **The want is met.** `have` counts every spy the side holds, so a side
+ *    that keeps two at home reads as satisfied while having nobody abroad.
+ *
+ * `WANT_TRACE` separates 1 and 2 from 4: a want that was live and could not be
+ * answered is tagged `blocked`, which for the spy means the advance is not
+ * known. Following agents by unit id separates 3. And **the turn the advance
+ * lands, against the turn the game ends**, is the figure this is really for:
+ * an advance known on turn 240 of a 250-turn game is not a sink.
+ *
+ * No rule changes here. `WANT_TRACE` is pinned off in `control()`.
+ */
+
+declare const process: { env: Record<string, string | undefined> };
+
+/** The one advance every faction's cheap agent arrives on. */
+const SPY_TECH = 'someone-elses-business';
+
+interface Side {
+  faction: string;
+  /** Turn the agent advance was learned, or -1. */
+  knewOn: number;
+  /** Agents held when it was learned -- always 0 unless something else gives one. */
+  goldWhenKnew: number;
+  built: number;
+  lost: number;
+  peak: number;
+  atEnd: number;
+  goldAtEnd: number;
+  /** Turn this side stopped having cities, or -1. */
+  goneOn: number;
+  /** Turns between learning the advance and the game ending. */
+  turnsWith: number;
+  /** First turn an agent of this side stood more than `homeReach` from home. */
+  firstAbroad: number;
+  techs: number;
+}
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+const median = (xs: number[]) => {
+  if (!xs.length) return 0;
+  const a = [...xs].sort((x, y) => x - y);
+  const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+};
+const share = (xs: boolean[]) => (xs.length ? Math.round((xs.filter(Boolean).length / xs.length) * 100) : 0);
+const f1 = (n: number) => n.toFixed(1);
+
+describe('agents', () => {
+  it('asks why the hoarding sides field one agent', () => {
+    control();
+    WANT_TRACE.on = true;
+    const raiders = process.env.PROBE_RAIDERS === '1';
+    if (raiders) NEW_GAME.barbarians = true;
+    const held = process.env.PROBE_SEEDS === 'held-out';
+    const which = held ? 'held-out' : 'tuned';
+    const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
+    const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+
+    const rows: Side[] = [];
+    /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
+    const wants: Record<string, number> = {};
+
+    for (const seed of seeds) {
+      for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
+
+      const sides: Record<string, Side> = {};
+      /** Spy unit ids seen last look, per faction. */
+      const seen: Record<string, Set<number>> = {};
+      let end: GameState | null = null;
+
+      playGame(seed, undefined, (s: GameState) => {
+        end = s;
+        for (const p of s.players) {
+          if (p.barbarian) continue;
+          const f = p.faction as string;
+          const side = (sides[f] ??= {
+            faction: f,
+            knewOn: -1,
+            goldWhenKnew: -1,
+            built: 0,
+            lost: 0,
+            peak: 0,
+            atEnd: 0,
+            goldAtEnd: 0,
+            goneOn: -1,
+            turnsWith: 0,
+            firstAbroad: -1,
+            techs: 0,
+          });
+
+          if (side.knewOn < 0 && p.techs.includes(SPY_TECH)) {
+            side.knewOn = s.turn;
+            side.goldWhenKnew = p.gold;
+          }
+
+          const mine = s.units.filter((u) => u.owner === p.id && unitType(u.type).spy);
+          const ids = new Set(mine.map((u) => u.id));
+          const was = (seen[f] ??= new Set());
+          for (const id of ids) if (!was.has(id)) side.built += 1;
+          for (const id of was) if (!ids.has(id)) side.lost += 1;
+          seen[f] = ids;
+          if (ids.size > side.peak) side.peak = ids.size;
+
+          // Abroad: further from any of our own towns than the watcher's reach,
+          // which is the division `actSpy` itself makes between the first agent
+          // and the rest.
+          if (side.firstAbroad < 0) {
+            const ours = s.cities.filter((c) => c.owner === p.id);
+            const out = mine.some(
+              (u) =>
+                ours.length > 0 &&
+                Math.min(
+                  ...ours.map((c) => Math.max(Math.abs(c.x - u.x), Math.abs(c.y - u.y))),
+                ) > SPY.homeReach,
+            );
+            if (out) side.firstAbroad = s.turn;
+          }
+
+          const cities = s.cities.filter((c) => c.owner === p.id).length;
+          if (cities === 0 && side.goneOn < 0 && s.turn > 1) side.goneOn = s.turn;
+          if (cities > 0) side.goneOn = -1;
+        }
+      });
+
+      const last = end as GameState | null;
+      for (const side of Object.values(sides)) {
+        const p = last?.players.find((q) => (q.faction as string) === side.faction);
+        side.atEnd = last ? last.units.filter((u) => u.owner === p?.id && unitType(u.type).spy).length : 0;
+        side.goldAtEnd = p?.gold ?? 0;
+        side.techs = p?.techs.length ?? 0;
+        side.turnsWith = side.knewOn < 0 ? 0 : (last?.turn ?? 0) - side.knewOn;
+        rows.push(side);
+      }
+      for (const [k, v] of Object.entries(WANT_TRACE.counts)) wants[k] = (wants[k] ?? 0) + v;
+    }
+
+    const sides = [...new Set(rows.map((r) => r.faction))];
+    const out: string[] = [];
+    out.push(`# why the hoarding sides field one agent, ${which} (${seeds.length} games)`);
+    out.push('');
+    out.push(
+      'Every faction\'s cheap agent arrives on one 60-beaker advance, ' +
+        `\`${SPY_TECH}\`, and \`buildOptions\` offers only \`unlockedUnits\`. ` +
+        `\`SPY.aiWants\` is **${SPY.aiWants}**.`,
+    );
+    out.push('');
+    out.push(
+      '**Two things to read this against.** This runs on `main`, so the ' +
+        'latecomers play the game *before* section 192 moved their arrival off ' +
+        "the Hive's doorstep -- their columns here are the old, shorter lives, " +
+        'and the three hoarders this is about are the Hive, the Unbound and the ' +
+        'Wandering Folk, only one of which 192 leaves alone. And in the want ' +
+        'table below, a row with **0 `live`** is a want this faction can never ' +
+        'be offered at all (the Burrower is a Hive caste, the exorcist needs an ' +
+        'Unbound to face), which is a different thing from an advance arriving ' +
+        'late -- `blocked` counts both, and only a row with some `live` in it is ' +
+        'about timing.',
+    );
+    out.push('');
+    out.push('## the advance, which is the thing this probe is for');
+    out.push('');
+    out.push('| side | knew it | turn learned (mean / median) | turns left after | techs at end | gold at end |');
+    out.push('|---|---|---|---|---|---|');
+    for (const f of sides) {
+      const rs = rows.filter((r) => r.faction === f);
+      const knew = rs.filter((r) => r.knewOn >= 0);
+      out.push(
+        `| ${f} | **${share(rs.map((r) => r.knewOn >= 0))}%** | ` +
+          `${knew.length ? `${f1(mean(knew.map((r) => r.knewOn)))} / ${median(knew.map((r) => r.knewOn))}` : '--'} | ` +
+          `${knew.length ? f1(mean(knew.map((r) => r.turnsWith))) : '--'} | ` +
+          `${f1(mean(rs.map((r) => r.techs)))} | ${f1(mean(rs.map((r) => r.goldAtEnd)))} |`,
+      );
+    }
+    out.push('');
+    out.push('## agents built, lost, and held');
+    out.push('');
+    out.push('| side | built | lost | peak held | at end | ever went abroad | first abroad (turn) |');
+    out.push('|---|---|---|---|---|---|---|');
+    for (const f of sides) {
+      const rs = rows.filter((r) => r.faction === f);
+      const ab = rs.filter((r) => r.firstAbroad >= 0);
+      out.push(
+        `| ${f} | ${f1(mean(rs.map((r) => r.built)))} | ${f1(mean(rs.map((r) => r.lost)))} | ` +
+          `${f1(mean(rs.map((r) => r.peak)))} | ${f1(mean(rs.map((r) => r.atEnd)))} | ` +
+          `**${share(rs.map((r) => r.firstAbroad >= 0))}%** | ` +
+          `${ab.length ? f1(mean(ab.map((r) => r.firstAbroad))) : '--'} |`,
+      );
+    }
+    out.push('');
+    out.push('## what the standing want was doing, per decision');
+    out.push('');
+    out.push(
+      '`blocked` is a want that was live and the yard had nothing to offer, ' +
+        'which for the spy means the advance is not known. `met` is a side that ' +
+        'already holds as many as it wants -- including a side holding them all at home.',
+    );
+    out.push('');
+    out.push('| side | want | off | met | live | **blocked** | blocked share |');
+    out.push('|---|---|---|---|---|---|---|');
+    const ids = [...new Set(Object.keys(wants).map((k) => k.split('|')[1]))];
+    for (const f of sides) {
+      for (const id of ids) {
+        const get = (tag: string) => wants[`${f}|${id}|${tag}`] ?? 0;
+        const live = get('live');
+        const blocked = get('blocked');
+        if (get('off') + get('met') + live + blocked === 0) continue;
+        const asked = live + blocked;
+        out.push(
+          `| ${f} | ${id} | ${get('off')} | ${get('met')} | ${live} | **${blocked}** | ` +
+            `${asked ? Math.round((blocked / asked) * 100) : 0}% |`,
+        );
+      }
+    }
+    out.push('');
+    out.push('## the games a side ended with no town, against the rest');
+    out.push('');
+    out.push('| side | outcome | n | knew the advance | built | gold at end |');
+    out.push('|---|---|---|---|---|---|');
+    for (const f of sides) {
+      for (const [name, rs] of [
+        ['survived', rows.filter((r) => r.faction === f && r.goneOn < 0)],
+        ['gone', rows.filter((r) => r.faction === f && r.goneOn >= 0)],
+      ] as [string, Side[]][]) {
+        if (!rs.length) continue;
+        out.push(
+          `| ${f} | ${name} | ${rs.length} | ${share(rs.map((r) => r.knewOn >= 0))}% | ` +
+            `${f1(mean(rs.map((r) => r.built)))} | ${f1(mean(rs.map((r) => r.goldAtEnd)))} |`,
+        );
+      }
+    }
+    out.push('');
+
+    const report = out.join('\n');
+    console.log(report);
+    writeFileSync(
+      `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`,
+      `${report}\n`,
+      'utf8',
+    );
+    WANT_TRACE.on = false;
+  });
+});

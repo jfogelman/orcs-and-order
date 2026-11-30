@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, spawnUnit } from '../src/sim/gamestate';
 import { foundCity, buildOptions } from '../src/sim/city';
-import { STANDING_WANTS, wantedHere } from '../src/ai/wants';
+import { STANDING_WANTS, WANT_TRACE, wantedHere } from '../src/ai/wants';
 import { TECHS } from '../src/model/techs';
+import { UNIT_TYPES } from '../src/model/units';
 import type { City, GameState, Player } from '../src/model/types';
 
 /**
@@ -198,5 +199,70 @@ describe('the standing wants', () => {
     const asked = wantedHere(state, owner, offer(state, city));
     expect(asked, 'the search stopped on a want that did not apply').not.toBeNull();
     expect(asked!.kind).toBe('unit');
+  });
+
+  /**
+   * Section 193: the counter must not change the answer.
+   *
+   * `wantedHere` used to return at the first want that could be answered.
+   * `WANT_TRACE` needs every want tagged on every pass -- a want that was live
+   * and unanswerable is the whole measurement, and a loop that stops at the
+   * first answer cannot see the ones behind it. So the loop runs to the end and
+   * keeps the *first* item it found.
+   *
+   * That is only safe because every want is a pure read: no RNG, no mutation.
+   * This pins the consequence rather than the comment. Against the old
+   * early-return it passes for the wrong reason, so it is written as the
+   * stronger claim -- the answer is the FIRST live want's pick, with a second
+   * live want standing behind it, and the trace has seen both.
+   */
+  it('keeps answering with the first live want once the loop runs to the end', () => {
+    const { state, city, owner } = yard('hivekin');
+    // A Hive yard with everything learned and nothing built has at least two
+    // live wants: the Burrower-caste (first) and the spy (second).
+    const offered = offer(state, city);
+    const live = STANDING_WANTS.filter(
+      (w) => w.when(state, owner) && w.have(state, owner) < w.target(state, owner) && w.pick(offered),
+    );
+    expect(live.length, 'this test needs two live wants to mean anything').toBeGreaterThanOrEqual(2);
+
+    WANT_TRACE.on = true;
+    for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
+    const got = wantedHere(state, owner, offered);
+    const tagged = { ...WANT_TRACE.counts };
+    WANT_TRACE.on = false;
+
+    // The answer is the first live want's, exactly as before.
+    expect(got).toEqual(live[0].pick(offered));
+    // And the want behind it was still counted, which the early return could
+    // not do: this is the line that fails against the old code.
+    expect(tagged[`${owner.faction}|${live[1].id}|live`]).toBe(1);
+  });
+
+  it('counts a live want the yard cannot answer as blocked, not as met', () => {
+    // The spy's advance taken away again, with everything else left learned:
+    // the want is live (nobody holds an agent) and the yard has nothing to
+    // offer, which is the one distinction section 193 is measuring.
+    const { state, city, owner } = yard('hivekin');
+    // BOTH advances that unlock an agent, not just the cheap one: the high
+    // tier has its own (`nobody-in-particular`), and taking only
+    // `someone-elses-business` away leaves a yard that still offers the
+    // 55-shield agent -- a state no real game can be in, since the high tier's
+    // prereq chain runs through the cheap one. Found by this assertion failing.
+    const unlocksAnAgent = new Set(
+      TECHS.filter((t) => t.units.some((u) => UNIT_TYPES[u]?.spy)).map((t) => t.id),
+    );
+    owner.techs = owner.techs.filter((t) => !unlocksAnAgent.has(t));
+    const offered = offer(state, city);
+    expect(offered.units.some((u) => u.spy), 'the advance should gate the agent').toBe(false);
+
+    WANT_TRACE.on = true;
+    for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
+    wantedHere(state, owner, offered);
+    const tagged = { ...WANT_TRACE.counts };
+    WANT_TRACE.on = false;
+
+    expect(tagged[`${owner.faction}|spy|blocked`]).toBe(1);
+    expect(tagged[`${owner.faction}|spy|met`]).toBeUndefined();
   });
 });

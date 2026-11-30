@@ -13,6 +13,7 @@
  * finding about which file you ran it from. One definition, imported by both.
  */
 import { AI_TUNING, PERSONALITIES, PRODUCTION_TRACE, ROAD_TRACE } from '../src/ai/ai';
+import { WANT_TRACE } from '../src/ai/wants';
 import { CALM, POSTING } from '../src/sim/city';
 import { TRADE } from '../src/sim/trade';
 import { PILLAGE } from '../src/sim/roads';
@@ -117,6 +118,9 @@ export const control = () => {
   // Section 177: and the road-crew counter, for the same two reasons.
   ROAD_TRACE.on = false;
   for (const k of Object.keys(ROAD_TRACE.counts)) delete ROAD_TRACE.counts[k];
+  // Section 193: and the standing-want counter, for the same two reasons.
+  WANT_TRACE.on = false;
+  for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
   // Section 136: and the Hive opens able to build a fighter, as both empires
   // always have. Pinned here so an arm that is not asking about it inherits
   // the shipped game rather than whatever the previous arm left behind.

@@ -18154,3 +18154,171 @@ the Kingdom still buys 0.46 and 0.69 towns a game, the total is still about
 measured cost of about 15% of the rung's activity and no effect on any outcome
 column. It protects one side rather than three, and the two it does not protect
 were never being bought from as often as the end-of-game table implied.
+
+## 193. Both gold sinks are behind one 60-beaker advance
+
+Section 154's item 1 — *the AI banks hundreds of gold into nothing* — has had
+two sinks built for it and neither reached the sides that hoard. Section 183
+named the shape and stopped one step short of the cause:
+
+> Both gold sinks built for item 1 are gated behind *doing something to
+> somebody else*, and a side that hoards is a side that is not out doing
+> things. It wants a sink that does not need an agent abroad.
+
+That is one of two readings of the same table, and the other one is cheaper.
+Agents a game against the purse (§183):
+
+| side | agents | gold |
+|---|---|---|
+| human | 3.21 | 716 |
+| orc | 2.71 | 119 |
+| hivekin | 1.38 | **490** |
+| unbound | 1.29 | **356** |
+| wandering | 1.17 | **376** |
+
+**`SPY.aiWants` is 2.** The three hoarders sit *below their own want*, so this
+is not a side choosing a soldier over an agent — and before designing a third
+sink it is worth knowing why the two that exist are out of reach.
+
+### What the code says before anything is measured
+
+- **Every faction has an agent, and they cost the same.** Skulker, Factor,
+  Mimic, Tagalong, Borrowed Face: 30 shields, `attack: 0`, `defense: 1`, with
+  a 55-shield second tier each. There is no faction gate and no price gap.
+- **The want is asked early.** `wantedHere` sits at step **2b** of
+  `chooseProduction`, ahead of calm, economy and the biggest stick — behind
+  only the garrison and the settler.
+- **But `buildOptions` offers `unlockedUnits`**, and all five cheap agents
+  arrive on one advance: **`someone-elses-business`, 60 beakers, prereq
+  `mapmaking` (25)** — **85 beakers over two advances** to have an agent at
+  all. Exactly one other advance unlocks one, `nobody-in-particular` for the
+  five 55-shield tiers, and its chain runs *through* the cheap one: 450 beakers
+  over five. So there is a single door, and `someone-elses-business` is it.
+- And the hoarders are the low-research sides: **13 to 19 advances** against
+  the Kingdom's 28 to 30 (§192's table).
+
+So the suspicion is that item 1 has been a **research** problem wearing a
+sink's clothes, and that a third sink would be the third thing built behind the
+same door.
+
+### Four things could produce 1.17 agents, and they want opposite fixes
+
+1. **The advance** — not known, or known with no game left to use it.
+2. **The yard** — the want is behind the garrison and the settler, so a
+   one-town side may reach 2b rarely.
+3. **Built and killed** — §183's figure is a count at the *end*. A side that
+   built three and lost three reads the same as a side that built one, which is
+   exactly the distinction that caught §186 in the settler column.
+4. **The want is met** — `have` counts every agent the side holds, so a side
+   keeping two at home reads as satisfied while having nobody abroad.
+
+### The instrument
+
+`WANT_TRACE` in `src/ai/wants.ts`, pinned off in `control()`, tags every
+standing want on every pass: `off` (the rule is off for this side), `met`,
+`live` (wanted and the yard offered one), **`blocked`** (wanted and the yard
+had nothing). For the spy, `blocked` means the advance is not known.
+
+`wantedHere` now tags every want rather than returning at the first — the
+return is unchanged, because the first live want still wins, and all six wants
+are pure reads with no RNG and no mutation. `tests/wants.test.ts` pins that:
+the item returned is the first live want's, with a second live want behind it.
+
+`tools/agentprobe.run.test.ts` (`npm run agents`), 18 games a set: the turn the
+advance lands against the turn the game ends, agents built and lost by unit id,
+whether an agent ever went further from home than `SPY.homeReach`, and the want
+table.
+
+**Two things to read the output against**, both written before the run. It
+runs on `main`, so the latecomers play the game *before* §192 moved their
+arrival off the Hive's doorstep — their lives here are the old short ones, and
+of the three hoarders only the Hive is untouched by that fix. And a want row
+with **0 `live`** is a thing that faction can never be offered at all (the
+Burrower is a Hive caste; the exorcist needs an Unbound to face), which is a
+different thing from an advance arriving late: `blocked` counts both, and only
+a row with some `live` in it is about timing.
+
+### Measured, 18 games a set
+
+| the advance | human | orc | wandering | unbound | hivekin |
+|---|---|---|---|---|---|
+| knew it (tuned / held-out) | 94 / 100% | 94 / 100% | 33 / 61% | 56 / 28% | **56 / 50%** |
+| turn learned (mean) | 95 / 80 | 120 / 131 | 141 / 158 | 197 / 196 | **182 / 194** |
+| turns left after | 159 / 160 | 133 / 110 | 115 / 76 | 64 / 48 | **57 / 57** |
+| agents built | 9.5 / 9.9 | 8.3 / 10.4 | 2.0 / 4.5 | 2.2 / 1.1 | 3.0 / 3.9 |
+| **ever had one abroad** | 94 / 94% | 94 / 100% | 17 / 44% | 39 / 17% | **28 / 44%** |
+
+The two starting empires learn the agent advance in **94 to 100%** of games,
+around turn 80 to 130, and have an agent abroad in **94%**. The three hoarders
+learn it in **28 to 61%**, around turn 140 to 200, and get an agent abroad in
+**17 to 44%**. Section 183's "the hoarders do not go abroad" is confirmed as a
+fact and explained: for the most part they *cannot*.
+
+**The confound, and the one side that removes it.** A side that dies early
+researches nothing, so "knew the advance" is 0% in the games a side ended with
+no town and 86 to 100% in the games it survived — survival and research are
+tangled, and for the two latecomers this probe cannot separate them (which is
+also why the Wandering Folk and the Unbound swap places between the seed sets,
+exactly as §183 said their fortunes do).
+
+**The Hive is the clean case.** It survived 15 and 17 of 18 games, banked 531
+and 440 gold in them, and *still* knew the agent advance in only **67% and
+53%** of its surviving games — on turn 182 and 194, with 57 turns of game left
+to spend a 490-gold hoard through a rung that needs an agent standing next to
+somebody else's town.
+
+### And the reason is three lines further up than the want
+
+`chooseResearch` asks a boat first, then §164's exorcist, then
+`personality.techPriority` in order, then falls back to **the cheapest
+researchable advance**.
+
+**`someone-elses-business` is in no personality's list at all** — five lists,
+34 to 69 advances each, and the agent advance is in none of them. Every side in
+the game reaches it only by the cheapest-first fallback. That is why the
+Kingdom has it by turn 80 (it researches fast, works down its list and the
+60-beaker advance falls out of the bottom) and why a side that learns 13 to 21
+advances in a whole game does not.
+
+**This is section 164's finding in a different column**, and that comment
+already says what it costs to fix the wrong way:
+
+> The advance that unlocks an exorcist sits 23rd of 30 in the Kingdom's list,
+> 28th of 32 in the Hive's, and is **in no list at all** for the Horde [...]
+> Reordering four priority lists would have bought that at the cost of changing
+> what those factions research in **every** game.
+
+### What this closes, and the next lever
+
+**Section 154's item 1 is not a missing sink.** Two sinks exist, both work for
+the side that can reach them, and the sides that hoard are behind a door that
+nothing in the AI ever decides to open. A third sink built now would be the
+third thing behind the same door — which is what §183's recommendation ("a sink
+that does not need an agent abroad") would have had us build.
+
+The four candidates this section opened with are answered: the yard is not the
+problem (the want sits at 2b and `off` is 0 everywhere), built-and-killed is
+not the problem (losses are 0.2 to 3.4 against the empires' 5.9 to 7.7), and
+the want being met is not the problem — the Hive's spy want reads `met` in only
+**20% and 11%** of the decisions that reach it, against the Kingdom's 70% and
+77%. It is the advance.
+
+**The next lever is §164's shape, not a reordering**: a situational branch in
+`chooseResearch` — *a side with a hoard and no agent researches the agent
+advance* — which fires on the condition and returns to the list the moment it
+does not. Two numbers to pre-register before the arm: `gold` for the three
+hoarders (the sink has to actually drain), and `wins`, because turning a dead
+hoard into bought towns and turned soldiers is a buff to whoever was sitting on
+the gold, and the Hive is already the winningest side in the game.
+
+**And one instrument limit, found after building it.** `blocked` share is 94 to
+99% for *every* side including the Kingdom, because it counts every decision
+made before the advance lands and there are thousands of those. The usable form
+is the **`met` against `blocked`** ratio above, not the share. The column is
+left in, with this note, rather than quietly rescaled.
+
+**Also worth not re-deriving:** the Wandering Folk's *surviving* games end on
+**1045 gold** (tuned), the largest pile anywhere in this probe, while winning 3
+games in 108. Section 192 ended with "they survive now and still cannot win";
+this is one thing they do instead. It is also pre-§192, so the number will
+move.
