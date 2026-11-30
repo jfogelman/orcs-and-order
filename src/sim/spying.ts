@@ -1,7 +1,8 @@
 import { distance, idx } from '../engine/grid';
 import { BUILDINGS } from '../model/buildings';
-import type { City, GameState, Unit } from '../model/types';
-import { headcount, unitType } from '../model/units';
+import type { City, GameState, Player, Unit } from '../model/types';
+import { UNIT_TYPES, headcount, unitType } from '../model/units';
+import { TECHS } from '../model/techs';
 import { awardXp, XP } from './combat';
 import { STANDING, adjustStanding } from './diplomacy';
 import { isDisguised, uncover } from './disguise';
@@ -118,6 +119,51 @@ export const SPY = {
    * nothing abroad and everything at home.
    */
   aiWants: 2,
+  /**
+   * Section 194: **a side with a hoard and no agent researches the way to one.**
+   *
+   * Section 193 measured why section 154's item 1 has outlived two sinks.
+   * Every cheap agent in the game arrives on one advance
+   * (`someone-elses-business`, 60 beakers over `mapmaking`'s 25), both built
+   * sinks need an agent abroad, and **that advance is in no
+   * `personality.techPriority` list at all** -- five lists, 34 to 69 advances
+   * each. Every side reaches it only by `chooseResearch`'s cheapest-first
+   * fallback, so the Kingdom has it by turn 80 and the three hoarders have it
+   * in 28 to 61% of games, around turn 140 to 200.
+   *
+   * The Hive is the measured case, because it is not the side that dies: it
+   * survived 15 and 17 of 18 games, banked 531 and 440 gold in them, and knew
+   * the advance in **67% and 53%** of those -- on turn 182 and 194, with 57
+   * turns left to spend it.
+   *
+   * **Situational, like section 164's exorcist, and for the same stated
+   * reason.** Reordering the five priority lists would change what those
+   * factions research in *every* game, including the ones where the gold is
+   * already moving. This fires only while the condition holds and goes back to
+   * the list the moment it does not.
+   *
+   * **Off until an arm says what it does**, the same discipline section 192's
+   * clearance lever shipped under: a lever, not a correction, until 216 games
+   * have an opinion. It also buys a canary -- an `as shipped` arm here must
+   * reproduce 192's `counting the Hive` arm, which is the game `main` plays
+   * now.
+   */
+  aiResearches: false,
+  /**
+   * How much idle gold counts as a hoard.
+   *
+   * **200**, which is a deliberate choice between two bad ones. The three
+   * hoarders end on 250 to 600 and the Horde on 101 to 123, so a floor here
+   * decides whether this is a rule about hoarding or a rule about everybody:
+   * at 0 it is "every side always", which is the reordering this was written
+   * to avoid. 200 is above the Horde's whole game and below every hoarder's
+   * finish -- and section 183's own figure, the Hive's 490, has twice the room
+   * it needs.
+   *
+   * It is a lever and not a constant because the arm has to be able to ask
+   * whether the floor matters at all, the way section 184's price ladder did.
+   */
+  aiHoard: 200,
   /** How near one of our own towns counts as "at home", for the watcher. */
   homeReach: 2,
   /**
@@ -638,4 +684,79 @@ function readingOf(state: GameState, city: City): CityReading {
             parts,
           },
   };
+}
+
+/**
+ * The next advance to study on the way to an agent, or null if it has one.
+ *
+ * Read off the tech table rather than named, so a tree edit cannot leave this
+ * pointing at nothing -- the same construction as `missingExorcismTech`.
+ *
+ * **It walks the chain, which the first version did not.** `mapmaking` ->
+ * `someone-elses-business` is two steps, and a helper that returns only the
+ * unlock can be answered with *nothing researchable right now*: the branch
+ * looks for it in `researchableTechs`, does not find it, and falls through --
+ * so the rule would have fired only on the last step, for a side that had
+ * already got itself most of the way there by accident. Found by a test that
+ * expected the rule to change what a fresh side studies and measured it
+ * changing nothing.
+ *
+ * So this returns the first advance on the path whose own prereqs are all
+ * known, which is the one a side can actually start today. The 55-shield tier
+ * has its own advance and this deliberately does **not** ask for it: an agent
+ * is an agent for both sinks' purposes.
+ */
+export function missingAgentTech(player: Player): string | null {
+  const unlock = TECHS.find(
+    (t) =>
+      !player.techs.includes(t.id) &&
+      t.units.some((u) => {
+        const def = UNIT_TYPES[u];
+        return def?.spy && def.faction === player.faction && !def.hidden;
+      }),
+  );
+  if (!unlock) return null;
+
+  // Depth-first to the first step that is open now. The tree is small and
+  // acyclic; `seen` is there so a malformed edit cannot hang a turn.
+  const seen = new Set<string>();
+  const firstOpen = (id: string): string | null => {
+    if (seen.has(id)) return null;
+    seen.add(id);
+    const def = TECHS.find((t) => t.id === id);
+    if (!def || player.techs.includes(id)) return null;
+    for (const p of def.prereqs) {
+      if (player.techs.includes(p)) continue;
+      const deeper = firstOpen(p);
+      if (deeper) return deeper;
+      return null;
+    }
+    return id;
+  };
+  return firstOpen(unlock.id);
+}
+
+/**
+ * Whether this side should drop what it is researching and go and learn it.
+ *
+ * Three conditions, and each one is doing work:
+ *
+ * - **the rule is on** and espionage is on at all;
+ * - **it is sitting on a hoard** (`SPY.aiHoard`), because a side with no gold
+ *   has nothing for an agent to spend and this would then be a research
+ *   reordering for everybody, which section 164 argued against;
+ * - **it has no agent**, counted as units and not as the advance, so a side
+ *   that knows the advance and has lost its agents is not re-researching
+ *   something it already has.
+ *
+ * `missingAgentTech` being null closes the loop: once it is learned, this
+ * returns false for ever and the personality list takes over again.
+ */
+export function wantsAnAgentBadly(state: GameState, player: Player): boolean {
+  if (!SPY.enabled || !SPY.ai || !SPY.aiResearches) return false;
+  if (player.gold < SPY.aiHoard) return false;
+  const haveOne = state.units.some(
+    (u) => u.owner === player.id && unitType(u.type).spy,
+  );
+  return !haveOne && missingAgentTech(player) !== null;
 }

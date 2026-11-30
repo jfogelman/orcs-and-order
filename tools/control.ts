@@ -204,6 +204,11 @@ export const control = () => {
   // player ever uses measures as no mechanic at all.
   SPY.enabled = true;
   SPY.ai = true;
+  // Section 194: the situational research branch, and the hoard that triggers
+  // it. Pinned to the shipped values so an arm that is not asking about them
+  // inherits the game rather than the previous arm.
+  SPY.aiResearches = false;
+  SPY.aiHoard = 200;
   // Slice 5: and agents wreck what somebody is building, both sides.
   SABOTAGE.enabled = true;
   SABOTAGE.ai = true;

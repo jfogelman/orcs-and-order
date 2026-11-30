@@ -5,7 +5,7 @@ import type { Arm } from './sweep';
 import { rawRows, report, runSweep, seedSet } from './sweep';
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
-import { HIVEKIN } from '../src/sim/hivekin';
+import { SPY } from '../src/sim/spying';
 
 /**
  * The question this sweep is currently asking.
@@ -706,7 +706,76 @@ const buildArms = (): Arm[] => {
    * means more arrivals drop to the third tier or past it, which is the thing
    * the fix was supposed to avoid. 191's tier table is the place that shows it.
    */
-  const clearance = (label: string, apply: () => void): Arm => ({
+  /**
+   * Section 194: **a hoard, and no way to spend it.**
+   *
+   * Section 154's item 1 -- the AI banks hundreds of gold into nothing -- has
+   * outlived two sinks. Section 193 measured why, and it is not a missing
+   * sink: both sinks need an agent abroad, every cheap agent arrives on one
+   * advance (`someone-elses-business`, 60 beakers over `mapmaking`'s 25), and
+   * **that advance is in no `personality.techPriority` list at all** -- five
+   * lists, 34 to 69 advances each. Every side reaches it only by
+   * `chooseResearch`'s cheapest-first fallback.
+   *
+   * | side | knew it | turn learned | ever had one abroad |
+   * |---|---|---|---|
+   * | human | 94 / 100% | 95 / 80 | 94 / 94% |
+   * | orc | 94 / 100% | 120 / 131 | 94 / 100% |
+   * | wandering | 33 / 61% | 141 / 158 | 17 / 44% |
+   * | unbound | 56 / 28% | 197 / 196 | 39 / 17% |
+   * | hivekin | 56 / 50% | 182 / 194 | 28 / 44% |
+   *
+   * `SPY.aiResearches` adds a third situational branch to `chooseResearch`,
+   * after section 164's exorcist: a side holding `SPY.aiHoard` (200) gold and
+   * no agent studies the next step towards one, and goes back to its list the
+   * moment it has it.
+   *
+   * ## The arms
+   *
+   * | arm | `chooseResearch` |
+   * |---|---|
+   * | as shipped | the five priority lists, then cheapest-first |
+   * | a hoard buys an agent | that, plus the situational branch |
+   *
+   * Arm 1 is the canary, and against a different run than usual: it must
+   * reproduce **section 192's `counting the Hive` arm**, because that is the
+   * game `main` plays now. Check it before reading anything else.
+   *
+   * ## What to read, pre-registered
+   *
+   * **`gold` for the three hoarders first** -- hivekin, unbound, wandering.
+   * This is a sink-reach rule, so the thing it has to do is drain a purse that
+   * ended on 448 to 468 (§192's columns). If `gold` does not fall for them,
+   * the rule did not reach, whatever else moved.
+   *
+   * **`bought` and `sold` second**, the section 184 columns: the mechanism this
+   * is meant to open is buying a town, and the hoarders bought 0.07 to 0.19 a
+   * game. More agents should show up there before anywhere else.
+   *
+   * **`wins` third, and this one is a risk rather than a hope.** See below.
+   *
+   * ## The risks, and there are three
+   *
+   * **It arms the winningest side.** The Hive wins 11 and 22 of 54 and every
+   * win is its own ending (§161); it is also the clearest hoarder. Handing it
+   * a working purse is a buff to the side least in need of one, and if `wins`
+   * moves for the Hive and `gold` does not fall, this bought a stronger leader
+   * and no sink at all. That is the shape that retired rush-buying in §154 and
+   * it applies here in full.
+   *
+   * **An advance costs something.** 85 beakers spent on agents is 85 not spent
+   * on the tree, for a side that knows 13 to 21 advances in a whole game. The
+   * honest cost column is `techs`, and a side that ends with fewer advances and
+   * the same gold has been made worse by this.
+   *
+   * **The Wandering Folk's figures move for a different reason.** Section 192
+   * merged five days of their arc, and their surviving games end on 1045 gold.
+   * Their `gold` is the noisiest column in the table and the one most likely to
+   * move for reasons that have nothing to do with this branch, so the Hive is
+   * the side to read first -- it is the one §193 could measure without the
+   * survival confound.
+   */
+  const research = (label: string, apply: () => void): Arm => ({
     label,
     apply: () => {
       control();
@@ -715,11 +784,11 @@ const buildArms = (): Arm[] => {
   });
 
   return [
-    // `control()` pins the skip, so this arm changes nothing on purpose: the
-    // shipped game, named, and the canary against section 188.
-    clearance('as shipped (the check skips Hive towns)', () => {}),
-    clearance('counting the Hive', () => {
-      HIVEKIN.clearOfCountsHive = true;
+    // `control()` pins the branch off, so this arm changes nothing on purpose:
+    // the shipped game, named, and the canary against section 192's arm 2.
+    research('as shipped (the lists, then cheapest-first)', () => {}),
+    research('a hoard buys an agent', () => {
+      SPY.aiResearches = true;
     }),
   ];
 };

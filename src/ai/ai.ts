@@ -14,7 +14,17 @@ import { HIVEKIN } from '../sim/hivekin';
 import { flagsOf, hasFlag } from '../sim/rules';
 import { STANDING, hostile, standing } from '../sim/diplomacy';
 import { appearsTo, canDisguise, wearDisguise } from '../sim/disguise';
-import { SPY, SPY_TRACE, canReach, canRead, lastReading, readCity, searchFrom } from '../sim/spying';
+import {
+  SPY,
+  SPY_TRACE,
+  canReach,
+  canRead,
+  lastReading,
+  missingAgentTech,
+  readCity,
+  searchFrom,
+  wantsAnAgentBadly,
+} from '../sim/spying';
 import { goesUnseen } from '../sim/unseen';
 import { GOSSIP, askAround, canAsk, heardIsDistracted, lastGossip } from '../sim/gossip';
 import { INCITE, canIncite, incite, inciteExposure } from '../sim/incite';
@@ -2926,6 +2936,27 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
   // exorcise, and goes back to the list the moment there is not.
   if (faceAnUnbound(state, player)) {
     const needed = missingExorcismTech(player);
+    const match = needed ? options.find((t) => t.id === needed) : undefined;
+    if (match) {
+      setResearch(state, player, match.id);
+      return;
+    }
+  }
+  // Section 194: a hoard, and no way to spend it.
+  //
+  // **Third situational branch, and the third one for the same reason.** Both
+  // gold sinks in the game -- turning a soldier (136) and buying a town (184)
+  // -- need an agent standing next to somebody else's town, and every cheap
+  // agent arrives on one advance that is **in no `techPriority` list at all**.
+  // So a side reaches it only by the cheapest-first fallback below: the
+  // Kingdom by turn 80, and the three sides whose gold is actually dead in 28
+  // to 61% of games, around turn 140 to 200 (section 193, 36 games).
+  //
+  // Asked after the exorcist on purpose. That one is about being able to fight
+  // something on the map; this is about money, and a side that cannot answer
+  // the Unbound has a more pressing problem than a full purse.
+  if (wantsAnAgentBadly(state, player)) {
+    const needed = missingAgentTech(player);
     const match = needed ? options.find((t) => t.id === needed) : undefined;
     if (match) {
       setResearch(state, player, match.id);

@@ -19081,3 +19081,97 @@ left in, with this note, rather than quietly rescaled.
 games in 108. Section 192 ended with "they survive now and still cannot win";
 this is one thing they do instead. It is also pre-§192, so the number will
 move.
+
+## 194. A hoard, and no way to spend it
+
+Section 193 ended with the diagnosis and a named next lever. This is that
+lever, built. Nothing is measured yet: the arm is running, and the reading and
+the risks below were written before it finished.
+
+### The rule
+
+`SPY.aiResearches`, **off as shipped**, pinned in `control()`, inside the
+fingerprint already because `SPY` is in `LEVERS`. A third situational branch in
+`chooseResearch`, asked after section 164's exorcist:
+
+> A side holding `SPY.aiHoard` gold and **no agent at all** studies the next
+> step towards one, and goes back to its priority list the moment it has it.
+
+Three conditions, each doing work:
+
+- **the rule is on**, and espionage is on at all;
+- **it is sitting on a hoard** — `SPY.aiHoard` is **200**, which is above the
+  Horde's whole game (101 to 123) and below every hoarder's finish (250 to
+  600). At 0 this would be "every side, always", which is the research
+  reordering section 164 argued against; a lever rather than a constant so the
+  arm can ask whether the floor matters, as §184's price ladder did;
+- **it has no agent**, counted as *units* rather than as the advance, so a side
+  that knows the advance and has lost its agents is not re-researching
+  something it already has.
+
+Asked after the exorcist on purpose: that branch is about being able to fight
+something on the map, and a side that cannot answer the Unbound has a more
+pressing problem than a full purse.
+
+### The flaw a test found, which is the part worth keeping
+
+`missingAgentTech` first returned the advance that unlocks the agent, exactly
+like `missingExorcismTech`. That is wrong here, and the test that caught it was
+asking whether a fresh side's research changed at all — it did not.
+
+The reason: `mapmaking` → `someone-elses-business` is **two** steps. A helper
+that names only the unlock names something that is not in
+`researchableTechs` yet, so the branch looks for it, does not find it, and
+falls through to the lists. The rule would have fired only on the *last* step,
+for a side that had already got most of the way there by accident — which is
+precisely the side that does not need it.
+
+It walks the chain now and returns the first advance whose own prereqs are all
+known: the step a side can actually start today. `missingExorcismTech` has the
+same shape and may have the same hole; that is not this section's to fix, but
+it is written down here.
+
+The test board matters for the same reason. A side at turn one studies
+`mapmaking` anyway, so a test run from the start measures nothing; the
+discriminating board is a side that **already has `mapmaking`** and must choose
+between the agent advance and its own list. With the rule on it studies
+`someone-elses-business`; with the rule off it studies something else, because
+the advance is in no list.
+
+### The arms, and the reading
+
+| arm | `chooseResearch` |
+|---|---|
+| as shipped | the five priority lists, then cheapest-first |
+| a hoard buys an agent | that, plus the situational branch |
+
+Arm 1 is the canary, against a different run than usual: it must reproduce
+**section 192's `counting the Hive` arm**, because that is the game `main`
+plays now.
+
+**Pre-registered, in order.** `gold` for the three hoarders first — this is a
+sink-reach rule, and what it has to do is drain purses that ended on 448 to 468.
+If `gold` does not fall for them, the rule did not reach, whatever else moved.
+Then **`bought` and `sold`**, §184's columns, because buying a town is the
+mechanism this is meant to open and the hoarders bought 0.07 to 0.19 a game.
+Then `wins`, which is a risk and not a hope.
+
+### Three risks, written down first
+
+**It arms the winningest side.** The Hive wins 11 and 22 of 54 and every win is
+its own ending (§161). It is also the clearest hoarder. If `wins` moves for the
+Hive and `gold` does not fall, this bought a stronger leader and no sink — the
+shape that retired rush-buying in §154, applying here in full.
+
+**An advance costs something.** 85 beakers spent on agents is 85 not spent on
+the tree, for a side that knows 13 to 21 advances in a whole game. `techs` is
+the honest cost column, and a side ending with fewer advances and the same gold
+has been made worse by this.
+
+**The Wandering Folk will move for other reasons.** §192 merged five sections
+of their arc days ago and their surviving games end on 1045 gold; theirs is the
+noisiest column in the table. The **Hive** is the side to read first, because it
+is the one §193 could measure without the survival confound.
+
+Smoke run of 12 games: the arms differ, the identity guard refused nothing,
+17.9s a game against `SECONDS_PER_GAME` 18.
