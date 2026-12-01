@@ -137,6 +137,38 @@ describe('agents', () => {
      * in `actSpy` behind sabotage.
      */
     const sinks = { townOffers: 0, townsBought: 0, townRefused: 0, townGold: 0, offers: 0, offersTaken: 0, offersRefused: 0, soldierGold: 0 };
+    /**
+     * Section 196: what the one agent abroad did with each of its turns.
+     *
+     * The ladder in `actSpy` is wreck, buy a town, turn a soldier, incite,
+     * gossip, read, sweep, walk -- **one rung per turn, one agent abroad per
+     * side**, chosen by seniority. So a side's whole capacity to spend gold is
+     * one purchase a turn, on a turn when nothing above it fires, and the
+     * question section 195 left is how many turns the rungs above the two
+     * sinks are taking. Four of these were counted nowhere until now.
+     */
+    const census: Record<string, number> = {};
+    const CENSUS: [string, keyof typeof SPY_TRACE][] = [
+      ['wrecked works', 'turnWrecked'],
+      ['**bought a town**', 'turnBought'],
+      ['**turned a soldier**', 'turnTurned'],
+      ['incited a town', 'turnIncited'],
+      ['asked around', 'turnGossiped'],
+      ['read a town', 'turnRead'],
+      ['could not get there', 'turnStuck'],
+      ['nowhere to go', 'turnNoTarget'],
+      ['walked', 'turnWalked'],
+    ];
+    /**
+     * `turnFresh` is **not** one of these, and that is the one trap in here.
+     *
+     * It does not `return` -- `if (canReach(unit, want)) SPY_TRACE.turnFresh++`
+     * falls straight through to the disguise and the walk, so the same turn is
+     * also counted as `turnWalked` or `turnStuck`. Summing it with the rest
+     * inflates the denominator. It is an overlay on the walking turns ("it was
+     * already standing at the town it chose"), reported on its own line.
+     */
+    const overlay: Record<string, number> = {};
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -150,6 +182,11 @@ describe('agents', () => {
       SPY_TRACE.offersTaken = 0;
       SPY_TRACE.offersRefused = 0;
       SPY_TRACE.goldSpentBuying = 0;
+      // Section 196: and the turn census, for the same reason -- these are
+      // accumulated per game below, so a counter left standing double-counts.
+      const counters = SPY_TRACE as unknown as Record<string, number>;
+      for (const [, key] of CENSUS) counters[key] = 0;
+      SPY_TRACE.turnFresh = 0;
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -230,6 +267,10 @@ describe('agents', () => {
       sinks.offersTaken += SPY_TRACE.offersTaken;
       sinks.offersRefused += SPY_TRACE.offersRefused;
       sinks.soldierGold += SPY_TRACE.goldSpentBuying;
+      for (const [, key] of CENSUS) {
+        census[key] = (census[key] ?? 0) + (SPY_TRACE[key] as number);
+      }
+      overlay.turnFresh = (overlay.turnFresh ?? 0) + SPY_TRACE.turnFresh;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -329,6 +370,36 @@ describe('agents', () => {
     out.push(
       `| a soldier (136) | ${sinks.offers} | ${sinks.offersTaken} | ${sinks.offersRefused} | ` +
         `${sinks.soldierGold} | ${f1(sinks.offers / seeds.length)} attempts |`,
+    );
+    out.push('');
+    out.push('## what the agent abroad did with its turns');
+    out.push('');
+    out.push(
+      'One rung per turn, one agent abroad a side, and the two sinks sit third ' +
+        'and fourth. **This is the denominator section 195 did not have**: the ' +
+        'census was written when the ladder was wreck-read-sweep-walk and the ' +
+        'four rungs built on top of it were counted nowhere, so a share of it ' +
+        'would have been a share of the wrong thing.',
+    );
+    out.push('');
+    const turns = CENSUS.reduce((sum, [, k]) => sum + (census[k] ?? 0), 0);
+    out.push(`| what it did | turns | per game | share |`);
+    out.push('|---|---|---|---|');
+    for (const [label, key] of CENSUS) {
+      const n = census[key] ?? 0;
+      out.push(
+        `| ${label} | ${n} | ${f1(n / seeds.length)} | ` +
+          `${turns === 0 ? '--' : `${Math.round((n / turns) * 100)}%`} |`,
+      );
+    }
+    out.push(`| **all of them** | **${turns}** | **${f1(turns / seeds.length)}** | |`);
+    out.push('');
+    out.push(
+      `Of the walking turns, **${overlay.turnFresh ?? 0}** ` +
+        `(${f1((overlay.turnFresh ?? 0) / seeds.length)} a game) were spent at the ` +
+        'town it had chosen, with a file too fresh to read again -- `turnFresh`, ' +
+        'which does not `return` and so is also counted as walked or stuck. It is ' +
+        'an overlay on the rows above, not a row of its own.',
     );
     out.push('');
     out.push('## what the standing want was doing, per decision');

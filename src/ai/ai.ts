@@ -1998,6 +1998,7 @@ function actSpy(state: GameState, unit: Unit): void {
     for (const town of forSale) {
       const offer = aiTownOffer(state, unit, town);
       if (offer) {
+        SPY_TRACE.turnBought++;
         buyTown(state, unit, town, offer.gold);
         return;
       }
@@ -2021,6 +2022,7 @@ function actSpy(state: GameState, unit: Unit): void {
     for (const mark of marks) {
       const offer = aiOffer(state, unit, mark);
       if (offer) {
+        SPY_TRACE.turnTurned++;
         turnUnit(state, unit, mark, offer.gold, offer.delay);
         return;
       }
@@ -2045,6 +2047,7 @@ function actSpy(state: GameState, unit: Unit): void {
         inciteExposure(unit) <= INCITE.aiOdds,
     );
     if (ripe) {
+      SPY_TRACE.turnIncited++;
       incite(state, unit, ripe);
       return;
     }
@@ -2065,6 +2068,7 @@ function actSpy(state: GameState, unit: Unit): void {
         lastGossip(state, unit.owner, c.owner) === null,
     );
     if (unasked) {
+      SPY_TRACE.turnGossiped++;
       askAround(state, unit, unasked);
       return;
     }

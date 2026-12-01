@@ -19580,3 +19580,92 @@ something on its own and does not depend on the gold column at all.
 389-gold hoard. If the purses are meant to be spent rather than trimmed, the
 next lever is not another position on this list — it is the `actSpy` ladder
 that puts both sinks behind sabotage, or a price the AI is willing to pay.
+
+## 196. What the agent abroad does with its turns
+
+Section 195 ended by naming the next lever: *the `actSpy` ladder that puts both
+sinks behind sabotage*. This section measured that before building it, and
+**the lever does not exist.** Sabotage takes 1 turn in 5,393 and 4 in 5,151.
+
+### The instrument, and the thing wrong with it
+
+`SPY_TRACE` has had a per-turn census since §136 slice 5 — `turnRead`,
+`turnWrecked`, `turnWalked`, `turnStuck`, `turnNoTarget`, `turnFresh` — written
+when the ladder was **wreck, read, sweep, walk**. Four rungs were built on top
+of it afterwards and **none of them was ever counted**: buying a town (§184),
+turning a soldier (§136 slice 6), inciting (slice 8) and asking around (slice
+7) each `return` without touching the census. So the six counters never summed
+to the agent's turns, and `turnWrecked` as a share of them would have been a
+share of the wrong denominator.
+
+`turnBought`, `turnTurned`, `turnIncited` and `turnGossiped` fill those holes.
+Pure instrumentation: 128 files and 1,805 tests green with no fixture drift,
+which is the check that it changed nothing.
+
+> **`turnFresh` is not a rung and must not be summed with them.** It is
+> `if (canReach(unit, want)) SPY_TRACE.turnFresh++` and it does **not**
+> `return` — the same turn falls through and is counted again as walked or
+> stuck. It is an overlay on the walking turns and is reported on its own line.
+> Found by reading the branch in order to describe `turnStuck` honestly, after
+> the first version of the table had already summed it.
+
+### Measured, 18 games a set, both sets
+
+| what the one agent abroad did | tuned | held-out |
+|---|---|---|
+| wrecked works | **0.02%** | **0.08%** |
+| bought a town | 0.6% | 0.6% |
+| turned a soldier | 9.0% | 10.1% |
+| incited a town | 1.4% | 1.5% |
+| asked around | 1.6% | 1.4% |
+| read a town | 5.3% | 6.6% |
+| **could not get there** | **34.0%** | **18.6%** |
+| **walked** | **48.0%** | **61.1%** |
+| nowhere to go | 0% | 0% |
+| turns counted | 5,393 (300 a game) | 5,151 (286 a game) |
+
+**Four readings, in the order they matter.**
+
+**1. Sabotage is not in the way of anything.** Five turns out of 10,544. §195's
+nominated lever — reordering the ladder so the sinks come before sabotage —
+would move nothing, because the rung above them never fires. The ordering
+argument in `actSpy`'s comments is sound and has never once had to be applied.
+This was my recommendation yesterday, made off a code reading; it is wrong, and
+the census is why the census was built.
+
+**2. Four turns in five are spent travelling.** 82% and 80%: `turnWalked` plus
+`turnStuck`. The agent picks the town it wants, walks towards the ring around
+it, and mostly does not arrive.
+
+**3. `turnStuck` is a third of the tuned set's turns and wants its own look.**
+It is not "no target" — `turnNoTarget` is **zero in both sets**, so there is
+always somewhere it wants to be. It is the narrow condition at the end of the
+walk: every tile of the ring around the chosen town is occupied or water, *or*
+`routeTo` finds no way. A third of all turns failing on that, against 18.6% on
+the other seed set, is a wide gap for one mechanism and the first thing a §197
+should instrument apart — which of the two it is, and whether the same town is
+being re-chosen every turn.
+
+**4. The sinks together get a tenth of the turns**, nearly all of it turning
+soldiers (9-10%) rather than buying towns (0.6%). That is consistent with
+§195's finding from the other direction, where the soldier sink absorbed the
+gold and the town sink did not move.
+
+### So the lever is not the ladder, it is the walk — or the number of agents
+
+A side's whole capacity to spend gold through espionage is **one agent, one
+rung a turn**, and four of those five turns go into getting there. Two
+candidates, and neither is §195's:
+
+- **Fix the arriving.** If `turnStuck` is mostly the ring being full, the
+  agent is choosing towns it cannot stand next to; if it is `routeTo`, it is
+  choosing towns it cannot reach at all. Either is a bug-shaped thing rather
+  than a balance lever, and 34% of turns is a large prize.
+- **Send more than one.** `actSpy` sends the senior agent (or the senior
+  unseen one) abroad and keeps every other at home sweeping. That rule is from
+  §136 and was right then — the probe that motivated it measured 0.00 sweeps a
+  game. Whether it is still right with four rungs and two gold sinks built on
+  top of it has never been asked. This one is a design question, not a bug.
+
+Nothing is built here and nothing is pre-registered yet. The census is the
+deliverable.

@@ -420,6 +420,21 @@ export const SPY_TRACE = {
   turnNoTarget: 0,
   turnFresh: 0,
   /**
+   * Section 196: the four rungs the census was missing.
+   *
+   * It was written in slice 5, when the ladder was wreck-read-sweep-walk, and
+   * four rungs were built on top of it afterwards without being added here --
+   * so the six counters above never summed to the agent's turns and a share of
+   * them meant nothing. Section 195 asked how often sabotage takes the turn
+   * before either gold sink is reached, and that question needs the whole
+   * denominator. See [[check-it-exists-before-fixing-it]] in spirit: the
+   * number was not missing, the turns it was a share *of* were.
+   */
+  turnBought: 0,
+  turnTurned: 0,
+  turnIncited: 0,
+  turnGossiped: 0,
+  /**
    * Slice 6: offers made, taken, taken for later, and refused.
    *
    * Counted from the day the rung was built rather than after a measurement
