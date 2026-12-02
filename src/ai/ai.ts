@@ -17,6 +17,7 @@ import { appearsTo, canDisguise, wearDisguise } from '../sim/disguise';
 import {
   SPY,
   SPY_TRACE,
+  SPY_WANTS,
   canReach,
   canRead,
   lastReading,
@@ -2139,6 +2140,12 @@ function actSpy(state: GameState, unit: Unit): void {
     SPY_TRACE.turnNoTarget++;
     return;
   }
+  // Section 197: the same town as its own last turn, or a different one.
+  // Instrument only -- nothing below reads it.
+  const sameWant = SPY_WANTS[unit.id] === want.id;
+  SPY_WANTS[unit.id] = want.id;
+  if (sameWant) SPY_TRACE.wantRepeat++;
+
   // Standing beside the town it chose, with a file still fresh: nothing to do
   // here, and it is about to walk somewhere else.
   if (canReach(unit, want)) SPY_TRACE.turnFresh++;
@@ -2155,6 +2162,11 @@ function actSpy(state: GameState, unit: Unit): void {
     .sort((a, b) => distance(unit.x, unit.y, a.x, a.y) - distance(unit.x, unit.y, b.x, b.y))[0];
   if (!spot || !routeTo(state, unit, spot.x, spot.y)) {
     SPY_TRACE.turnStuck++;
+    // Section 197: and which of the two it was, since they want opposite fixes.
+    if (!spot) SPY_TRACE.turnRingFull++;
+    else SPY_TRACE.turnNoRoute++;
+    if (sameWant) SPY_TRACE.stuckSameWant++;
+    SPY_TRACE.stuckMiles += distance(unit.x, unit.y, want.x, want.y);
     return;
   }
   SPY_TRACE.turnWalked++;

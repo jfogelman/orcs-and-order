@@ -392,6 +392,20 @@ export function riskBand(unit: Unit, action = 'read'): string {
  *
  * Nothing in the game reads this. It is off to one side on purpose.
  */
+/**
+ * Section 197: the town each agent abroad chose last turn, by unit id.
+ *
+ * Instrument state, not game state -- no rule reads it, nothing is saved from
+ * it, and `resetSpyWants` clears it between a probe's games so unit ids from
+ * one game cannot answer for another. It lives beside `SPY_TRACE` rather than
+ * inside it because that object is all numbers and is zeroed key by key.
+ */
+export const SPY_WANTS: Record<number, number> = {};
+
+export function resetSpyWants(): void {
+  for (const k of Object.keys(SPY_WANTS)) delete SPY_WANTS[Number(k)];
+}
+
 export const SPY_TRACE = {
   attempts: 0,
   read: 0,
@@ -434,6 +448,34 @@ export const SPY_TRACE = {
   turnTurned: 0,
   turnIncited: 0,
   turnGossiped: 0,
+  /**
+   * Section 197: **why** it could not get there, which `turnStuck` cannot say.
+   *
+   * 196 measured that a third of the agent's turns on one seed set end at
+   * `turnStuck`, and that is two conditions wearing one counter: either every
+   * tile of the ring around the town it chose is occupied or water
+   * (`turnRingFull`), or there is a free tile and `routeTo` finds no way to it
+   * (`turnNoRoute`). The two want opposite fixes, so they are counted apart
+   * before anything is built. `turnRingFull + turnNoRoute === turnStuck` is
+   * also a check on the split.
+   *
+   * `wantRepeat` and `stuckSameWant` ask the other half of the question: an
+   * agent that re-chooses the same unreachable town every turn is stuck
+   * *forever*, which is a bug; one that shuffles between targets is merely
+   * slow. `stuckMiles` is the distance to the town it chose, summed over the
+   * stuck turns, because a town across deep water looks different from one
+   * behind a queue of units.
+   *
+   * The town each agent chose last turn lives in `SPY_WANTS`, outside this
+   * object on purpose: `tools/spyprobe.run.test.ts` zeroes every key of
+   * `SPY_TRACE` generically, so a field that is not a number does not belong
+   * in here. `tsc` caught that, which is the argument for the split.
+   */
+  turnRingFull: 0,
+  turnNoRoute: 0,
+  wantRepeat: 0,
+  stuckSameWant: 0,
+  stuckMiles: 0,
   /**
    * Slice 6: offers made, taken, taken for later, and refused.
    *

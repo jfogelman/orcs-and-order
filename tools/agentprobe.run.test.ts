@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
-import { SPY, SPY_TRACE } from '../src/sim/spying';
+import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
 import type { GameState } from '../src/model/types';
@@ -169,6 +169,11 @@ describe('agents', () => {
      * already standing at the town it chose"), reported on its own line.
      */
     const overlay: Record<string, number> = {};
+    /**
+     * Section 197: the two conditions inside `turnStuck`, and whether the
+     * agent keeps re-choosing the same town it cannot reach.
+     */
+    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -187,6 +192,13 @@ describe('agents', () => {
       const counters = SPY_TRACE as unknown as Record<string, number>;
       for (const [, key] of CENSUS) counters[key] = 0;
       SPY_TRACE.turnFresh = 0;
+      SPY_TRACE.turnRingFull = 0;
+      SPY_TRACE.turnNoRoute = 0;
+      SPY_TRACE.wantRepeat = 0;
+      SPY_TRACE.stuckSameWant = 0;
+      SPY_TRACE.stuckMiles = 0;
+      // Instrument state, keyed by unit id, so it must not cross games.
+      resetSpyWants();
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -271,6 +283,11 @@ describe('agents', () => {
         census[key] = (census[key] ?? 0) + (SPY_TRACE[key] as number);
       }
       overlay.turnFresh = (overlay.turnFresh ?? 0) + SPY_TRACE.turnFresh;
+      stuck.ringFull += SPY_TRACE.turnRingFull;
+      stuck.noRoute += SPY_TRACE.turnNoRoute;
+      stuck.sameWant += SPY_TRACE.stuckSameWant;
+      stuck.miles += SPY_TRACE.stuckMiles;
+      stuck.repeat += SPY_TRACE.wantRepeat;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -400,6 +417,34 @@ describe('agents', () => {
         'town it had chosen, with a file too fresh to read again -- `turnFresh`, ' +
         'which does not `return` and so is also counted as walked or stuck. It is ' +
         'an overlay on the rows above, not a row of its own.',
+    );
+    out.push('');
+    out.push('## why it could not get there');
+    out.push('');
+    const stuckTurns = census.turnStuck ?? 0;
+    out.push(
+      'Section 196 found this is the biggest single thing an agent does with ' +
+        'its turns, and `turnStuck` is **two conditions wearing one counter**. ' +
+        'They want opposite fixes: a full ring is the agent choosing a town it ' +
+        'cannot stand beside, and no route is it choosing one it cannot get to ' +
+        'at all.',
+    );
+    out.push('');
+    out.push(`| | turns | share of stuck |`);
+    out.push('|---|---|---|');
+    const shareOf = (n: number) =>
+      stuckTurns === 0 ? '--' : `${Math.round((n / stuckTurns) * 100)}%`;
+    out.push(`| every ring tile occupied or water | ${stuck.ringFull} | ${shareOf(stuck.ringFull)} |`);
+    out.push(`| a free tile, but \`routeTo\` found no way | ${stuck.noRoute} | ${shareOf(stuck.noRoute)} |`);
+    out.push(`| **\`turnStuck\`, which must be their sum** | **${stuckTurns}** | ${stuck.ringFull + stuck.noRoute === stuckTurns ? 'sums' : '**DOES NOT SUM**'} |`);
+    out.push('');
+    out.push(
+      `Of those stuck turns, **${stuck.sameWant}** (${shareOf(stuck.sameWant)}) ` +
+        'chose the **same town as the turn before**, which is the difference ' +
+        'between an agent that is slow and one that is stuck forever. Across ' +
+        `all turns the agent re-chose its previous town ${stuck.repeat} times. ` +
+        'The towns it could not reach averaged ' +
+        `**${stuckTurns === 0 ? '--' : f1(stuck.miles / stuckTurns)} tiles** away.`,
     );
     out.push('');
     out.push('## what the standing want was doing, per decision');

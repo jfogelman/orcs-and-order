@@ -19669,3 +19669,67 @@ candidates, and neither is §195's:
 
 Nothing is built here and nothing is pre-registered yet. The census is the
 deliverable.
+
+## 197. Which of the two it was, and whether it gives up
+
+Section 196 found that the biggest single thing an agent abroad does with its
+turns is fail to arrive -- 34% of turns on the tuned set, 18.6% on held-out --
+and that `turnStuck` is **two conditions wearing one counter**:
+
+| condition | what it means | what would fix it |
+|---|---|---|
+| no `spot` | every tile of the ring around the chosen town is occupied or water | choose a town it can stand beside, or let it stand further off |
+| `routeTo` fails | a free ring tile, and no way to walk to it | choose a reachable town, or give agents a way across water |
+
+Those are opposite fixes, so a third of the agent's turns cannot be acted on
+until the split is known. **Nothing is measured here yet** -- this section is
+the instrument, and the run is Jeremy's to schedule.
+
+### What it counts
+
+`turnRingFull` and `turnNoRoute`, whose sum must equal `turnStuck` -- the
+probe prints that check and says `DOES NOT SUM` if it ever fails.
+
+`wantRepeat` and `stuckSameWant`: whether the agent re-chose the town it chose
+last turn. **This is the half of the question that decides whether it is a
+bug.** An agent that re-picks the same unreachable town every turn is stuck
+for the rest of the game; one that shuffles between targets is merely slow,
+and 34% would then be the ordinary cost of walking.
+
+`stuckMiles`, the distance to the town it could not reach, summed over stuck
+turns. A town across deep water and a town behind a queue of units look the
+same in a counter and not in a mean distance.
+
+### The one design decision in it
+
+`SPY_WANTS` holds the town each agent chose last turn, by unit id, and it
+lives **outside** `SPY_TRACE` with a `resetSpyWants()` of its own.
+`tools/spyprobe.run.test.ts` zeroes every key of `SPY_TRACE` generically, so a
+field that is not a number breaks it -- `tsc` caught that, and the split is
+the fix rather than a cast. Both probes now clear it between games, because a
+unit id from one game must not answer for another.
+
+### Tests
+
+`tests/spyStuck.test.ts`, three of them, and they exist because a counter that
+can only ever reach one of its two branches would read as a finding:
+
+- a town with every ring tile occupied drives `turnRingFull` and not
+  `turnNoRoute`;
+- a town across a channel of deep water drives `turnNoRoute` with its ring
+  standing empty;
+- over five turns of the same hopeless want the two **partition** `turnStuck`,
+  and `stuckSameWant` is every turn after the first.
+
+### Pre-registered reading, before the run
+
+**If `stuckSameWant` is most of the stuck turns**, the agent never gives up on
+a town it cannot reach, and the fix is in the chooser -- `worth()` should not
+rank a town the unit cannot route to, and that is a bug with a third of a
+career behind it.
+
+**If it is not**, the walk is working as designed and the agent is simply a
+long way from anywhere interesting; then the lever is the other candidate from
+196 -- how many agents go abroad -- which is a design question and Jeremy's.
+
+Either way the ladder order is not the answer, which 196 already settled.
