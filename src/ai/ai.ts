@@ -54,6 +54,7 @@ import {
   actShip,
   bestAbroad,
   holdTheBeach,
+  landmasses,
   passageWanted,
   roomAbroad,
   roomAtHome,
@@ -2164,7 +2165,15 @@ function actSpy(state: GameState, unit: Unit): void {
     SPY_TRACE.turnStuck++;
     // Section 197: and which of the two it was, since they want opposite fixes.
     if (!spot) SPY_TRACE.turnRingFull++;
-    else SPY_TRACE.turnNoRoute++;
+    else {
+      SPY_TRACE.turnNoRoute++;
+      // Instrument only: across water, or blocked on our own ground?
+      const land = landmasses(state);
+      const mine = land[idx(unit.x, unit.y, state.width)];
+      const theirs = land[idx(spot.x, spot.y, state.width)];
+      if (mine !== theirs) SPY_TRACE.noRouteOffLand++;
+      else SPY_TRACE.noRouteBlocked++;
+    }
     if (sameWant) SPY_TRACE.stuckSameWant++;
     SPY_TRACE.stuckMiles += distance(unit.x, unit.y, want.x, want.y);
     return;

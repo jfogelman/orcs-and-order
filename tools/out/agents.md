@@ -57,11 +57,24 @@ One rung per turn, one agent abroad a side, and the two sinks sit third and four
 | incited a town | 74 | 4.1 | 1% |
 | asked around | 87 | 4.8 | 2% |
 | read a town | 288 | 16.0 | 5% |
-| stood at a town it had already read | 22 | 1.2 | 0% |
 | could not get there | 1832 | 101.8 | 34% |
 | nowhere to go | 0 | 0.0 | 0% |
 | walked | 2588 | 143.8 | 48% |
-| **all of them** | **5415** | **300.8** | |
+| **all of them** | **5393** | **299.6** | |
+
+Of the walking turns, **22** (1.2 a game) were spent at the town it had chosen, with a file too fresh to read again -- `turnFresh`, which does not `return` and so is also counted as walked or stuck. It is an overlay on the rows above, not a row of its own.
+
+## why it could not get there
+
+Section 196 found this is the biggest single thing an agent does with its turns, and `turnStuck` is **two conditions wearing one counter**. They want opposite fixes: a full ring is the agent choosing a town it cannot stand beside, and no route is it choosing one it cannot get to at all.
+
+| | turns | share of stuck |
+|---|---|---|
+| every ring tile occupied or water | 198 | 11% |
+| a free tile, but `routeTo` found no way | 1634 | 89% |
+| **`turnStuck`, which must be their sum** | **1832** | sums |
+
+Of those stuck turns, **1749** (95%) chose the **same town as the turn before**, which is the difference between an agent that is slow and one that is stuck forever. Across all turns the agent re-chose its previous town 3172 times. The towns it could not reach averaged **15.8 tiles** away.
 
 ## what the standing want was doing, per decision
 

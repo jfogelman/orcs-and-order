@@ -473,6 +473,16 @@ export const SPY_TRACE = {
    */
   turnRingFull: 0,
   turnNoRoute: 0,
+  /**
+   * And why there was no route, which decides the size of the fix.
+   *
+   * `costFnFor` blocks a path on seen units and explored foreign cities as
+   * well as on water, so a routing failure is two things: a town on another
+   * landmass, which `landmasses()` can rule out for nothing, or a town on this
+   * one with something in the way, which only retiring the want can fix.
+   */
+  noRouteOffLand: 0,
+  noRouteBlocked: 0,
   wantRepeat: 0,
   stuckSameWant: 0,
   stuckMiles: 0,

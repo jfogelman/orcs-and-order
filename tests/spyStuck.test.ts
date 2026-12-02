@@ -55,7 +55,7 @@ describe('why an agent could not get there', () => {
   });
 
   it('counts an unreachable town apart, with its ring standing empty', () => {
-    const { state, spy, town } = board();
+    const { state, spy } = board();
     // A channel of deep water from top to bottom between the two of them. The
     // ring is empty grass, so a spot is found; there is no way to walk to it.
     for (let y = 0; y < state.height; y++) {
@@ -65,6 +65,10 @@ describe('why an agent could not get there', () => {
     expect(SPY_TRACE.turnStuck, 'the turn ended stuck').toBe(1);
     expect(SPY_TRACE.turnNoRoute, 'because there was no way across').toBe(1);
     expect(SPY_TRACE.turnRingFull, 'the ring itself was free').toBe(0);
+    // And across water specifically, which is the half a landmass filter could
+    // rule out for nothing. The other half is a blocked path on our own ground.
+    expect(SPY_TRACE.noRouteOffLand, 'another landmass').toBe(1);
+    expect(SPY_TRACE.noRouteBlocked).toBe(0);
   });
 
   it('partitions the old counter, which is the point of the split', () => {

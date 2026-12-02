@@ -19733,3 +19733,58 @@ long way from anywhere interesting; then the lever is the other candidate from
 196 -- how many agents go abroad -- which is a design question and Jeremy's.
 
 Either way the ladder order is not the answer, which 196 already settled.
+
+### Measured, 18 games a set, both sets
+
+| | tuned | held-out |
+|---|---|---|
+| every ring tile occupied or water | 198 (11%) | 385 (40%) |
+| a free tile, but `routeTo` found no way | 1,634 (89%) | 571 (60%) |
+| `turnStuck` | 1,832 | 956 |
+| partition check | sums | sums |
+| **chose the same town as the turn before** | **1,749 (95%)** | **890 (93%)** |
+| mean distance to the town it could not reach | 15.8 tiles | 13.3 tiles |
+
+**The pre-registered reading fired: the agent does not give up.** 95% and 93%
+of stuck turns re-chose the town they had failed to reach the turn before. So
+this is not the ordinary cost of walking — it is an agent picking a town it
+cannot get to, failing, and picking the same one again.
+
+Said precisely, because the counter says turn-to-turn and not more: **95% of
+stuck turns continue a want from the previous turn.** With ~100 stuck turns a
+game that implies long runs rather than scattered retries, but this instrument
+cannot measure the length of a run and it is not claimed.
+
+**The two conditions are both real and their mix is not stable.** No-route is
+the majority on both sets but 89% against 60%, and ring-full is 11% against
+40%. A fix aimed at one of them lands differently on different maps, which is
+an argument for fixing the chooser rather than either symptom.
+
+### The cause is in `worth()`, which cannot see whether a town is reachable
+
+```ts
+const worth = (c: City): number =>
+  Math.min(staleness(state, unit.owner, c), SPY.remembers * 3) -
+  distance(unit.x, unit.y, c.x, c.y) * SPY.travelWeight;
+```
+
+Staleness minus distance. **Nothing in it asks whether the agent can get
+there**, so an unread town across water is maximally stale, discounted only by
+straight-line distance, and wins the sort every turn forever. The `MAX_SAFE_
+INTEGER` trap this comment already warns about twice (sweeping, then
+staleness) is here a third time in a different form: *never read* is a want
+that nothing can satisfy and nothing can retire.
+
+### What is not yet known, and it decides the size of the fix
+
+`costFnFor` blocks a route on **seen units and explored foreign cities** as
+well as water. So `turnNoRoute` is two things again:
+
+- the town is on **another landmass** — `landmasses()` in `src/ai/naval.ts` is
+  a cached flood-fill, one array lookup per query, so filtering those out is
+  nearly free and completely correct;
+- the town is on **this** landmass and the path is blocked anyway — a filter
+  cannot fix that, and the answer is to retire the want after it fails.
+
+Counters added for exactly that split (`noRouteOffLand`, `noRouteBlocked`),
+because the first case is a one-line filter and the second is not.

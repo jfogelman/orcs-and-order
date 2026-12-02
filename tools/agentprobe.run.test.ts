@@ -173,7 +173,7 @@ describe('agents', () => {
      * Section 197: the two conditions inside `turnStuck`, and whether the
      * agent keeps re-choosing the same town it cannot reach.
      */
-    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0 };
+    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -197,6 +197,8 @@ describe('agents', () => {
       SPY_TRACE.wantRepeat = 0;
       SPY_TRACE.stuckSameWant = 0;
       SPY_TRACE.stuckMiles = 0;
+      SPY_TRACE.noRouteOffLand = 0;
+      SPY_TRACE.noRouteBlocked = 0;
       // Instrument state, keyed by unit id, so it must not cross games.
       resetSpyWants();
 
@@ -288,6 +290,8 @@ describe('agents', () => {
       stuck.sameWant += SPY_TRACE.stuckSameWant;
       stuck.miles += SPY_TRACE.stuckMiles;
       stuck.repeat += SPY_TRACE.wantRepeat;
+      stuck.offLand += SPY_TRACE.noRouteOffLand;
+      stuck.blocked += SPY_TRACE.noRouteBlocked;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -437,6 +441,12 @@ describe('agents', () => {
     out.push(`| every ring tile occupied or water | ${stuck.ringFull} | ${shareOf(stuck.ringFull)} |`);
     out.push(`| a free tile, but \`routeTo\` found no way | ${stuck.noRoute} | ${shareOf(stuck.noRoute)} |`);
     out.push(`| **\`turnStuck\`, which must be their sum** | **${stuckTurns}** | ${stuck.ringFull + stuck.noRoute === stuckTurns ? 'sums' : '**DOES NOT SUM**'} |`);
+    out.push(
+      `| — of those, the town was on another landmass | ${stuck.offLand} | ${shareOf(stuck.offLand)} |`,
+    );
+    out.push(
+      `| — of those, it was on ours and the path was blocked | ${stuck.blocked} | ${shareOf(stuck.blocked)} |`,
+    );
     out.push('');
     out.push(
       `Of those stuck turns, **${stuck.sameWant}** (${shareOf(stuck.sameWant)}) ` +
