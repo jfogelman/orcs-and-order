@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createGame, spawnUnit } from '../src/sim/gamestate';
 import { foundCity } from '../src/sim/city';
 import { runAiTurn } from '../src/ai/ai';
-import { SPY_TRACE, resetSpyWants } from '../src/sim/spying';
+import { SPY, SPY_TRACE, lastReading, readCity, resetSpyWants } from '../src/sim/spying';
 import { idx } from '../src/engine/grid';
 import type { GameState, Unit } from '../src/model/types';
 
@@ -87,5 +87,98 @@ describe('why an agent could not get there', () => {
     // difference between an agent that is slow and one that is stuck for good.
     expect(SPY_TRACE.stuckSameWant).toBe(SPY_TRACE.turnStuck - 1);
     expect(SPY_TRACE.stuckMiles).toBeGreaterThan(0);
+  });
+});
+
+describe('section 198: it will not choose a town it cannot walk to', () => {
+  /** A board with a reachable town and a staler one across deep water. */
+  function twoTowns(): { state: GameState; spy: Unit; near: number; island: number } {
+    const state = createGame({ seed: 23, width: 40, height: 24, barbarians: false });
+    state.terrain.fill('grass');
+    state.units.length = 0;
+    state.cities.length = 0;
+    state.ruins = [];
+    for (const p of state.players) {
+      p.explored.fill(1);
+      p.visible.fill(0);
+    }
+    // A town on our ground, and one on an island: both unread, so the island
+    // one wins `worth()` on nothing but being further away being cheaper than
+    // nothing -- which is the bug.
+    const near = foundCity(state, spawnUnit(state, 1, 'peasant', 12, 12))!;
+    const island = foundCity(state, spawnUnit(state, 1, 'peasant', 34, 12))!;
+    state.units.length = 0;
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 24; x <= 26; x++) state.terrain[idx(x, y, state.width)] = 'deep';
+    }
+    // **And the near town's file is fresh**, which is what the bug needs.
+    // Both unread, the near one wins on distance alone and nothing goes wrong;
+    // it is once the neighbourhood has been read that an unread town across
+    // water -- stale for ever, discounted only by straight-line distance --
+    // takes the sort and keeps it. That is why this costs a third of a career
+    // and not all of it.
+    const reader = spawnUnit(state, 0, 'skulker', near.x - 1, near.y);
+    reader.rank = 3;
+    for (let i = 0; i < 40 && !lastReading(state, 0, near.id); i++) {
+      reader.moves = 1;
+      readCity(state, reader, near);
+    }
+    state.units = state.units.filter((u) => u !== reader);
+
+    const spy = spawnUnit(state, 0, 'skulker', 6, 12);
+    return { state, spy, near: near.id, island: island.id };
+  }
+
+  it('is stuck on the island town with the lever off, which is the bug', () => {
+    const { state, spy } = twoTowns();
+    SPY.reachableWants = false;
+    try {
+      for (let i = 0; i < 4; i++) {
+        spy.moves = 1;
+        runAiTurn(state, spy.owner);
+      }
+    } finally {
+      SPY.reachableWants = false;
+    }
+    expect(SPY_TRACE.turnStuck, 'every turn wasted').toBeGreaterThan(0);
+    expect(SPY_TRACE.noRouteOffLand).toBe(SPY_TRACE.turnStuck);
+  });
+
+  it('walks to the reachable one instead with the lever on', () => {
+    const { state, spy } = twoTowns();
+    const was = SPY.reachableWants;
+    SPY.reachableWants = true;
+    try {
+      for (let i = 0; i < 4; i++) {
+        spy.moves = 1;
+        runAiTurn(state, spy.owner);
+      }
+    } finally {
+      SPY.reachableWants = was;
+    }
+    expect(SPY_TRACE.turnStuck, 'nothing wasted').toBe(0);
+    expect(SPY_TRACE.turnWalked, 'it went somewhere').toBeGreaterThan(0);
+    // East towards the island would be away from the only town it can reach.
+    expect(spy.x, 'and it went towards the town on its own land').toBeGreaterThan(6);
+    expect(spy.x).toBeLessThan(24);
+  });
+
+  it('leaves a ring of pure water alone, and says so by not being stuck', () => {
+    const { state, spy } = twoTowns();
+    // Drown everything around the near town but the tile it stands on, so the
+    // only town on our landmass cannot be stood beside either.
+    for (const [dx, dy] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const) {
+      state.terrain[idx(12 + dx, 12 + dy, state.width)] = 'deep';
+    }
+    const was = SPY.reachableWants;
+    SPY.reachableWants = true;
+    try {
+      spy.moves = 1;
+      runAiTurn(state, spy.owner);
+    } finally {
+      SPY.reachableWants = was;
+    }
+    expect(SPY_TRACE.turnStuck).toBe(0);
+    expect(SPY_TRACE.turnNoTarget, 'nowhere worth going, which is the truth').toBe(1);
   });
 });

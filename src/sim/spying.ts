@@ -230,6 +230,36 @@ export const SPY = {
    */
   travelWeight: 1.5,
   /**
+   * Section 198: **an agent will not choose a town it cannot walk to.**
+   *
+   * `false` until an arm says what it does. `worth()` is staleness minus
+   * straight-line distance and asks nothing about reachability, so a town
+   * across water is maximally stale, discounted only by distance, and wins the
+   * sort **every turn for the rest of the game**. Sections 196 and 197
+   * measured the cost of that:
+   *
+   * | | tuned | held-out |
+   * |---|---|---|
+   * | turns the agent abroad failed to arrive | 34% | 19% |
+   * | of those, the town was on another landmass | 87% | 58% |
+   * | of those, its ring was entirely occupied or water | 11% | 40% |
+   * | stuck turns that re-chose the same town as last turn | **95%** | **93%** |
+   *
+   * 98% of the routing failures on both sets are another landmass, which this
+   * rules out for the price of an array lookup -- `landmasses()` is a cached
+   * flood-fill. The second filter is a ring with at least one non-water tile:
+   * a town whose every neighbour is sea cannot be stood beside by anybody on
+   * foot. Both read **static terrain only**, never unit positions, so no part
+   * of this lets an AI route around something it has not seen -- which is the
+   * trap `costFnFor`'s own comment was written about.
+   *
+   * What it does *not* fix: a reachable town whose ring is full of garrison
+   * that turn. That is 2% of routing failures and is left to be discovered by
+   * walking there, because filtering it in the chooser would mean reading
+   * units the player cannot see.
+   */
+  reachableWants: false,
+  /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *
    * Under a half on purpose. A sweep that reliably found everybody would make

@@ -73,6 +73,8 @@ Section 196 found this is the biggest single thing an agent does with its turns,
 | every ring tile occupied or water | 385 | 40% |
 | a free tile, but `routeTo` found no way | 571 | 60% |
 | **`turnStuck`, which must be their sum** | **956** | sums |
+| — of those, the town was on another landmass | 559 | 58% |
+| — of those, it was on ours and the path was blocked | 12 | 1% |
 
 Of those stuck turns, **890** (93%) chose the **same town as the turn before**, which is the difference between an agent that is slow and one that is stuck forever. Across all turns the agent re-chose its previous town 2823 times. The towns it could not reach averaged **13.3 tiles** away.
 

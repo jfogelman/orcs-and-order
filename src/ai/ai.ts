@@ -2136,6 +2136,9 @@ function actSpy(state: GameState, unit: Unit): void {
   const want = state.cities
     .filter((c) => c.owner !== unit.owner && !state.players[c.owner]?.barbarian)
     .filter((c) => state.players[unit.owner].explored[idx(c.x, c.y, state.width)])
+    // Section 198: and one it can actually walk to and stand beside. Static
+    // terrain only -- see `SPY.reachableWants`.
+    .filter((c) => !SPY.reachableWants || canApproach(state, unit, c))
     .sort((a, b) => worth(b) - worth(a) || a.id - b.id)[0];
   if (!want) {
     SPY_TRACE.turnNoTarget++;
@@ -2230,6 +2233,28 @@ function hostileOrNot(state: GameState, viewerId: number, ownerId: number): bool
 }
 
 /** The eight tiles around a town, in a stable order. */
+/**
+ * Section 198: could a walker get to this town and stand next to it at all?
+ *
+ * Two questions, both answered off terrain that never changes in a game:
+ * is any tile of its ring dry land, and is that ring on the same landmass the
+ * unit is standing on. `landmasses()` is a cached flood-fill, so this costs an
+ * array lookup per candidate and is called once per agent-turn.
+ *
+ * **Deliberately blind to units.** A ring crowded with garrison this turn is
+ * not a reason to strike a town off the list, because the AI is not allowed to
+ * route around soldiers it has not seen -- the same rule `costFnFor`'s comment
+ * states. That case stays where it was: discovered by walking there.
+ */
+function canApproach(state: GameState, unit: Unit, city: City): boolean {
+  const land = landmasses(state);
+  const mine = land[idx(unit.x, unit.y, state.width)];
+  return ringAround(state, city).some((t) => {
+    const i = idx(t.x, t.y, state.width);
+    return !TERRAIN[state.terrain[i]].water && land[i] === mine;
+  });
+}
+
 function ringAround(state: GameState, city: City): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   for (let dy = -1; dy <= 1; dy++) {

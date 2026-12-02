@@ -19769,11 +19769,22 @@ const worth = (c: City): number =>
 ```
 
 Staleness minus distance. **Nothing in it asks whether the agent can get
-there**, so an unread town across water is maximally stale, discounted only by
-straight-line distance, and wins the sort every turn forever. The `MAX_SAFE_
-INTEGER` trap this comment already warns about twice (sweeping, then
-staleness) is here a third time in a different form: *never read* is a want
-that nothing can satisfy and nothing can retire.
+there**, so an unread town across water is stale for ever and discounted only
+by straight-line distance. The `MAX_SAFE_INTEGER` trap this comment already
+warns about twice (sweeping, then staleness) is here a third time in a
+different form: *never read* is a want that nothing can satisfy and nothing
+can retire.
+
+> **Corrected while writing section 198's test, and the correction matters.**
+> The first draft of this said such a town "wins the sort every turn forever".
+> It does not win from the start: with 36 the staleness cap and 1.5 a tile, an
+> unread town 28 tiles off across water scores −6 while an unread town 6 tiles
+> away on our own ground scores +27. The near one wins, and nothing goes
+> wrong. **The island only takes the sort once the neighbourhood has been
+> read** -- a fresh file scores 0 − 9 = −9, and −6 beats it, for ever after.
+> A test written on the first story passed with zero stuck turns and said so.
+> That is also the answer to a question section 197 did not ask: why this is a
+> third of a career rather than all of it.
 
 ### What is not yet known, and it decides the size of the fix
 
@@ -19788,3 +19799,81 @@ well as water. So `turnNoRoute` is two things again:
 
 Counters added for exactly that split (`noRouteOffLand`, `noRouteBlocked`),
 because the first case is a one-line filter and the second is not.
+
+## 198. An agent will not choose a town it cannot walk to
+
+The fix for what 196 and 197 measured. **Built, tested, not measured** -- the
+lever is off and the arm is written.
+
+### The split, which decided the shape
+
+Of the routing failures, on 18 games a set:
+
+| | tuned | held-out |
+|---|---|---|
+| the town was on another landmass | 1,599 of 1,634 (**98%**) | 559 of 571 (**98%**) |
+| it was on ours, path blocked | 35 (2%) | 12 (2%) |
+
+Both sets agree to the percentage point, which is as clean as this harness
+gets. So one filter covers 98% of the no-route turns, and the ring-full turns
+(11% and 40% of stuck turns) are covered by a second that costs the same
+lookup.
+
+### The rule
+
+`SPY.reachableWants`, **false as shipped**, pinned in `control()`. A candidate
+town must have at least one ring tile that is **dry land on the same landmass
+the agent is standing on**. `landmasses()` in `src/ai/naval.ts` is a cached
+flood-fill, so this is an array lookup per candidate, once per agent-turn.
+
+**Static terrain only, and that is a rule not an optimisation.** A ring full of
+garrison this turn is *not* filtered, even though it is 11-40% of stuck turns,
+because the chooser may not read units the player has not seen -- the same
+constraint `costFnFor`'s own comment was written about. A crowded ring stays
+where it was: discovered by walking there and costing one turn. Only the water
+half of ring-full is fixed here.
+
+### What the failing test corrected, which is the interesting part
+
+The first version of the lever-off test put an unread town on an island and an
+unread town on our own ground and expected the agent to be stuck. **It was not
+stuck, and the story in 197 was wrong.** With the staleness cap at 36 and
+`travelWeight` 1.5, an unread island town 28 tiles off scores −6 and an unread
+near town 6 tiles off scores **+27**. The near one wins and the agent behaves.
+
+**The island only takes the sort once the neighbourhood has been read**: a
+fresh file is 0 − 9 = −9, and −6 beats it from then on, for ever. So the bug is
+not "it always chases the unreachable thing" but "it does so as soon as it has
+done its job nearby" -- which is also why this costs a third of a career and
+not all of it. The test now reads the near town with a throwaway agent first,
+and fails without the lever exactly as it should.
+
+### The arm, and what to read
+
+| arm | `SPY.reachableWants` |
+|---|---|
+| as shipped (it chases towns it cannot reach) | `false` |
+| it only wants what it can walk to | `true` |
+
+Two arms, not a ladder: there is no number to tune.
+
+**Read `turnStuck` first**, through the probe rather than the sweep -- it
+should fall by roughly the off-land share plus the water part of ring-full, and
+if it does not, the filter is not doing what this section claims and nothing
+else in the reading means anything.
+
+Then, on the sweep: **`gold` for the three hoarders**, because 195 established
+that the sinks are reached by an agent abroad and this gives every side's agent
+back a third of its turns; **`techs` and `wins` as the risk columns** -- an
+agent that arrives reads, and reading feeds `nearestEnemyTarget`, so this is
+not only a gold change; and **the Kingdom**, which fields the most agents and
+has the most to gain.
+
+### The risk worth writing down first
+
+**It arms every side's espionage at once, and the Kingdom most of all.** 195's
+drain was worth 57 gold of a 446 hoard; this is a far bigger change to what an
+agent does with its life, and the side with the most agents abroad is the side
+that already wins 29 of 108. If `wins` moves here, that is the likely
+direction, and `fights` plus the victory-kind spread are where to look before
+calling it gold.

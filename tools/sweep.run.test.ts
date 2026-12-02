@@ -782,86 +782,52 @@ const buildArms = (): Arm[] => {
    * survival confound.
    */
   /**
-   * Section 195: **the pair, moved up the lists together.**
+   * Section 198: **an agent will not choose a town it cannot walk to.**
    *
-   * Section 193 found that both gold sinks wait on espionage research and gave
-   * the wrong reason (the advance is listed, it is just listed late -- see the
-   * correction in §193). Section 194 built a situational branch that front-ran
-   * the first advance on a condition, measured it over 216 games, and found
-   * what the dependency graph hides: **the licence does not follow the key
-   * when the key is taken out of order.**
+   * Sections 196 and 197 built the census that made this findable. The one
+   * agent a side sends abroad does one rung a turn, and **four turns in five
+   * go into travelling**: walked 48%/61%, failed to arrive 34%/19% on the two
+   * seed sets. Of the failures to arrive, 98% on both sets are a town on
+   * another landmass, and 93-95% of them re-chose the town they had failed to
+   * reach the turn before.
    *
-   * `someone-elses-business` unlocks the agent. `everyone-has-a-price` grants
-   * the `turning` flag that `canBuyTown` and `canTurn` both test. They sit at
-   * 18/19, 14/15, 20/21, 16/17 and 20/21 of lists 26 to 35 entries long, and
-   * 194's branch moved only the first:
+   * The cause is `worth()` in `actSpy`: staleness minus straight-line
+   * distance, asking nothing about reachability. An unread town across water
+   * is stale for ever, and **once the neighbourhood has been read** it takes
+   * the sort and keeps it -- a fresh file nearby scores -9 against the
+   * island's -6. (That qualifier is 198's, found by a test that passed when it
+   * should have failed; 197 had written "wins every turn forever", which is
+   * wrong at the start of a game and right from the middle of one.)
    *
-   * | side | agent advance, off -> on | `turning`, off -> on |
-   * |---|---|---|
-   * | hivekin, held-out | 50% @183 -> **94% @102** | 44% @184 -> 50% @**186** |
-   * | unbound, tuned | 56% @191 -> 78% @**101** | 50% @202 -> 50% @**215** |
-   * | orc, tuned | 94% @119 -> 94% @**66** | 94% @128 -> 89% @**138** |
-   *
-   * Every side's licence arrived *later*, both seed sets agreeing, because the
-   * 85 beakers came out of the walk and the walk still had to reach entry 21.
-   * So this moves the pair together, uniformly, with no faction special case:
-   * one position applied to all five lists concentrates itself where the
-   * problem is, since the Kingdom walks 29 entries deep and has the pair by
-   * turn 62 either way while the Hive walks 19 to 21 and does not.
-   *
-   * ## The arms, and why these two positions
-   *
-   * | arm | `SPY.aiListAt` | the pair sits |
-   * |---|---|---|
-   * | as shipped | `null` | 14th to 20th, as written |
-   * | the pair at ten | 10 | 11th and 12th in every list |
-   * | the pair at five | 5 | 6th and 7th in every list |
-   *
-   * A ladder rather than one point, because §184's price ladder measured dead
-   * and that was worth knowing. **Neither value can go lower**: the walk takes
-   * the first *researchable* entry, `someone-elses-business` needs `mapmaking`,
-   * and `mapmaking` is 1st to 5th in these lists -- so a pair placed above it
-   * is two entries every side steps straight over. A test asserts that
-   * ordering so a later list edit cannot make a measured position meaningless.
-   *
-   * Arm 1 is the canary and must reproduce **section 194's arm 1**, which was
-   * itself §192's `counting the Hive` arm. Check it before anything else.
+   * `SPY.reachableWants` requires a candidate town to have one ring tile that
+   * is dry land **on the agent's own landmass** -- `landmasses()` is a cached
+   * flood-fill, so an array lookup per candidate. Static terrain only: a ring
+   * crowded with garrison is not filtered, because the chooser may not read
+   * units the player has not seen, which is the rule `costFnFor`'s comment
+   * states. That leaves 2% of routing failures and the unit half of
+   * ring-full to be discovered by walking there, as now.
    *
    * ## What to read, pre-registered
    *
-   * **`gold` for the three hoarders first**, as in 194 and for the same
-   * reason: this is a sink-reach rule and what it has to do is drain purses
-   * that end on 446 to 470. 194 raised the Hive from 50% of games with the
-   * agent advance to 94% and its purse went *up* 36 gold; if that happens
-   * again with the licence moved too, then the keys were never the lock and
-   * §154's item 1 needs a different section entirely.
+   * **`turnStuck` first, and through `npm run agents` rather than here.** It
+   * should fall by about the off-land share plus the water part of ring-full.
+   * If it does not, the filter is not doing what this claims and no other
+   * column means anything.
    *
-   * **`bought` and `sold` second**, §184's columns, where the hoarders sit at
-   * 0.06 to 0.19 a game.
+   * Then: **`gold` for the three hoarders** (195 established the sinks are
+   * reached by an agent abroad, and this hands every agent back a third of its
+   * turns); **`techs` and `wins`**, because an agent that arrives *reads*, and
+   * reading feeds `nearestEnemyTarget` -- this is not only a gold change; and
+   * the **Kingdom**, which fields the most agents.
    *
-   * **`techs` third, and this time as a cost rather than a curiosity.** 194
-   * cost the Horde 0.94 advances for front-running one 85-beaker chain on a
-   * condition. This defers 9 to 15 list positions for **every** side in
-   * **every** game, which is the largest research change ever made here.
+   * ## The risk, written down first
    *
-   * **`wins` fourth.**
-   *
-   * ## Three risks, written down first
-   *
-   * **It arms the winningest side.** Unchanged from 194: the Hive wins 33 of
-   * 108 and is the clearest hoarder. 194's version did not move `wins` at all
-   * (33 -> 35, p=0.80), but 194 never delivered the licence.
-   *
-   * **It is not aimed at anybody, so it hits the Kingdom too.** The Kingdom's
-   * pair moves 14/15 -> 6/7 and it already had agents by turn 62; what it
-   * gains is nine deferred advances for a side that knows 29 of them. If
-   * `wins` moves it is as likely to be the Kingdom losing as the Hive gaining,
-   * and `techs` is where that shows.
-   *
-   * **Earlier agents are not only a purse.** Sabotage, incitement and reading
-   * all arrive with the same advance, and §161's endings can be wrecked. A
-   * win column that moves here may have nothing to do with gold -- `fights`
-   * and the victory-kind spread are the places to look before claiming it did.
+   * **It arms every side's espionage at once, and the Kingdom most of all.**
+   * 195's drain was 57 gold of a 446 hoard; this is a much larger change to
+   * what an agent does with its life, and the side with the most agents abroad
+   * already wins 29 of 108. If `wins` moves, that is the likely direction, and
+   * `fights` and the victory-kind spread are where to look before calling it
+   * gold.
    */
   const research = (label: string, apply: () => void): Arm => ({
     label,
@@ -872,14 +838,12 @@ const buildArms = (): Arm[] => {
   });
 
   return [
-    // `control()` pins `aiListAt` to null, so this arm changes nothing on
-    // purpose: the shipped game, named, and the canary against 194's arm 1.
-    research('as shipped (the pair 14th to 20th)', () => {}),
-    research('the pair at ten', () => {
-      SPY.aiListAt = 10;
-    }),
-    research('the pair at five', () => {
-      SPY.aiListAt = 5;
+    // `control()` pins `reachableWants` to false, so this arm is the shipped
+    // game, named -- and the canary. It must reproduce section 195's arm 3
+    // ('the pair at five'), which is what shipped out of that ladder.
+    research('as shipped (it chases towns it cannot reach)', () => {}),
+    research('it only wants what it can walk to', () => {
+      SPY.reachableWants = true;
     }),
   ];
 };
