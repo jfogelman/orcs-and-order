@@ -118,6 +118,16 @@ describe('agents', () => {
     const listAtEnv = process.env.PROBE_LIST_AT;
     const listAt = listAtEnv === undefined ? null : Number(listAtEnv);
     if (listAt !== null) SPY.aiListAt = listAt;
+    // Section 198's first read, and the one the sweep cannot give: the fix is
+    // a filter on what the agent *wants*, and the thing it claims to remove is
+    // `turnStuck`, which only this probe counts. 197 measured the two halves
+    // of that counter -- ring-full 11%/40%, no route 89%/60% -- and 98% of the
+    // routing failures on both seed sets were a town on another landmass. So
+    // this arm should drop `turnStuck` by roughly the off-land share plus the
+    // water part of ring-full, and if it does not, the filter is not doing
+    // what the section says and no sweep column would mean anything.
+    const reachable = process.env.PROBE_REACHABLE === '1';
+    if (reachable) SPY.reachableWants = true;
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -299,7 +309,8 @@ describe('agents', () => {
     out.push(
       `# why the hoarding sides field one agent, ${which} (${seeds.length} games)` +
         (researching ? ', **with `SPY.aiResearches` on**' : '') +
-        (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`),
+        (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`) +
+        (reachable ? ', **with `SPY.reachableWants` on**' : ''),
     );
     out.push('');
     out.push(
@@ -505,7 +516,7 @@ describe('agents', () => {
     writeFileSync(
       `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${
         researching ? '-researching' : ''
-      }${listAt === null ? '' : `-at${listAt}`}.md`,
+      }${listAt === null ? '' : `-at${listAt}`}${reachable ? '-reachable' : ''}.md`,
       `${report}\n`,
       'utf8',
     );

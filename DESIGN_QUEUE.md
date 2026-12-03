@@ -19877,3 +19877,77 @@ agent does with its life, and the side with the most agents abroad is the side
 that already wins 29 of 108. If `wins` moves here, that is the likely
 direction, and `fights` plus the victory-kind spread are where to look before
 calling it gold.
+
+### Measured: the filter does exactly what it claims, and the claim was worth nothing
+
+Two probe runs, 18 games each seed set, `SPY.reachableWants` on against 197's
+lever-off run on the same branch (the filter short-circuits when the lever is
+off, so that run is a valid baseline and did not need re-measuring).
+
+**The mechanism is confirmed, to the turn.** Off-land routing failures went
+**1,599 to 0** on tuned and **559 to 0** on held-out. Nothing else in the split
+moved: ring-full 198 to 196 and 385 to 381, blocked-on-our-own-ground 35 to 37
+and 12 to 11. So the water half of ring-full, which the pre-registered reading
+expected to fall as well, was **approximately nothing** -- essentially every
+full ring in this game is a ring full of *units*, not a ring in the sea. That
+is worth keeping: the filter cannot help there, by design, and now there is a
+number saying how little it was ever going to.
+
+**And the freed turns went nowhere.**
+
+| what it did | tuned, off | tuned, on | held-out, off | held-out, on |
+|---|---|---|---|---|
+| could not get there | 1,832 (34%) | **233 (4%)** | 956 (19%) | **392 (8%)** |
+| nowhere to go | 0 (0%) | **1,499 (28%)** | 0 (0%) | **482 (9%)** |
+| walked | 2,588 (48%) | 2,631 (50%) | 3,150 (61%) | 3,199 (63%) |
+| read a town | 288 (5%) | 281 (5%) | 341 (7%) | 334 (7%) |
+| **turned a soldier** | 488 (9%) | 485 (9%) | 520 (10%) | 514 (10%) |
+| **bought a town** | 35 (1%) | 35 (1%) | 30 (1%) | 26 (1%) |
+| all of them | 5,393 | 5,307 | 5,151 | 5,097 |
+
+Of the 1,599 turns taken off `turnStuck` on tuned, **1,499 became
+`turnNoTarget`** and about 43 became walks. Reads fell by 7. The two gold
+rungs did not move. The same shape on held-out: 559 off the counter, 482 into
+`turnNoTarget`.
+
+So there is no sweep to run. The columns it was pre-registered on -- hoarder
+`gold`, `techs`, `wins` -- are all downstream of reads and purchases, and
+neither moved by more than noise on 36 games. **A sweep cannot find an effect
+the mechanism did not produce**, and 216 games would only put a confidence
+interval around zero.
+
+### What it actually found, which is a bigger number than the one it was after
+
+`turnNoTarget` is a bare `return` (`src/ai/ai.ts:2144`): the turn is spent
+standing still. It read **zero on both seed sets** before this section, because
+without `canApproach` the agent could not tell the difference between a town it
+had not reached yet and a town it never would. With the filter on it reads
+**28% of an agent-abroad's career on tuned and 9% on held-out**.
+
+That is not a cost the filter introduced. Those same turns were being spent
+walking at water before; the filter converted an expensive lie into a cheap
+truth. **The finding is that a quarter of the tuned seed set's agent-turns are
+spent with no reachable foreign town in the world at all** -- and no filter on
+the *choice* can fix that, because the choice is already empty.
+
+So the filter is the **detector**, not the fix, and that is how it should be
+read. Three ways forward, and the first is the cheap one:
+
+1. **Nothing reachable, so go home.** `watchOurOwnGround` is already in scope
+   at `src/ai/ai.ts:1952`, which is where every junior agent spends its life;
+   the `!want` branch could call it instead of returning. One line, no new
+   behaviour in the game, and it converts up to 28% of an agent's turns into
+   the counter-espionage the junior agents already do. This is the arm to
+   sweep, with the filter as its prerequisite rather than as its own ladder.
+2. **Board a ship.** `naval.ts` exists and the agent is standing on a coast
+   looking at a town it has correctly identified as unreachable on foot. This
+   is the fix that makes the agent *good*, and it is a long way from one line.
+3. **Do not build it.** An agent with nothing reachable cost hammers. That is
+   a build-order lever, and the one with a production consequence rather than
+   an espionage one -- but it needs the detector to live in `buildOptions`,
+   which is a different seam from `actSpy`.
+
+The filter itself should not ship alone. It changes behaviour -- 1,499 turns on
+tuned do something different -- for no measured gain, and a behaviour change
+with no gain is a cost at the next person to read it. It should ship as part of
+whichever of the three above is built, or not at all.
