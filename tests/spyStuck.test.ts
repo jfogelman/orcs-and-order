@@ -32,6 +32,44 @@ function board(): { state: GameState; spy: Unit; town: { id: number; x: number; 
   return { state, spy, town };
 }
 
+/** A board with a reachable town and a staler one across deep water. */
+function twoTowns(): { state: GameState; spy: Unit; near: number; island: number } {
+  const state = createGame({ seed: 23, width: 40, height: 24, barbarians: false });
+  state.terrain.fill('grass');
+  state.units.length = 0;
+  state.cities.length = 0;
+  state.ruins = [];
+  for (const p of state.players) {
+    p.explored.fill(1);
+    p.visible.fill(0);
+  }
+  // A town on our ground, and one on an island: both unread, so the island
+  // one wins `worth()` on nothing but being further away being cheaper than
+  // nothing -- which is the bug.
+  const near = foundCity(state, spawnUnit(state, 1, 'peasant', 12, 12))!;
+  const island = foundCity(state, spawnUnit(state, 1, 'peasant', 34, 12))!;
+  state.units.length = 0;
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 24; x <= 26; x++) state.terrain[idx(x, y, state.width)] = 'deep';
+  }
+  // **And the near town's file is fresh**, which is what the bug needs.
+  // Both unread, the near one wins on distance alone and nothing goes wrong;
+  // it is once the neighbourhood has been read that an unread town across
+  // water -- stale for ever, discounted only by straight-line distance --
+  // takes the sort and keeps it. That is why this costs a third of a career
+  // and not all of it.
+  const reader = spawnUnit(state, 0, 'skulker', near.x - 1, near.y);
+  reader.rank = 3;
+  for (let i = 0; i < 40 && !lastReading(state, 0, near.id); i++) {
+    reader.moves = 1;
+    readCity(state, reader, near);
+  }
+  state.units = state.units.filter((u) => u !== reader);
+
+  const spy = spawnUnit(state, 0, 'skulker', 6, 12);
+  return { state, spy, near: near.id, island: island.id };
+}
+
 beforeEach(() => {
   for (const k of Object.keys(SPY_TRACE) as (keyof typeof SPY_TRACE)[]) SPY_TRACE[k] = 0;
   resetSpyWants();
@@ -91,44 +129,6 @@ describe('why an agent could not get there', () => {
 });
 
 describe('section 198: it will not choose a town it cannot walk to', () => {
-  /** A board with a reachable town and a staler one across deep water. */
-  function twoTowns(): { state: GameState; spy: Unit; near: number; island: number } {
-    const state = createGame({ seed: 23, width: 40, height: 24, barbarians: false });
-    state.terrain.fill('grass');
-    state.units.length = 0;
-    state.cities.length = 0;
-    state.ruins = [];
-    for (const p of state.players) {
-      p.explored.fill(1);
-      p.visible.fill(0);
-    }
-    // A town on our ground, and one on an island: both unread, so the island
-    // one wins `worth()` on nothing but being further away being cheaper than
-    // nothing -- which is the bug.
-    const near = foundCity(state, spawnUnit(state, 1, 'peasant', 12, 12))!;
-    const island = foundCity(state, spawnUnit(state, 1, 'peasant', 34, 12))!;
-    state.units.length = 0;
-    for (let y = 0; y < state.height; y++) {
-      for (let x = 24; x <= 26; x++) state.terrain[idx(x, y, state.width)] = 'deep';
-    }
-    // **And the near town's file is fresh**, which is what the bug needs.
-    // Both unread, the near one wins on distance alone and nothing goes wrong;
-    // it is once the neighbourhood has been read that an unread town across
-    // water -- stale for ever, discounted only by straight-line distance --
-    // takes the sort and keeps it. That is why this costs a third of a career
-    // and not all of it.
-    const reader = spawnUnit(state, 0, 'skulker', near.x - 1, near.y);
-    reader.rank = 3;
-    for (let i = 0; i < 40 && !lastReading(state, 0, near.id); i++) {
-      reader.moves = 1;
-      readCity(state, reader, near);
-    }
-    state.units = state.units.filter((u) => u !== reader);
-
-    const spy = spawnUnit(state, 0, 'skulker', 6, 12);
-    return { state, spy, near: near.id, island: island.id };
-  }
-
   it('is stuck on the island town with the lever off, which is the bug', () => {
     const { state, spy } = twoTowns();
     SPY.reachableWants = false;
@@ -180,5 +180,94 @@ describe('section 198: it will not choose a town it cannot walk to', () => {
     }
     expect(SPY_TRACE.turnStuck).toBe(0);
     expect(SPY_TRACE.turnNoTarget, 'nowhere worth going, which is the truth').toBe(1);
+  });
+});
+
+describe('section 199: nothing reachable, so it watches our own ground', () => {
+  /**
+   * Our own town at one end, a rival town on an island at the other, and our
+   * agent standing a long way from home. With `reachableWants` on, the rival
+   * town is filtered out and the candidate list is empty -- which is the only
+   * way `turnNoTarget` ever fires, since an unfiltered agent always has some
+   * explored foreign town to chase.
+   */
+  function nothingReachable(): { state: GameState; spy: Unit; home: number } {
+    const state = createGame({ seed: 23, width: 40, height: 24, barbarians: false });
+    state.terrain.fill('grass');
+    state.units.length = 0;
+    state.cities.length = 0;
+    state.ruins = [];
+    for (const p of state.players) {
+      p.explored.fill(1);
+      p.visible.fill(0);
+    }
+    const home = foundCity(state, spawnUnit(state, 0, 'peasant', 4, 12))!;
+    foundCity(state, spawnUnit(state, 1, 'peasant', 34, 12))!;
+    state.units.length = 0;
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 24; x <= 26; x++) state.terrain[idx(x, y, state.width)] = 'deep';
+    }
+    // Far from home, so `watchOurOwnGround` has to walk rather than sweep
+    // where it stands -- that is the difference the test can see.
+    const spy = spawnUnit(state, 0, 'skulker', 20, 12);
+    return { state, spy, home: home.id };
+  }
+
+  it('stands still with the lever off, which is what 198 left behind', () => {
+    const { state, spy } = nothingReachable();
+    const was = { reach: SPY.reachableWants, home: SPY.comesHome };
+    SPY.reachableWants = true;
+    SPY.comesHome = false;
+    try {
+      spy.moves = 1;
+      runAiTurn(state, spy.owner);
+    } finally {
+      SPY.reachableWants = was.reach;
+      SPY.comesHome = was.home;
+    }
+    expect(SPY_TRACE.turnNoTarget, 'nowhere it can walk to').toBe(1);
+    expect(SPY_TRACE.noTargetWatched, 'and it did nothing with the turn').toBe(0);
+    expect(spy.x, 'it did not move').toBe(20);
+  });
+
+  it('walks home with the lever on, on the turn it would have wasted', () => {
+    const { state, spy } = nothingReachable();
+    const was = { reach: SPY.reachableWants, home: SPY.comesHome };
+    SPY.reachableWants = true;
+    SPY.comesHome = true;
+    try {
+      for (let i = 0; i < 3; i++) {
+        spy.moves = 1;
+        runAiTurn(state, spy.owner);
+      }
+    } finally {
+      SPY.reachableWants = was.reach;
+      SPY.comesHome = was.home;
+    }
+    expect(SPY_TRACE.turnNoTarget, 'still nowhere abroad to go').toBe(3);
+    expect(SPY_TRACE.noTargetWatched, 'and every one of them watched').toBe(3);
+    // West is home at x=4; the island it cannot reach is east.
+    expect(spy.x, 'it headed for our own town').toBeLessThan(20);
+  });
+
+  it('does nothing when there is somewhere to go, so it cannot mask a want', () => {
+    // The 198 board: a town on our own landmass, reachable. The branch must
+    // not fire at all -- if it did, `comesHome` would be an agent that stays
+    // home rather than one that stops standing still.
+    const { state, spy } = twoTowns();
+    const was = { reach: SPY.reachableWants, home: SPY.comesHome };
+    SPY.reachableWants = true;
+    SPY.comesHome = true;
+    try {
+      for (let i = 0; i < 4; i++) {
+        spy.moves = 1;
+        runAiTurn(state, spy.owner);
+      }
+    } finally {
+      SPY.reachableWants = was.reach;
+      SPY.comesHome = was.home;
+    }
+    expect(SPY_TRACE.noTargetWatched, 'it had a town to chase').toBe(0);
+    expect(SPY_TRACE.turnWalked, 'and it went there').toBeGreaterThan(0);
   });
 });

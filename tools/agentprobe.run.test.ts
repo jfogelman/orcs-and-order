@@ -128,6 +128,15 @@ describe('agents', () => {
     // what the section says and no sweep column would mean anything.
     const reachable = process.env.PROBE_REACHABLE === '1';
     if (reachable) SPY.reachableWants = true;
+    // Section 199: and what it does with the turns the filter freed, which is
+    // the question 198 answered badly -- 1,499 of 1,599 went to standing
+    // still. Implies the filter, because without it `turnNoTarget` is zero on
+    // both seed sets and the branch cannot fire at all.
+    const comesHome = process.env.PROBE_COMES_HOME === '1';
+    if (comesHome) {
+      SPY.reachableWants = true;
+      SPY.comesHome = true;
+    }
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -183,7 +192,7 @@ describe('agents', () => {
      * Section 197: the two conditions inside `turnStuck`, and whether the
      * agent keeps re-choosing the same town it cannot reach.
      */
-    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0 };
+    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -302,6 +311,7 @@ describe('agents', () => {
       stuck.repeat += SPY_TRACE.wantRepeat;
       stuck.offLand += SPY_TRACE.noRouteOffLand;
       stuck.blocked += SPY_TRACE.noRouteBlocked;
+      stuck.watched += SPY_TRACE.noTargetWatched;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -310,7 +320,8 @@ describe('agents', () => {
       `# why the hoarding sides field one agent, ${which} (${seeds.length} games)` +
         (researching ? ', **with `SPY.aiResearches` on**' : '') +
         (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`) +
-        (reachable ? ', **with `SPY.reachableWants` on**' : ''),
+        (reachable && !comesHome ? ', **with `SPY.reachableWants` on**' : '') +
+        (comesHome ? ', **with `SPY.reachableWants` and `SPY.comesHome` on**' : ''),
     );
     out.push('');
     out.push(
@@ -468,6 +479,19 @@ describe('agents', () => {
         `**${stuckTurns === 0 ? '--' : f1(stuck.miles / stuckTurns)} tiles** away.`,
     );
     out.push('');
+    // Section 199: and what became of the turns the filter freed. The share is
+    // of `turnNoTarget`, not of stuck turns -- it is the idle total that the
+    // branch is trying to empty, and 198 measured 1,499 of 1,599 freed turns
+    // landing there.
+    const idle = census.turnNoTarget ?? 0;
+    out.push(
+      `Of the **${idle}** turns with nowhere to go, **${stuck.watched}** ` +
+        `(${idle === 0 ? '--' : `${Math.round((stuck.watched / idle) * 100)}%`}) ` +
+        'were spent watching our own ground instead of standing still -- ' +
+        '`SPY.comesHome`. The rest are turns the agent spent doing nothing at ' +
+        'all, which is what 198 left behind.',
+    );
+    out.push('');
     out.push('## what the standing want was doing, per decision');
     out.push('');
     out.push(
@@ -516,7 +540,9 @@ describe('agents', () => {
     writeFileSync(
       `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${
         researching ? '-researching' : ''
-      }${listAt === null ? '' : `-at${listAt}`}${reachable ? '-reachable' : ''}.md`,
+      }${listAt === null ? '' : `-at${listAt}`}${reachable && !comesHome ? '-reachable' : ''}${
+        comesHome ? '-comeshome' : ''
+      }.md`,
       `${report}\n`,
       'utf8',
     );

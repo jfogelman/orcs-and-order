@@ -260,6 +260,38 @@ export const SPY = {
    */
   reachableWants: false,
   /**
+   * Section 199: **nothing reachable, so watch our own ground.**
+   *
+   * `false` until an arm says what it does, and **useless without
+   * `reachableWants`**, which is the whole reason it exists. 198 shipped the
+   * filter above and measured it inert: off-land routing failures went 1,599
+   * to 0 on tuned and 559 to 0 on held-out, and **1,499 of those 1,599 turns
+   * became `turnNoTarget`** -- a bare `return` that spends the turn standing
+   * still. Reads fell by 7. Neither gold rung moved. The filter converted an
+   * expensive lie into a cheap truth and bought nothing.
+   *
+   * | share of an agent-abroad's turns | tuned | held-out |
+   * |---|---|---|
+   * | failed to arrive, filter off | 34% | 19% |
+   * | failed to arrive, filter on | 4% | 8% |
+   * | **nowhere to go, filter on** | **28%** | **9%** |
+   *
+   * So a quarter of the tuned set's agent-turns are spent with no reachable
+   * foreign town in the world. No filter on the *choice* can fix that: the
+   * choice is already empty. What can is giving those turns the job every
+   * junior agent already has -- `watchOurOwnGround`, the same call the
+   * seniority branch makes for everyone who is not the one going abroad.
+   *
+   * Nothing new happens in the game as a result. The agent wears its own
+   * colours and sweeps our fields for somebody else's agent, which is a thing
+   * it could already do, on turns it was previously standing still.
+   *
+   * It is still a behaviour change and it is still unmeasured, so it sweeps
+   * with a **filter-only arm beside it**: 198 is inert on 36 games of probe
+   * turns, which is not the same as inert on 108 games of wins.
+   */
+  comesHome: false,
+  /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *
    * Under a half on purpose. A sweep that reliably found everybody would make
@@ -513,6 +545,14 @@ export const SPY_TRACE = {
    */
   noRouteOffLand: 0,
   noRouteBlocked: 0,
+  /**
+   * Section 199: of the `turnNoTarget` turns, the ones spent watching home.
+   *
+   * An overlay on `turnNoTarget` and not a row beside it -- the branch counts
+   * both, because the question is what share of an idle turn became a useful
+   * one, and that is only legible against the idle total.
+   */
+  noTargetWatched: 0,
   wantRepeat: 0,
   stuckSameWant: 0,
   stuckMiles: 0,

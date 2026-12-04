@@ -2142,6 +2142,14 @@ function actSpy(state: GameState, unit: Unit): void {
     .sort((a, b) => worth(b) - worth(a) || a.id - b.id)[0];
   if (!want) {
     SPY_TRACE.turnNoTarget++;
+    // Section 199: there is nothing out there it can walk to, so it does the
+    // job every agent that stayed home is already doing. Same call as the
+    // seniority branch above, which is the point: no new behaviour, just a
+    // turn that was being spent standing still.
+    if (SPY.comesHome) {
+      SPY_TRACE.noTargetWatched++;
+      watchOurOwnGround(state, unit);
+    }
     return;
   }
   // Section 197: the same town as its own last turn, or a different one.

@@ -217,6 +217,11 @@ export const control = () => {
   // 34% and 19% of its turns on the two seed sets. Off until an arm says what
   // fixing it does.
   SPY.reachableWants = false;
+  // Section 199: and when it has nothing it can walk to, it stands still
+  // rather than watching our own ground. Off, and only meaningful with the
+  // filter above on -- which is why they sweep as a pair with a filter-only
+  // arm between them.
+  SPY.comesHome = false;
   // Slice 5: and agents wreck what somebody is building, both sides.
   SABOTAGE.enabled = true;
   SABOTAGE.ai = true;

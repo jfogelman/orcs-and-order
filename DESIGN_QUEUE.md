@@ -19951,3 +19951,95 @@ The filter itself should not ship alone. It changes behaviour -- 1,499 turns on
 tuned do something different -- for no measured gain, and a behaviour change
 with no gain is a cost at the next person to read it. It should ship as part of
 whichever of the three above is built, or not at all.
+
+## 199. Nothing reachable, so watch our own ground
+
+Jeremy picked option 1 from 198's three. This is the cheap one, and the
+section exists because 198's detector found a bigger number than the bug it
+was built for.
+
+**The premise is 198's measurement.** 28% of a tuned agent-abroad's turns and
+9% of a held-out one's are spent with **no reachable foreign town in the
+world** -- `turnNoTarget`, which is a bare `return` at `src/ai/ai.ts:2144`.
+That counter read **zero on both seed sets** before 198, because without
+`canApproach` the agent could not tell a town it had not reached yet from one
+it never would; it was spending those turns walking at water instead, which
+cost the same and read as `turnStuck`.
+
+**The rule.** `SPY.comesHome`: when the candidate list is empty, call
+`watchOurOwnGround` instead of returning. That is the same call the seniority
+branch twenty lines up already makes for every agent that is not the one going
+abroad, so **nothing new happens in the game** -- the agent puts on its own
+colours and sweeps our fields for somebody else's agent, on turns it was
+standing still. One line and a counter.
+
+It is deliberately *not* the other two options. Boarding a ship is the fix
+that makes the agent good rather than merely not idle, and it is a naval
+rewrite; not building the agent at all is a `buildOptions` lever and a
+different seam. Both stay open, and 199 does not foreclose either -- if the
+agent is better at home than it was at the coast, option 3 gets harder to
+argue, and if it is no better, option 2 is the one left.
+
+### Why three arms and not two
+
+`comesHome` **cannot fire without `reachableWants`**: with the filter off,
+`turnNoTarget` is zero on both seed sets, so the branch is unreachable. Arm 3
+therefore has to turn both on, and arm 2 exists only to say which of the two
+did whatever arm 3 does.
+
+| arm | `reachableWants` | `comesHome` |
+|---|---|---|
+| 1. as shipped | off | off |
+| 2. it only wants what it can walk to | **on** | off |
+| 3. and it watches our own ground | **on** | **on** |
+
+Arm 1 is the canary and must reproduce 195's "the pair at five". The reason
+arm 2 is worth 108 games despite 198 measuring it inert: that measurement is
+36 games of **probe turns**, and "inert on agent turns" is not the same claim
+as "inert on wins". This is the cheap place to find out, and without it a move
+in arm 3 has two candidate causes.
+
+### What to read, pre-registered
+
+**`noTargetWatched` against `turnNoTarget`, through `npm run agents`, before
+the sweep.** The branch is unconditional once the list is empty, so the share
+should be close to all of them. If it is not, something below
+`watchOurOwnGround` is refusing the turn -- it has two early `searchFrom`
+returns of its own -- and no sweep column would mean anything.
+
+Then, on the sweep: **arm 3 against arm 2**, which is the comparison that
+isolates this section; arm 3 against arm 1 answers a different question and
+mixing them up is how 198's cause would get credited here. `wins` for the
+Kingdom; `fights`, because catching an agent at home is a fight and that is
+the one thing these turns now do; `techs` as the tell, since nothing here is
+supposed to change what anybody researches.
+
+### The risk, written down first
+
+**It is counter-espionage, so it defends the side that is already ahead.** The
+Kingdom wins 29 of 108 and fields the most agents, so it has both the most
+sent abroad and the most standing idle to bring home. If `wins` moves, that is
+the likely direction.
+
+A second, smaller one: the agent is no longer parked on a coast staring at an
+island, so it is somewhere else on the turn a town *does* become reachable --
+the walk back out is a cost this section does not pay for, and `reads` is
+where it would show.
+
+### Not an Orcpedia entry
+
+Same call as 176's research order and 195's list position: this changes what
+the AI does with a unit the player can already see doing it, and the rule it
+newly follows (`watchOurOwnGround`, agents in their own colours at home) is
+already written up where the disguise rules are. Nothing a player can do, see
+or counter is different.
+
+### What the tests do and do not prove
+
+Three in `tests/spyStuck.test.ts`, and only one of them fails against the old
+code -- which is worth writing down rather than implying otherwise. The
+lever-on test ("walks home") is the proof; it fails with the branch removed.
+The lever-off test fails if the **gate** is removed, so it proves the lever
+gates. The third, on 198's reachable board, holds either way: it is an
+invariant guard against the branch being moved above the `!want` check, not a
+proof of anything new.

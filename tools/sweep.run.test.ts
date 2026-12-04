@@ -807,27 +807,74 @@ const buildArms = (): Arm[] => {
    * states. That leaves 2% of routing failures and the unit half of
    * ring-full to be discovered by walking there, as now.
    *
+   * ## Measured, and it bought nothing
+   *
+   * The pre-registered first read was `turnStuck` through `npm run agents`,
+   * and it came back exactly as specified: off-land routing failures **1,599
+   * to 0** on tuned and **559 to 0** on held-out, with ring-full and
+   * blocked-on-our-own-ground unmoved. So the water part of ring-full was
+   * approximately nothing -- every full ring in this game is full of *units*.
+   *
+   * And the freed turns went nowhere. **1,499 of the 1,599 became
+   * `turnNoTarget`**, a bare `return` that spends the turn standing still;
+   * about 43 became walks; reads fell by 7; neither gold rung moved. The
+   * columns this was pre-registered on are all downstream of reads and
+   * purchases, so the sweep was cancelled rather than run: 216 games would
+   * only have put an interval around zero.
+   *
+   * The filter is a **detector, not a fix**. What it detected is larger than
+   * what it was after: `turnNoTarget` read zero on both sets before it
+   * existed, because the agent could not tell a town it had not reached yet
+   * from one it never would, and reads **28% of a tuned agent-abroad's career**
+   * with it on. A quarter of those turns have no reachable foreign town in the
+   * world, and no filter on the choice can fix an empty choice.
+   */
+  /**
+   * Section 199: **nothing reachable, so watch our own ground.**
+   *
+   * 198's finding is this section's premise: a quarter of the tuned set's
+   * agent-turns (28%, and 9% held-out) are spent with nothing abroad the agent
+   * can walk to. `SPY.comesHome` gives those turns to `watchOurOwnGround` --
+   * the same call the seniority branch above already makes for every agent
+   * that is not the one going abroad.
+   *
+   * **Nothing new happens in the game.** The agent wears its own colours and
+   * sweeps our fields for somebody else's agent, on turns it was standing
+   * still. That is why this is one line and not a naval rewrite, which is the
+   * other way to spend those turns and is written up in the queue as such.
+   *
+   * ## Three arms, because attribution would otherwise be ambiguous
+   *
+   * `comesHome` cannot fire without `reachableWants`: without the filter,
+   * `turnNoTarget` is zero on both seed sets. So arm 3 has to turn both on,
+   * and arm 2 exists to say which of the two did whatever arm 3 does. 198 is
+   * inert across 36 games of *probe turns*, which is not the same claim as
+   * inert across 108 games of wins, and this is the cheap place to find out.
+   *
    * ## What to read, pre-registered
    *
-   * **`turnStuck` first, and through `npm run agents` rather than here.** It
-   * should fall by about the off-land share plus the water part of ring-full.
-   * If it does not, the filter is not doing what this claims and no other
-   * column means anything.
+   * **`noTargetWatched` against `turnNoTarget` first, through `npm run
+   * agents`.** It should be close to all of them -- the branch is
+   * unconditional once the list is empty -- and if it is not, something below
+   * `watchOurOwnGround` is refusing the turn and no column here means
+   * anything.
    *
-   * Then: **`gold` for the three hoarders** (195 established the sinks are
-   * reached by an agent abroad, and this hands every agent back a third of its
-   * turns); **`techs` and `wins`**, because an agent that arrives *reads*, and
-   * reading feeds `nearestEnemyTarget` -- this is not only a gold change; and
-   * the **Kingdom**, which fields the most agents.
+   * Then, on the sweep: **arm 3 against arm 2, not against arm 1**, which is
+   * the comparison that isolates this section. `wins` for the Kingdom, which
+   * fields the most agents; `fights`, because counter-espionage at home is the
+   * one thing those turns now do and catching an agent is a fight; and
+   * `techs`, since nothing here is supposed to change what anybody researches
+   * and a move there is a sign the arm is doing something unintended.
    *
    * ## The risk, written down first
    *
-   * **It arms every side's espionage at once, and the Kingdom most of all.**
-   * 195's drain was 57 gold of a 446 hoard; this is a much larger change to
-   * what an agent does with its life, and the side with the most agents abroad
-   * already wins 29 of 108. If `wins` moves, that is the likely direction, and
-   * `fights` and the victory-kind spread are where to look before calling it
-   * gold.
+   * **It is counter-espionage, so it defends the side that is already ahead.**
+   * The Kingdom wins 29 of 108 and fields the most agents, so it both sends
+   * the most abroad and has the most standing idle to bring home. If `wins`
+   * moves, that is the likely direction. A second, smaller one: the agent is
+   * no longer parked next to a coast staring at an island, so it is somewhere
+   * else when a town *does* become reachable -- the walk back out is a cost
+   * this does not pay for and `reads` is where it would show.
    */
   const research = (label: string, apply: () => void): Arm => ({
     label,
@@ -838,12 +885,19 @@ const buildArms = (): Arm[] => {
   });
 
   return [
-    // `control()` pins `reachableWants` to false, so this arm is the shipped
-    // game, named -- and the canary. It must reproduce section 195's arm 3
-    // ('the pair at five'), which is what shipped out of that ladder.
+    // `control()` pins both levers to false, so this arm is the shipped game,
+    // named -- and the canary. It must reproduce section 195's arm 3 ('the
+    // pair at five'), which is what shipped out of that ladder.
     research('as shipped (it chases towns it cannot reach)', () => {}),
+    // 198 alone: the detector, measured inert on probe turns. Here to say
+    // which of the two levers moved anything arm 3 moves.
     research('it only wants what it can walk to', () => {
       SPY.reachableWants = true;
+    }),
+    // 199: and the turns that frees go to watching our own ground.
+    research('and it watches our own ground when nothing is reachable', () => {
+      SPY.reachableWants = true;
+      SPY.comesHome = true;
     }),
   ];
 };
