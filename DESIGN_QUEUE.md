@@ -20043,3 +20043,192 @@ The lever-off test fails if the **gate** is removed, so it proves the lever
 gates. The third, on 198's reachable board, holds either way: it is an
 invariant guard against the branch being moved above the `!want` check, not a
 proof of anything new.
+
+## 200. AlphaStar, read against what this repository already has
+
+A design proposal arrived from outside the repository: *Orcs & Order Game
+Design - AlphaStar*, with the Nature paper and DeepMind's write-up as
+references. It recommends a hierarchical goal-driven AI with a league of
+competing strategic personalities, in five phases, and names
+`StrategicDirector` + tournament runner + five personalities as the thing to
+build first.
+
+This section is the repository-side reading of it. The proposal is sound in
+its diagnosis and was written **without access to `tools/`**, which means a
+large part of its roadmap is already built and one phase of it is
+arithmetically unavailable.
+
+### What it proposes against what exists
+
+| phase | proposal | here |
+|---|---|---|
+| 1. Strategic director | goals, memory, conflict resolution | **absent, and it is right that it is** |
+| 2. Tournament infrastructure | headless runner, record outcomes | **built, and beyond spec** |
+| 3. League of personalities | baseline/main/aggressor/turtler/opportunist | **half: traits yes, league no** |
+| 4. Learn to rank goals | model advises the director | data nearly free, labels are not |
+| 5. Reinforcement learning | self-play, reward shaping | **18 seconds a game** |
+
+**Phase 2 is `tools/sweep.ts`.** Its success criterion -- "compare two AI
+versions over hundreds of equivalent starting conditions and identify
+meaningful differences" -- has been the working loop here for 199 sections. It
+also carries three things the proposal does not raise:
+
+- a **map fingerprint** per game, because section 94 compared two arms that
+  silently played different maps and hid a real effect;
+- **tuned and held-out seed sets**, which is a train/test split and the single
+  thing that keeps this honest;
+- **guard columns** (`joined`, `links`, `routeGold`, `townsLost`), which exist
+  so an arm cannot read "no effect" when the truth is that no AI ever used the
+  feature -- section 91's failure, and the reason `Outcome` is shaped the way
+  it is.
+
+**Phase 3's traits exist and its league does not.** `AiPersonality`
+(`src/ai/ai.ts:133`) is five numbers a side -- `targetCities`,
+`garrisonPerCity`, `techPriority`, `caution`, `stormingParty` -- one per
+faction, typed so the compiler counts them since section 152. It is exactly
+the proposal's "parameterized versions of the existing AI", built already, and
+its own docblock states the lesson the roadmap would take three phases to
+reach: *tuning these by reasoning about them has produced four wrong answers;
+the only thing that has ever worked is swapping a number and counting.*
+
+What is missing is the league itself: no snapshots, no opponent selection, no
+win-rate matrix, and no past configuration playable against a present one.
+
+**Phase 1 is genuinely absent.** `actSoldier`, `actSettler`, `actSpy`,
+`chooseProduction`, `chooseResearch`, `standGuard`, `spendGold` -- the AI
+decides per unit and per city, and nothing above them decides what kind of
+game it is playing. The proposal's diagnosis is correct.
+
+### The arithmetic, which is what decides phase 5
+
+`SECONDS_PER_GAME = 18` (`tools/sweep.ts`), recalibrated three times against
+real runs and deliberately a single number for a whole run.
+
+| | games | wall clock |
+|---|---|---|
+| one sweep, 3 arms x 2 sets | 324 | 97 min |
+| a *small* RL dataset | 100,000 | **21 days continuous** |
+| a modest one | 1,000,000 | **208 days** |
+
+AlphaStar trained 12 agents -- three main, three main exploiters, six league
+exploiters -- at **32 TPUv3 each over 44 days**, about 17,000 TPU-days, with
+roughly 900 distinct players created along the way. Its *ablations* were
+capped at 10^10 steps each.
+
+The noise floor compounds it. The house rule here is that a five-game swing at
+108 games is inside chance, so a win/loss label attached to one strategic
+decision in a 300-turn game is close to pure noise. That is a credit
+assignment problem and no amount of logging fixes it.
+
+**Phase 4 deserves better than phase 5, and the proposal undersells why.**
+Learning to *rank* goals needs no new games: one decision a side a turn over a
+324-game sweep is of order 10^5 records, harvested from runs already being
+paid for. The data is nearly free. The labels are the expensive part, for the
+reason above.
+
+### Where the paper contradicts the proposal
+
+The proposal substitutes demonstrations from our own strong AI for human
+replays, with a one-line caveat that imitation learning reproduces the
+demonstrator's weaknesses. Figure 3E is the ablation of exactly that:
+
+| human data | Elo |
+|---|---|
+| **none** | **149** |
+| supervised | 936 |
+| human init | 1,026 |
+| + supervised KL | 1,400 |
+| + statistic z | 1,540 |
+
+Removing human data does not degrade AlphaStar, it collapses it -- below the
+built-in Very Easy bot, which Figure 3J puts at 418. And this game has no
+player base, so there are no replays to use instead. Bootstrapping from our
+own AI returns our own AI's ceiling. **Strike imitation learning rather than
+defer it.**
+
+### The one worth stealing, and the reason
+
+Figure 3A/B is the result the proposal cites and then does not follow through:
+
+| league | Elo | relative population performance |
+|---|---|---|
+| main agents only | 1,540 | **6%** |
+| + main exploiters | 1,693 | 35% |
+| + league exploiters | 1,824 | **62%** |
+
+Main agents alone were strong and **wildly exploitable**. The exploiters
+bought robustness, not strength. Figure 3C/D says the same from the other
+side: naive self-play reaches 1,519 Elo but only 46% minimum win rate against
+its own past versions, against 71% for prioritized fictitious self-play plus
+self-play. High Elo, forgetful.
+
+Read that onto this repository and it says something uncomfortable: **199
+sections have tuned this game forward against one opponent configuration, and
+nobody has ever asked whether what ships today loses to what shipped at
+section 150.** Balance has only ever been measured against its immediate
+predecessor. Regression against older configurations is plausible, cheap to
+test, and entirely unmeasured.
+
+### The obstacle, and the seam that gets around it
+
+The archive is not the problem -- every past `control()` is in git. The
+problem is that **the levers are global**. `SPY.*`, `CALM.*` and the rest are
+module-level objects applied once per run, which is why an arm is a whole-game
+configuration and both sides play under the same rules. A league needs two
+configurations in one game.
+
+`PERSONALITIES` is already per-faction, and `src/ai/ai.ts:3450` is the single
+line that picks one:
+
+```ts
+const personality = (own ? PERSONALITIES[player.faction] : undefined) ?? PERSONALITIES.orc;
+```
+
+So the cheap version does not need per-side lever scoping at all: an
+Aggressor, a Turtler and an Opportunist can be `AiPersonality` variants
+assigned **by seat** at that line, measurable with the harness exactly as it
+stands. Full per-side lever scoping is the larger job and is only needed once
+a personality variant stops being expressive enough.
+
+### Before any of it: measure the flip-flopping
+
+The proposal motivates `StrategicMemory` with an AI that decides to invade,
+abandons the plan two turns later, and builds a different army. **That is a
+claim about this game and it has not been measured.** Section 197 instrumented
+precisely this question for one unit and found the opposite: 95% and 93% of
+stuck turns re-chose the *same* target, which is an agent that never gives up
+rather than one that dithers. "Plan abandonment rate" is on the proposal's own
+metrics list; it belongs in a probe before it justifies a subsystem. Same rule
+as every other section here -- check it exists before fixing it.
+
+### The order
+
+1. **Exploiter personalities by seat.** Cheapest, needs no new
+   infrastructure, and answers a question nobody has asked: is the shipped
+   game beaten by an older shipped game, or by a specialist?
+2. **`StrategicDirector`.** Worth building, and the diagnosis behind it is
+   supported by this very arc -- sections 193 to 199 are per-unit
+   micro-optimisation whose measured effects have sat at or under the noise
+   floor, which is an argument that unit efficiency is not the binding
+   constraint. But it does not fit this project's shape as one lever, so build
+   it as **director off / director on**, expect the first version to lose, and
+   iterate on the sweep like everything else.
+3. **Goal ranking from logged decisions**, if ever, and only once there is a
+   director whose choices are worth ranking.
+4. **Reinforcement learning: not at 18 seconds a game.**
+
+The proposal's own list of traps is good and should be kept: no end-to-end RL
+from day one, no network controlling every unit, no single personality with a
+difficulty slider, and do not replace working systems prematurely. The last
+one is the whole of this section's argument.
+
+### Open, for Jeremy
+
+- **Where did the proposal come from, and does it have a standing claim on the
+  plan?** It is written as a recommendation to someone, and this section
+  disagrees with two of its five phases. Worth knowing whether that is a
+  conversation or a decision.
+- **Is an exploiter arm a balance instrument or an AI feature?** As a
+  measurement it costs one sweep and ships nothing. As a feature it is the
+  difficulty system growing a second axis, and that is a game design question
+  rather than a tooling one.
