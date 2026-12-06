@@ -2148,7 +2148,14 @@ function actSpy(state: GameState, unit: Unit): void {
     // turn that was being spent standing still.
     if (SPY.comesHome) {
       SPY_TRACE.noTargetWatched++;
+      // What the turn amounted to. `watchOurOwnGround` returns void, so this
+      // reads the difference across the call: whether it looked at all (it
+      // walks instead when home is far) and whether it caught anybody.
+      const sweptBefore = SPY_TRACE.swept;
+      const foundBefore = SPY_TRACE.found;
       watchOurOwnGround(state, unit);
+      SPY_TRACE.noTargetSwept += SPY_TRACE.swept - sweptBefore;
+      SPY_TRACE.noTargetFound += SPY_TRACE.found - foundBefore;
     }
     return;
   }

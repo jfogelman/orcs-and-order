@@ -553,6 +553,18 @@ export const SPY_TRACE = {
    * one, and that is only legible against the idle total.
    */
   noTargetWatched: 0,
+  /**
+   * Section 199: and what those turns did, which is the only thing that makes
+   * coming home worth anything.
+   *
+   * `watchOurOwnGround` returns void, so these are read as the difference
+   * `swept` and `found` make across the call. `swept` is short of
+   * `noTargetWatched` by the turns it spent *walking* home rather than looking,
+   * and `found` is the whole case for the section: a sweep that never catches
+   * anybody is a turn wasted more tidily than before.
+   */
+  noTargetSwept: 0,
+  noTargetFound: 0,
   wantRepeat: 0,
   stuckSameWant: 0,
   stuckMiles: 0,

@@ -192,32 +192,29 @@ describe('agents', () => {
      * Section 197: the two conditions inside `turnStuck`, and whether the
      * agent keeps re-choosing the same town it cannot reach.
      */
-    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0 };
+    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0, watchSwept: 0, watchFound: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
     for (const seed of seeds) {
       for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
-      SPY_TRACE.townOffers = 0;
-      SPY_TRACE.townsBought = 0;
-      SPY_TRACE.townOffersRefused = 0;
-      SPY_TRACE.goldSpentOnTowns = 0;
-      SPY_TRACE.offers = 0;
-      SPY_TRACE.offersTaken = 0;
-      SPY_TRACE.offersRefused = 0;
-      SPY_TRACE.goldSpentBuying = 0;
-      // Section 196: and the turn census, for the same reason -- these are
-      // accumulated per game below, so a counter left standing double-counts.
+      // Everything in `SPY_TRACE`, generically, because every counter this
+      // probe reads it accumulates per game below -- so one left standing
+      // double-counts, and a hand-written list of them rots the moment a
+      // section adds a counter.
+      //
+      // Section 199 is why this is a loop and not a list. The list zeroed the
+      // census generically and the other fifteen keys by name; `comesHome`
+      // added a sixteenth, the list did not, and the smoke run printed a share
+      // of **300%** -- `stuck.watched` summing a running total across three
+      // games. Every key accumulated below was in that list, so no earlier
+      // figure was wrong, but only by luck of someone remembering each time.
+      //
+      // Safe because `SPY_TRACE` is all numbers by rule: section 197's
+      // `SPY_WANTS` lives outside it for exactly this reason, since
+      // `spyprobe` zeroes it generically too.
       const counters = SPY_TRACE as unknown as Record<string, number>;
-      for (const [, key] of CENSUS) counters[key] = 0;
-      SPY_TRACE.turnFresh = 0;
-      SPY_TRACE.turnRingFull = 0;
-      SPY_TRACE.turnNoRoute = 0;
-      SPY_TRACE.wantRepeat = 0;
-      SPY_TRACE.stuckSameWant = 0;
-      SPY_TRACE.stuckMiles = 0;
-      SPY_TRACE.noRouteOffLand = 0;
-      SPY_TRACE.noRouteBlocked = 0;
+      for (const k of Object.keys(counters)) counters[k] = 0;
       // Instrument state, keyed by unit id, so it must not cross games.
       resetSpyWants();
 
@@ -312,6 +309,8 @@ describe('agents', () => {
       stuck.offLand += SPY_TRACE.noRouteOffLand;
       stuck.blocked += SPY_TRACE.noRouteBlocked;
       stuck.watched += SPY_TRACE.noTargetWatched;
+      stuck.watchSwept += SPY_TRACE.noTargetSwept;
+      stuck.watchFound += SPY_TRACE.noTargetFound;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -490,6 +489,15 @@ describe('agents', () => {
         'were spent watching our own ground instead of standing still -- ' +
         '`SPY.comesHome`. The rest are turns the agent spent doing nothing at ' +
         'all, which is what 198 left behind.',
+    );
+    out.push('');
+    out.push(
+      `Of those, **${stuck.watchSwept}** actually swept (the others were ` +
+        'walking home, which takes the turn too) and they caught ' +
+        `**${stuck.watchFound}** disguised or hidden agent${
+          stuck.watchFound === 1 ? '' : 's'
+        }. **That last number is the whole case for the section**: a sweep ` +
+        'that never catches anybody is a turn wasted more tidily than before.',
     );
     out.push('');
     out.push('## what the standing want was doing, per decision');
