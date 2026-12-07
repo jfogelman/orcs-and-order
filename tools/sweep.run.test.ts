@@ -5,7 +5,6 @@ import type { Arm } from './sweep';
 import { rawRows, report, runSweep, seedSet } from './sweep';
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
-import { SPY } from '../src/sim/spying';
 
 /**
  * The question this sweep is currently asking.
@@ -884,22 +883,21 @@ const buildArms = (): Arm[] => {
     },
   });
 
-  return [
-    // `control()` pins both levers to false, so this arm is the shipped game,
-    // named -- and the canary. It must reproduce section 195's arm 3 ('the
-    // pair at five'), which is what shipped out of that ladder.
-    research('as shipped (it chases towns it cannot reach)', () => {}),
-    // 198 alone: the detector, measured inert on probe turns. Here to say
-    // which of the two levers moved anything arm 3 moves.
-    research('it only wants what it can walk to', () => {
-      SPY.reachableWants = true;
-    }),
-    // 199: and the turns that frees go to watching our own ground.
-    research('and it watches our own ground when nothing is reachable', () => {
-      SPY.reachableWants = true;
-      SPY.comesHome = true;
-    }),
-  ];
+  // Section 199's three arms were cancelled before they ran, by the probe and
+  // by a file already on disk. `noTargetWatched` was 1,480 of 1,480 idle turns
+  // on tuned and 482 of 482 on held-out, 1,479 of them actually sweeping --
+  // and the sweeps caught **nobody**, 0 on both sets across 1,961 of them.
+  //
+  // `tools/out/spyprobe.txt` says why, and says it is not 199's fault: the
+  // shipped game runs **17,543 sweeps for 8 finds** across 24 games, 0.046%
+  // each. The expected yield of 199's 1,961 extra sweeps is **0.89 catches**,
+  // and P(zero) at that rate is 41%. No 324-game run resolves that, and
+  // `wins` could not move on it if it did.
+  //
+  // So there is nothing here to sweep, and the arms are left as this one line
+  // rather than as three that cost 93 minutes to confirm a ceiling of one
+  // catch per twenty-two games. Both levers stay pinned false in `control()`.
+  return [research('as shipped', () => {})];
 };
 
 const ARMS: Arm[] = buildArms();

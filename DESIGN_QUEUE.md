@@ -20232,3 +20232,80 @@ one is the whole of this section's argument.
   measurement it costs one sweep and ships nothing. As a feature it is the
   difficulty system growing a second axis, and that is a game design question
   rather than a tooling one.
+
+### Measured: it sweeps on every idle turn and catches nobody
+
+Two runs, 18 games each set, `reachableWants` + `comesHome` against 198's
+arm-2 run on the same branch.
+
+**The pre-registered read passed.** `noTargetWatched` is **1,480 of 1,480**
+idle turns on tuned and **482 of 482** on held-out. `watchOurOwnGround`'s two
+early returns are not eating the turn, and 1,479 of 1,480 of those turns
+**actually swept** -- only one was spent walking. The idle agents are already
+inside `SPY.homeReach` of one of our towns, so "coming home" is not a journey;
+it is sweeping where it already stands.
+
+**And the sweeps caught nobody. 0 on both sets, across 1,961 of them.**
+
+The held-out report is byte-identical to arm 2 apart from the header -- same
+walks, same reads, same purchases, same totals across 482 turns of new
+behaviour. Which is what zero catches implies: a catch awards XP, XP changes
+rank, rank changes later odds, and the game would have diverged.
+
+### Why that zero is the base rate and not an indictment
+
+`tools/out/spyprobe.txt`, sitting on disk since 19 November and costing
+nothing to read, has the number that settles this. **In the shipped game,
+across 24 games: 17,543 sweeps, 8 finds.** A rate of **0.046% per sweep**.
+
+| | |
+|---|---|
+| expected finds in 199's 1,961 extra sweeps | **0.89** |
+| probability of observing zero, given that rate | **41%** |
+| agents of ours caught abroad over the same 24 games | 29 |
+
+So 199's zero is exactly what the game's own sweep yield predicts, and the
+section's entire ceiling is **about one catch every twenty-two games**. No
+324-game sweep can resolve that, and `wins` could not move on it if it did.
+The three arms are cancelled.
+
+Worth separating two claims that would otherwise get confused: this is **not**
+evidence that come-home sweeps are worse than any other sweep. They are
+ordinary sweeps at the ordinary rate. What it is evidence of is that **the
+turns 198 freed cannot be spent on counter-espionage**, because
+counter-espionage is a 0.046% proposition before this section touches it.
+
+### What this does to the other two options
+
+Option 1 is dead, and dead structurally rather than at this tuning -- there is
+no setting of `comesHome` that makes a 0.046% roll worth a turn.
+
+It also **raises option 3 and lowers option 2**. The case for not building the
+agent at all (`buildOptions`) is now stronger than it was: an agent with
+nothing reachable cannot be repurposed, because the only job available at home
+is one that pays out eight times in seventeen thousand attempts. And boarding
+a ship is no longer competing against "sweep at home instead" -- it is
+competing against standing still, which is a lower bar than 199 assumed.
+
+### And a bigger thing than 199, for its own section
+
+**17,543 sweeps for 8 finds is a feature that does not happen.** Slice 4 of
+the spy arc is built, documented in the Orcpedia, and reachable, and it
+resolves roughly once per three games across every side at once. Meanwhile
+`caught` -- our own agents taken while reading somebody else's town -- fires
+29 times over the same 24 games, **3.6x more often than detection does**. The
+risk half of espionage works and the detection half does not.
+
+That is not 199's question and it should not be fixed inside it. It wants its
+own section, and the first thing that section should establish is which of the
+gates in `searchFrom` is doing the refusing: the sight radius, the
+already-uncovered skip (juniors sweeping the same ground first), or the odds
+themselves. The counters to tell those apart do not exist yet.
+
+### Status
+
+`SPY.comesHome` stays **false and pinned false in `control()`**, like
+`reachableWants` before it. Both are kept as instruments -- `canApproach` is
+the only thing that can tell an unreachable town from an unvisited one, and
+`noTargetSwept` / `noTargetFound` are the only things that can price a turn
+spent at home. Neither ships.

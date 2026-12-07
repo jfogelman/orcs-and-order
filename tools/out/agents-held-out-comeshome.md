@@ -80,6 +80,8 @@ Of those stuck turns, **364** (93%) chose the **same town as the turn before**, 
 
 Of the **482** turns with nowhere to go, **482** (100%) were spent watching our own ground instead of standing still -- `SPY.comesHome`. The rest are turns the agent spent doing nothing at all, which is what 198 left behind.
 
+Of those, **482** actually swept (the others were walking home, which takes the turn too) and they caught **0** disguised or hidden agents. **That last number is the whole case for the section**: a sweep that never catches anybody is a turn wasted more tidily than before.
+
 ## what the standing want was doing, per decision
 
 `blocked` is a want that was live and the yard had nothing to offer, which for the spy means the advance is not known. `met` is a side that already holds as many as it wants -- including a side holding them all at home.
