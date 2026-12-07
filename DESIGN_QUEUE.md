@@ -20358,3 +20358,217 @@ Not raise `SPY.finds` to make the number look better. If gate 2 or 3 is doing
 the refusing, the odds are irrelevant and a higher roll changes nothing except
 on the rare occasion the loop gets that far -- which is 198 and 199's mistake
 twice over, priced before it is built this time.
+
+## 202. The dialog a keyboard player could walk out of
+
+First of the interface work §200's sibling discussion turned up. Not a
+measurement -- there is no sweep column for this and there never will be --
+but it is objective rather than taste, which is why it went first.
+
+**The count that found it.** Across ~7,300 lines of DOM in `src/ui/`: one
+`role=`, one `tabindex`, one `.focus()`. Meanwhile `prefers-reduced-motion` is
+honoured in three places in the stylesheet, so the instinct was already here;
+the coverage was not.
+
+**Why `dom.ts` and not a panel.** `openModal` is 50 lines and **13 of the 18
+files in `src/ui/` import it**. Every dialog in the game is built by that one
+function, so every defect in it is 13 defects and every fix is 13 fixes. That
+is the whole reason this section is small.
+
+| | before | now |
+|---|---|---|
+| announced as | a `<div>` | `role="dialog"`, `aria-modal="true"` |
+| labelled by | nothing | its own `<h2>`, via `aria-labelledby` |
+| focus on open | wherever it was | the dialog itself |
+| focus on close | wherever it was | back to whatever opened it |
+| Tab | walked out onto the map | trapped, wrapping both ways |
+
+**Three decisions worth recording.**
+
+The dialog takes focus, **not its first button**. Focusing a control scrolls to
+it and suggests the player has chosen something; they have not. The dialog
+carries `tabindex="-1"` so it can hold focus without becoming a stop on the
+way round, and `.modal:focus` draws no ring, because it is a container and the
+controls inside it still do.
+
+The way back is **the trigger of the first modal in a chain**, not of the one
+on screen. The end-of-turn chain replaces one question with the next up to
+three times, and the second dialog's opener is a button inside the first --
+already removed from the document by the time anybody asks. `returnFocusTo` is
+read before the outgoing modal is closed and inherited across a replacement.
+A modal the *game* opens has no trigger, and hands focus to the body; that is
+the honest answer rather than a bug.
+
+**Tab is trapped on sticky modals too**, though Escape still is not. Sticky
+means the title screen, which has nothing behind it worth dismissing to -- so
+there is even less reason to let Tab reach the map it is covering.
+
+### What the tests do and do not prove
+
+Nine in `tests/ui/modal.test.ts`, jsdom rather than the stub in
+`tests/modalchain.test.ts`, because focus is the thing under test and a stub
+has nowhere for focus to be. **Eight fail against the old code**; the ninth is
+the Escape regression guard and is meant to pass both ways.
+
+One of them had to be rewritten to be worth anything. The sticky-trap test
+first asserted "focus stayed on the button", which **jsdom reports as true
+even with no trap at all**, because jsdom does not move focus on Tab. It now
+asserts `defaultPrevented`, which is the observable proof that the handler ran.
+
+The real browser covered what jsdom cannot: the accessibility tree reports
+`dialog`, Tab cycles without leaving, the title screen traps on its single
+enabled control, a replacement carries focus into the new dialog, Escape hands
+it back to the real trigger, and the modal is still centred to the pixel with
+no scroll -- `.focus()` scrolls elements into view, which was the regression
+worth checking for.
+
+### No Orcpedia entry
+
+The Orcpedia documents the game's world and rules and has no controls or
+keyboard topic. Nothing a player can do, see or counter in the *game* changed;
+what changed is whether the dialog can be operated without a mouse.
+
+### Next
+
+`harden` on `src/ui/cityPanel.ts` -- one file, the densest interactive surface
+in the game, and the place to find out whether a skill sees anything the
+shared-layer fix did not already cover. Judge pedia's navigation from that
+result rather than buying it up front.
+
+### 202b. `harden` on the city panel
+
+The experiment §202 proposed: one skill, one file, to find out whether it sees
+anything the shared-layer fix did not already cover. It did -- three defects,
+none of them accessibility, none of them visible with perfect data.
+
+Most of `harden`'s checklist does not apply here. There is no network, no API,
+no forms, no server, and one language. What transfers is its edge-case half:
+state lost across a re-render, a wrong thing drawn confidently, and double
+submission. Two of the three came from that.
+
+**1. The way out of the garrison stopped working after the commonest click.**
+The panel redraws itself after almost every interaction, and four of its six
+redraws dropped `onWake` -- buying, the three standing orders, and choosing
+what to build. The two that kept it were the tile picker. So: open a city,
+pick something off the build list, then click a unit in the garrison, and the
+panel closed, woke the unit, and selected nothing. The panel's own comment
+says why that matters -- *"these units are not on the map to click"* -- so the
+only route back to a unit standing in a city silently became a dead end.
+
+**2. Six of the eleven land specials drew the wrong picture.** `spriteCache`
+names the first special of a terrain `<terrain>.png` and the rest
+`<terrain>_2.png` upward. The panel built the unsuffixed name from the terrain
+alone, so grass's second and third specials, and the second of forest, hills,
+mountains and desert, all drew special number one.
+
+**And it could not be caught by the handler built for exactly this.** Every
+icon in this panel has an `onerror` that hides or removes it, so a *missing*
+picture degrades gracefully. This was not missing. `specials/grass.png` exists
+and loads, so the wrong art arrived with a 200 and sat there looking right.
+The fat cross is where the player chooses which tile to work, and section 16
+built it because *"it is choosing between things the player cannot see, and
+choosing wrongly is invisible"*.
+
+Checked before shipping that the fix does not trade a wrong picture for a
+missing one: every terrain's special count matches the art on disk exactly,
+and all seven numbered files serve 200.
+
+**3. Two `Trade` rows.** The same label twice in the same panel, one with the
+gold and beaker split and one without. The bare one is gone.
+
+### A non-finding, which is worth as much
+
+`harden` calls for guarding double submission, and **buying production is
+already safe** -- not by a guard but by construction. After a purchase the
+shields cover the cost, so `rushCost` is zero, and the button is only rendered
+when it is above zero. The second click of a double-click lands where no
+button is. Worth checking and worth writing down, so the next person does not
+add a disabled-while-pending flag that protects nothing.
+
+Also sound already: every empty state has words written for it, listeners die
+with the modal so nothing leaks, and decorative icons carry `alt=""` with the
+naming left to the cell's `title`.
+
+### What the tests prove
+
+Seven in `tests/ui/cityPanel-harden.test.ts`, **five of which fail against the
+old panel**. The two that pass both ways are deliberate: one pins the tile
+picker, which always passed `onWake` and must keep doing so, and one pins the
+*first* special, whose unsuffixed path was right before and after. A fix to
+four of six paths needs the two correct ones held still.
+
+### What this says about the skill
+
+It found two real bugs in 724 lines, and neither was the thing the section
+went looking for -- §202 was an accessibility pass, and the accessibility of
+this panel turned out to be mostly fine once `dom.ts` was fixed. The value was
+in the edge-case checklist, not the design critique.
+
+**Not worth running on `pedia.ts` next.** 2,459 lines, and its job is
+rendering text from data: no shared mutable state across re-renders, nothing
+indexed into a sprite sheet. The two findings here were both *stateful*
+re-render bugs in a panel full of buttons that mutate a city. The next file
+that shape is `src/ui/spying.ts` or `src/ui/techPanel.ts`, not the Orcpedia.
+
+### 202c. `harden` on the spy dialogs, which were mostly already right
+
+One finding, and it is latent. Recorded because a clean file is a result and
+because the reasoning that chose this file was wrong in a way worth keeping.
+
+**The finding: `BuyOutcome` has three kinds and `openTownResult` read two.**
+`impossible` fell through to the refusal's words, which tell the player that
+an offer of **0 gold** was made, that it **named us**, and that **the money is
+gone** -- three statements, all false, in the one case where nothing happened
+at all.
+
+It is **not reachable from today's only caller**, which asks `canBuyTown`
+before opening the offer and then holds the game still behind a modal until
+the answer comes back. So this is a latent lie and not a live one, and saying
+otherwise would be the sort of claim this file of notes exists to prevent.
+Fixed anyway, on two grounds: `buyTown` re-checks `canBuyTown` rather than
+trusting its caller, so the kind exists because somebody expected it to arrive
+one day; and the fix is three lines.
+
+**Fixed by narrowing, not by adding prose.** `openTownResult` now ends on a
+`never`, so a fourth `BuyOutcome` is a compile error in this file instead of a
+fourth confident falsehood. Verified by adding a fourth kind and watching the
+build fail at `src/ui/spying.ts`, then taking it out again -- the one half of
+this section a test cannot assert.
+
+The `outcome.kind === 'refused' ? outcome.gold : 0` that produced the phantom
+0 is gone with it. That ternary was the tell: it is what the type not
+narrowing looks like from inside.
+
+### What was already right, which is most of it
+
+- **Three of the four dialogs are exhaustive.** `SabotageOutcome` (three
+  kinds), `InciteOutcome` and `TurnOutcome` (two each) are all fully covered.
+- **The odds cannot lie at the boundaries.** `turnOdds` is clamped to
+  0.08-0.90 and `buyOdds` to 0.05-0.85, so `Math.round(x * 100)` can never
+  print `0%` on an offer that might work or `100%` on one that might not. This
+  file's own docblock says the odds are shown because hiding them "would make
+  the dial meaningless", so the rounding was worth checking rather than
+  assuming.
+- **Cancelling costs nothing.** Escape, the backdrop and "Never mind" all
+  leave `onChoose` uncalled, so no gold moves and no turn is spent.
+- **Unaffordable offers carry the `disabled` attribute**, not just the class,
+  so section 202's focus trap skips them correctly.
+- Every player-supplied string goes through `escapeHtml`; `noticedBox`'s
+  second argument is deliberately trusted HTML assembled from escaped parts.
+
+### Where the choice of this file was wrong
+
+202b predicted `spying.ts` next because its findings were **stateful
+re-render** bugs and this looked like the same shape. It is not that shape at
+all: these dialogs are fire-and-forget, they never redraw themselves, and they
+hold no state across a click. The class of bug that cost the city panel its
+garrison route **cannot occur here**.
+
+So the prediction was right that the file was worth a look and wrong about
+why, and the rule it suggests is the opposite of the one it was reasoning
+from: **the shape that repays `harden` is a panel that redraws itself around
+mutable state**, and the only other file in `src/ui/` that does that is
+`cityPanel.ts`, which is done. `techPanel.ts` and `advisors.ts` redraw but
+read state they do not own; `pedia.ts` renders text from data. On this
+evidence the remaining files are worth one cheap pass each at most, and the
+skill has found what it is going to find here.

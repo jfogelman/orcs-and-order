@@ -139,9 +139,26 @@ function terrainIconPath(id: string): string {
   return `${base.endsWith('/') ? base : `${base}/`}terrain/${id}_0.png`;
 }
 
-function specialIconPath(id: string): string {
+/**
+ * Where a land special's art lives, **which terrain alone does not say**.
+ *
+ * Section 202: this took only the terrain id, so every special on a tile drew
+ * `specials/<terrain>.png` -- the *first* one. Grass has three and hills,
+ * forest, desert and mountains have two, so a tile carrying the second drew a
+ * picture of the first and drew it confidently: the file exists, so the
+ * `onerror` handler that hides a missing icon never fired. The fat cross is
+ * where a player chooses which tile to work, and section 16 built it precisely
+ * because "choosing between things the player cannot see, and choosing wrongly
+ * is invisible".
+ *
+ * The naming is `spriteCache`'s and this mirrors it rather than restating it:
+ * the first special of a terrain is unsuffixed and the rest are numbered from
+ * two. `index` is the one-based value held in `state.specials`.
+ */
+function specialIconPath(terrain: string, index: number): string {
   const base = import.meta.env.BASE_URL;
-  return `${base.endsWith('/') ? base : `${base}/`}specials/${id}.png`;
+  const root = base.endsWith('/') ? base : `${base}/`;
+  return `${root}specials/${terrain}${index > 1 ? `_${index}` : ''}.png`;
 }
 
 /**
@@ -203,7 +220,7 @@ function fatCross(state: GameState, city: City): string {
       cells.push(
         `<button class="${classes}" data-tile="${i}" title="${escapeHtml(`${def.name}${special ? ` — ${special.name}` : ''}. ${why}`)}">
            <img src="${terrainIconPath(t)}" alt="" />
-           ${special ? `<img class="crop-special" src="${specialIconPath(t)}" alt="" />` : ''}
+           ${special ? `<img class="crop-special" src="${specialIconPath(t, state.specials[i])}" alt="" />` : ''}
            <span class="crop-yield">${y2.food}/${y2.shields}/${y2.trade}</span>
          </button>`,
       );
@@ -467,7 +484,6 @@ export function openCityPanel(
           <div class="stat-row"><span class="label">Trade</span><span class="value">${yields.trade}/turn <span class="muted">(${goldPerTurn}g, ${beakersPerTurn} beakers)</span></span></div>
           <div class="stat-row"><span class="label">Shields</span><span class="value">${netShields}/turn${upkeep > 0 ? ` <span class="muted">(${yields.shields} − ${upkeep} rations)</span>` : ''}</span></div>
           <div class="stat-row"><span class="label">Supports free</span><span class="value">${freeSupport(city)} units</span></div>
-          <div class="stat-row"><span class="label">Trade</span><span class="value">${yields.trade}/turn</span></div>
           ${
             goldBonus > 0
               ? `<div class="stat-row"><span class="label">Gold here</span><span class="value">+${Math.round(goldBonus * 100)}%</span></div>`
@@ -625,6 +641,12 @@ export function openCityPanel(
       // fade is on screen from its first frame.
       if (arriving) root.querySelector('.palace')?.scrollIntoView({ block: 'center' });
       // Waking is the way back out: these units are not on the map to click.
+      //
+      // Section 202: which is why every re-render below passes `onWake` on.
+      // Four of the six dropped it -- buying, the three standing orders, and
+      // choosing what to build -- so after the most ordinary click in the
+      // panel the garrison buttons still closed the panel and woke the unit,
+      // and then selected nothing. The way out was there and did nothing.
       root.querySelectorAll<HTMLButtonElement>('[data-wake]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const unit = garrison.find((u) => u.id === Number(btn.dataset.wake));
@@ -678,13 +700,13 @@ export function openCityPanel(
       root.querySelector<HTMLButtonElement>('[data-rush]')?.addEventListener('click', () => {
         if (!rushBuy(state, city)) return;
         onChange();
-        openCityPanel(state, city, onChange);
+        openCityPanel(state, city, onChange, onWake);
       });
       root.querySelectorAll<HTMLButtonElement>('[data-auto]').forEach((btn) => {
         btn.addEventListener('click', () => {
           city.autoBuild = btn.dataset.auto as AutoBuild;
           onChange();
-          openCityPanel(state, city, onChange);
+          openCityPanel(state, city, onChange, onWake);
         });
       });
       // Section 124: placating itself is a separate switch rather than a fourth
@@ -705,7 +727,7 @@ export function openCityPanel(
           city.autoCalm = true;
         }
         onChange();
-        openCityPanel(state, city, onChange);
+        openCityPanel(state, city, onChange, onWake);
       });
       root.querySelectorAll<HTMLButtonElement>('.build-option').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -716,7 +738,7 @@ export function openCityPanel(
             ? ({ kind, id } as ProductionItem)
             : ({ kind } as ProductionItem);
           onChange();
-          openCityPanel(state, city, onChange);
+          openCityPanel(state, city, onChange, onWake);
         });
       });
     },
