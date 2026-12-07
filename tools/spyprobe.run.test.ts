@@ -6,7 +6,7 @@ import { unitType } from '../src/model/units';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { UNSEEN, UNSEEN_TRACE, goesUnseen, resetUnseenTrace } from '../src/sim/unseen';
 import type { GameState } from '../src/model/types';
-import { playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, playGame, seedSet, TUNED_BASES } from './sweep';
 // The shipped game, not the levers as they stand. See the note in sweep.run.
 import { control } from './control';
 
@@ -156,6 +156,13 @@ describe('is espionage ever on the board', () => {
     // games before anybody pays for twenty-four. Eight a base is the real run.
     const perBase = Number(process.env.SPYPROBE_PER_BASE ?? 8);
     const seeds = seedSet('spy probe', TUNED_BASES, perBase).seeds;
+    // Section 201: print the house estimate, like the sweep does.
+    //
+    // This probe has never said how long it takes, so the only answer
+    // available was arithmetic from memory -- which is the one thing the
+    // estimate exists to replace. `SECONDS_PER_GAME` is recalibrated off real
+    // runs (18s, median of three 324-game sweeps) and carries its own spread.
+    console.log(`Spy probe: ${estimate(seeds.length)}.`);
     // **The standing question, chased at last.** `Kingdom units` has moved in
     // all three espionage sweeps (+1.54, +1.20, +1.86) and no single story
     // covers them. Counted per side here: agents, every unit, the purse, and
