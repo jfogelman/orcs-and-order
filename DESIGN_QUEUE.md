@@ -20509,3 +20509,66 @@ rendering text from data: no shared mutable state across re-renders, nothing
 indexed into a sprite sheet. The two findings here were both *stateful*
 re-render bugs in a panel full of buttons that mutate a city. The next file
 that shape is `src/ui/spying.ts` or `src/ui/techPanel.ts`, not the Orcpedia.
+
+### 202c. `harden` on the spy dialogs, which were mostly already right
+
+One finding, and it is latent. Recorded because a clean file is a result and
+because the reasoning that chose this file was wrong in a way worth keeping.
+
+**The finding: `BuyOutcome` has three kinds and `openTownResult` read two.**
+`impossible` fell through to the refusal's words, which tell the player that
+an offer of **0 gold** was made, that it **named us**, and that **the money is
+gone** -- three statements, all false, in the one case where nothing happened
+at all.
+
+It is **not reachable from today's only caller**, which asks `canBuyTown`
+before opening the offer and then holds the game still behind a modal until
+the answer comes back. So this is a latent lie and not a live one, and saying
+otherwise would be the sort of claim this file of notes exists to prevent.
+Fixed anyway, on two grounds: `buyTown` re-checks `canBuyTown` rather than
+trusting its caller, so the kind exists because somebody expected it to arrive
+one day; and the fix is three lines.
+
+**Fixed by narrowing, not by adding prose.** `openTownResult` now ends on a
+`never`, so a fourth `BuyOutcome` is a compile error in this file instead of a
+fourth confident falsehood. Verified by adding a fourth kind and watching the
+build fail at `src/ui/spying.ts`, then taking it out again -- the one half of
+this section a test cannot assert.
+
+The `outcome.kind === 'refused' ? outcome.gold : 0` that produced the phantom
+0 is gone with it. That ternary was the tell: it is what the type not
+narrowing looks like from inside.
+
+### What was already right, which is most of it
+
+- **Three of the four dialogs are exhaustive.** `SabotageOutcome` (three
+  kinds), `InciteOutcome` and `TurnOutcome` (two each) are all fully covered.
+- **The odds cannot lie at the boundaries.** `turnOdds` is clamped to
+  0.08-0.90 and `buyOdds` to 0.05-0.85, so `Math.round(x * 100)` can never
+  print `0%` on an offer that might work or `100%` on one that might not. This
+  file's own docblock says the odds are shown because hiding them "would make
+  the dial meaningless", so the rounding was worth checking rather than
+  assuming.
+- **Cancelling costs nothing.** Escape, the backdrop and "Never mind" all
+  leave `onChoose` uncalled, so no gold moves and no turn is spent.
+- **Unaffordable offers carry the `disabled` attribute**, not just the class,
+  so section 202's focus trap skips them correctly.
+- Every player-supplied string goes through `escapeHtml`; `noticedBox`'s
+  second argument is deliberately trusted HTML assembled from escaped parts.
+
+### Where the choice of this file was wrong
+
+202b predicted `spying.ts` next because its findings were **stateful
+re-render** bugs and this looked like the same shape. It is not that shape at
+all: these dialogs are fire-and-forget, they never redraw themselves, and they
+hold no state across a click. The class of bug that cost the city panel its
+garrison route **cannot occur here**.
+
+So the prediction was right that the file was worth a look and wrong about
+why, and the rule it suggests is the opposite of the one it was reasoning
+from: **the shape that repays `harden` is a panel that redraws itself around
+mutable state**, and the only other file in `src/ui/` that does that is
+`cityPanel.ts`, which is done. `techPanel.ts` and `advisors.ts` redraw but
+read state they do not own; `pedia.ts` renders text from data. On this
+evidence the remaining files are worth one cheap pass each at most, and the
+skill has found what it is going to find here.

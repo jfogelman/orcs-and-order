@@ -516,12 +516,43 @@ export function openTownOffer(
   });
 }
 
-/** What came of an offer for a town. Section 184. */
+/**
+ * What came of an offer for a town. Section 184.
+ *
+ * Section 202: `BuyOutcome` has **three** kinds and this read two of them.
+ * `impossible` fell through to "Not For Sale", which told the player an offer
+ * of 0 gold had been made, that they had been named by it, and that the money
+ * was gone -- three things that are all false, in the one case where nothing
+ * happened at all.
+ *
+ * Not reachable from today's only caller, which asks `canBuyTown` before it
+ * opens the offer and holds the game still behind a modal until the answer.
+ * Fixed anyway, and fixed by *narrowing* rather than by adding a branch to the
+ * prose: `buyTown` re-checks `canBuyTown` rather than trusting its caller, so
+ * the kind exists precisely because somebody expected it to arrive one day.
+ * The `never` below means a fourth kind is a compile error here instead of a
+ * fourth confident falsehood.
+ */
 export function openTownResult(
   city: City,
   former: string,
   outcome: BuyOutcome,
 ): void {
+  if (outcome.kind === 'impossible') {
+    openModal({
+      title: 'No Offer Was Made',
+      width: 'min(560px, 96vw)',
+      body: `
+        <div class="panel-body">
+          <p style="font-size:15px">Whatever was true of ${escapeHtml(city.name)} when our
+          agent set out, it is not true now, and there was nobody left to make the offer
+          to.</p>
+          <div class="spy-notice safe"><strong>Nobody noticed.</strong> Nothing was said,
+          nothing was signed, and the money is still ours.</div>
+        </div>`,
+    });
+    return;
+  }
   if (outcome.kind === 'bought') {
     openModal({
       title: 'Bought',
@@ -540,13 +571,18 @@ export function openTownResult(
     });
     return;
   }
+  if (outcome.kind !== 'refused') {
+    const _exhaustive: never = outcome;
+    void _exhaustive;
+    return;
+  }
   openModal({
     title: 'Not For Sale',
     width: 'min(560px, 96vw)',
     body: `
       <div class="panel-body">
         <p style="font-size:15px">${escapeHtml(city.name)} heard the offer of
-        ${outcome.kind === 'refused' ? outcome.gold : 0} gold and showed our agent the door.</p>
+        ${outcome.gold} gold and showed our agent the door.</p>
         <div class="spy-notice blown"><strong>We were named.</strong> An offer for a whole
         town is made to somebody who signs for it, and somebody who signs for a town has
         a report to write. The money is gone with it.</div>
