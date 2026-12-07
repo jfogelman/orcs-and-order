@@ -20358,3 +20358,79 @@ Not raise `SPY.finds` to make the number look better. If gate 2 or 3 is doing
 the refusing, the odds are irrelevant and a higher roll changes nothing except
 on the rare occasion the loop gets that far -- which is 198 and 199's mistake
 twice over, priced before it is built this time.
+
+## 202. The dialog a keyboard player could walk out of
+
+First of the interface work §200's sibling discussion turned up. Not a
+measurement -- there is no sweep column for this and there never will be --
+but it is objective rather than taste, which is why it went first.
+
+**The count that found it.** Across ~7,300 lines of DOM in `src/ui/`: one
+`role=`, one `tabindex`, one `.focus()`. Meanwhile `prefers-reduced-motion` is
+honoured in three places in the stylesheet, so the instinct was already here;
+the coverage was not.
+
+**Why `dom.ts` and not a panel.** `openModal` is 50 lines and **13 of the 18
+files in `src/ui/` import it**. Every dialog in the game is built by that one
+function, so every defect in it is 13 defects and every fix is 13 fixes. That
+is the whole reason this section is small.
+
+| | before | now |
+|---|---|---|
+| announced as | a `<div>` | `role="dialog"`, `aria-modal="true"` |
+| labelled by | nothing | its own `<h2>`, via `aria-labelledby` |
+| focus on open | wherever it was | the dialog itself |
+| focus on close | wherever it was | back to whatever opened it |
+| Tab | walked out onto the map | trapped, wrapping both ways |
+
+**Three decisions worth recording.**
+
+The dialog takes focus, **not its first button**. Focusing a control scrolls to
+it and suggests the player has chosen something; they have not. The dialog
+carries `tabindex="-1"` so it can hold focus without becoming a stop on the
+way round, and `.modal:focus` draws no ring, because it is a container and the
+controls inside it still do.
+
+The way back is **the trigger of the first modal in a chain**, not of the one
+on screen. The end-of-turn chain replaces one question with the next up to
+three times, and the second dialog's opener is a button inside the first --
+already removed from the document by the time anybody asks. `returnFocusTo` is
+read before the outgoing modal is closed and inherited across a replacement.
+A modal the *game* opens has no trigger, and hands focus to the body; that is
+the honest answer rather than a bug.
+
+**Tab is trapped on sticky modals too**, though Escape still is not. Sticky
+means the title screen, which has nothing behind it worth dismissing to -- so
+there is even less reason to let Tab reach the map it is covering.
+
+### What the tests do and do not prove
+
+Nine in `tests/ui/modal.test.ts`, jsdom rather than the stub in
+`tests/modalchain.test.ts`, because focus is the thing under test and a stub
+has nowhere for focus to be. **Eight fail against the old code**; the ninth is
+the Escape regression guard and is meant to pass both ways.
+
+One of them had to be rewritten to be worth anything. The sticky-trap test
+first asserted "focus stayed on the button", which **jsdom reports as true
+even with no trap at all**, because jsdom does not move focus on Tab. It now
+asserts `defaultPrevented`, which is the observable proof that the handler ran.
+
+The real browser covered what jsdom cannot: the accessibility tree reports
+`dialog`, Tab cycles without leaving, the title screen traps on its single
+enabled control, a replacement carries focus into the new dialog, Escape hands
+it back to the real trigger, and the modal is still centred to the pixel with
+no scroll -- `.focus()` scrolls elements into view, which was the regression
+worth checking for.
+
+### No Orcpedia entry
+
+The Orcpedia documents the game's world and rules and has no controls or
+keyboard topic. Nothing a player can do, see or counter in the *game* changed;
+what changed is whether the dialog can be operated without a mouse.
+
+### Next
+
+`harden` on `src/ui/cityPanel.ts` -- one file, the densest interactive surface
+in the game, and the place to find out whether a skill sees anything the
+shared-layer fix did not already cover. Judge pedia's navigation from that
+result rather than buying it up front.

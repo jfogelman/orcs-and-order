@@ -353,6 +353,13 @@ button.small {
   flex-direction: column;
 }
 
+/* Section 202: the dialog takes focus when it opens so a screen reader starts
+   inside it and Tab is trapped from the right place. It is a container and not
+   a control, so it does not draw a ring -- the controls within it still do. */
+.modal:focus {
+  outline: none;
+}
+
 .modal-head {
   display: flex;
   align-items: center;
