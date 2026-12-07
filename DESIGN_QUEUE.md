@@ -20358,3 +20358,78 @@ Not raise `SPY.finds` to make the number look better. If gate 2 or 3 is doing
 the refusing, the odds are irrelevant and a higher roll changes nothing except
 on the rare occasion the loop gets that far -- which is 198 and 199's mistake
 twice over, priced before it is built this time.
+
+### The instrument, and one reordering it needed
+
+One counter per `continue` in `searchFrom`, partitioning `gateCandidates`:
+
+    gateCandidates = gateRange + gateKnown + gatePlain
+                   + gateUnseen + gateOdds + finds
+
+plus `sweepRefused` outside it, for a call that never swept for want of a
+move. The probe asserts the partition and prints `DOES NOT SUM` if it ever
+stops holding, which is 197's habit and the only thing that makes a share of
+a denominator trustworthy.
+
+**`uncoveredBy` was asked before distance, and that had to change.** In the
+old order, every already-seen unit on the far side of the map was charged to
+the already-uncovered gate -- the gate this section was written to suspect. It
+would have confirmed its own hypothesis by construction. Every predicate
+between the top of the loop and the roll is pure, so their order is free and
+only the roll has to stay last, because it spends the RNG; they now run in the
+order that makes the counter names true. `tests/searchGates.test.ts` has a
+test for exactly this, and it is the one test in the file that fails against
+the old code -- the other seven cannot, since they assert counters that did
+not previously exist.
+
+**Two denominators, and only the second is a diagnosis.** The loop examines
+every foreign unit on the map on every sweep, so `out of range` reads 99.8%
+and means nothing but "the map is bigger than two tiles". The report shows it
+once as an artefact and then re-bases everything on what was **in range**.
+
+### What the three-game smoke says, pending the real run
+
+Not a finding yet -- `SPYPROBE_PER_BASE=1`, three games, and this section
+exists because small numbers were being over-read. But the shape is lopsided
+enough to pre-register against:
+
+| of 415 candidates **in range** (138 a game) | | |
+|---|---|---|
+| in plain colours -- nothing to see through | **96.4%** | 400 |
+| already seen through | 2.4% | 10 |
+| disguised, standing in fog | 0.0% | 0 |
+| reached the roll and lost | 1.0% | 4 |
+| found | 0.2% | 1 |
+| **rolls ever made** | | **5, or 1.67 a game** |
+
+**My suspicion was wrong.** 199 nominated gate 3, the already-uncovered skip,
+on the theory that juniors sweeping the same ground take all the credit. It is
+**2.4%**. The juniors are not the problem.
+
+What the smoke says instead: a sweeper almost never has anything to find.
+96% of what comes within its two tiles is ordinary soldiery in its own
+colours, and **the roll happens 1.67 times a game**. That is the ceiling on
+the odds lever: `SPY.finds` at 1.0 could turn 1.67 rolls into 1.67 finds, from
+a measured 0.33 -- a fivefold rise on a base so small that the feature would
+still resolve once or twice a game.
+
+So the lever this section was told not to reach for is confirmed as the wrong
+one, for the reason it was told: the loop does not get that far.
+
+### What the 24-game run must confirm before anything is built
+
+Pre-registered, in this order:
+
+1. **`rolls ever made` per game.** If it is near 1.67, the odds are a dead
+   lever and the section's answer is "range or nothing". If it is ten times
+   that, the smoke caught an unlucky three games and the odds are back in play.
+2. **`in plain colours` as a share of in-range.** This is the structural
+   number: it says the hunters and the hunted are not in the same places.
+3. **`already seen thru`.** Must stay small, or 199's hypothesis is revived
+   and the fix is about *which* agent sweeps rather than about range.
+
+Only then a lever, and the candidates are about **range or placement**, not
+odds: the searcher's `sight`, or where `watchOurOwnGround` parks an idle
+agent, which 199 established is next to our own nearest town -- possibly the
+one place an enemy agent heading for *that town* is least likely to be caught
+walking past.

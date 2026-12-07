@@ -476,6 +476,39 @@ export const SPY_TRACE = {
   /** Sweeps run, and disguises seen through. Slice 4. */
   swept: 0,
   found: 0,
+  /**
+   * Section 201: which gate in `searchFrom` refuses, one counter per
+   * `continue`.
+   *
+   * The shipped game runs **17,543 sweeps for 8 finds** over the 24 games in
+   * `tools/out/spyprobe.txt` -- 0.046% each -- and 199 proved that cannot be
+   * fixed from outside by adding 1,961 more sweeps and catching nobody. A rate
+   * that low usually means the thing never reaches the roll, so these exist to
+   * say so before anybody touches `SPY.finds`.
+   *
+   * They partition `gateCandidates`, which counts every foreign unit the loop
+   * examined:
+   *
+   *     gateCandidates = gateRange + gateKnown + gatePlain
+   *                    + gateUnseen + gateOdds + (finds made here)
+   *
+   * `sweepRefused` is outside that: a `searchFrom` call that never swept
+   * because the unit had no moves, which is not a gate but is worth knowing
+   * apart from a sweep that found nothing.
+   */
+  gateCandidates: 0,
+  /** Outside the searcher's sight radius. */
+  gateRange: 0,
+  /** This side has already seen through them -- the juniors got there first. */
+  gateKnown: 0,
+  /** Neither disguised nor hidden: nothing to see through. */
+  gatePlain: 0,
+  /** Hidden on an unlit tile, or disguised and not visible. */
+  gateUnseen: 0,
+  /** Reached the roll and lost it. The only gate `SPY.finds` can move. */
+  gateOdds: 0,
+  /** Calls that never swept at all, for want of a move. */
+  sweepRefused: 0,
   /** Sabotage: tried, works wrecked, agents taken at them. Slice 5. */
   wrecks: 0,
   wrecked: 0,
@@ -764,7 +797,10 @@ export type SearchOutcome = { kind: 'found'; found: Unit[] } | { kind: 'nothing'
  * separate questions and finding one tells you nothing about the other.
  */
 export function searchFrom(state: GameState, unit: Unit): SearchOutcome {
-  if (!canSearch(unit).ok) return { kind: 'nothing' };
+  if (!canSearch(unit).ok) {
+    SPY_TRACE.sweepRefused++;
+    return { kind: 'nothing' };
+  }
   SPY_TRACE.swept++;
   unit.moves = 0;
   unit.order = 'none';
@@ -774,8 +810,24 @@ export function searchFrom(state: GameState, unit: Unit): SearchOutcome {
   const lit = state.players[unit.owner]?.visible;
   for (const other of state.units) {
     if (other.owner === unit.owner) continue;
-    if (other.uncoveredBy?.includes(unit.owner)) continue;
-    if (distance(unit.x, unit.y, other.x, other.y) > reach) continue;
+    SPY_TRACE.gateCandidates++;
+    // Section 201: **distance first, and that is a reordering.**
+    //
+    // `uncoveredBy` used to be asked before this one, which meant every
+    // already-seen unit on the far side of the map was charged to the
+    // already-uncovered gate -- the gate this section was built to suspect.
+    // Every predicate between here and the roll is pure, so their order is
+    // free; only the roll has to stay last, because it spends the RNG. So
+    // they now run cheapest-and-most-basic first, which is also the order
+    // that makes the counters mean what their names say.
+    if (distance(unit.x, unit.y, other.x, other.y) > reach) {
+      SPY_TRACE.gateRange++;
+      continue;
+    }
+    if (other.uncoveredBy?.includes(unit.owner)) {
+      SPY_TRACE.gateKnown++;
+      continue;
+    }
     // Section 138: one loop, two tiers, two different rolls.
     //
     // A disguised agent is **seen and misread**, so the usual sight rules
@@ -786,12 +838,24 @@ export function searchFrom(state: GameState, unit: Unit): SearchOutcome {
     // the tile to be lit, which is the half of `seenBy` that is about the map
     // rather than about the unit.
     const unseenHere = hiddenFrom(other, unit.owner);
-    if (!unseenHere && !isDisguised(other)) continue;
+    if (!unseenHere && !isDisguised(other)) {
+      SPY_TRACE.gatePlain++;
+      continue;
+    }
     if (unseenHere) {
-      if (!lit?.[idx(other.x, other.y, state.width)]) continue;
-    } else if (!seenBy(state, other, unit.owner)) continue;
+      if (!lit?.[idx(other.x, other.y, state.width)]) {
+        SPY_TRACE.gateUnseen++;
+        continue;
+      }
+    } else if (!seenBy(state, other, unit.owner)) {
+      SPY_TRACE.gateUnseen++;
+      continue;
+    }
     const odds = unseenHere ? unseenOdds(unit, other) : findOdds(unit, other);
-    if (!withRng(state, (rng) => rng.chance(odds))) continue;
+    if (!withRng(state, (rng) => rng.chance(odds))) {
+      SPY_TRACE.gateOdds++;
+      continue;
+    }
     uncover(other, unit.owner);
     awardXp(state, unit, SPY.xpRead);
     SPY_TRACE.found++;
