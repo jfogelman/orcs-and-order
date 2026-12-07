@@ -20434,3 +20434,78 @@ what changed is whether the dialog can be operated without a mouse.
 in the game, and the place to find out whether a skill sees anything the
 shared-layer fix did not already cover. Judge pedia's navigation from that
 result rather than buying it up front.
+
+### 202b. `harden` on the city panel
+
+The experiment §202 proposed: one skill, one file, to find out whether it sees
+anything the shared-layer fix did not already cover. It did -- three defects,
+none of them accessibility, none of them visible with perfect data.
+
+Most of `harden`'s checklist does not apply here. There is no network, no API,
+no forms, no server, and one language. What transfers is its edge-case half:
+state lost across a re-render, a wrong thing drawn confidently, and double
+submission. Two of the three came from that.
+
+**1. The way out of the garrison stopped working after the commonest click.**
+The panel redraws itself after almost every interaction, and four of its six
+redraws dropped `onWake` -- buying, the three standing orders, and choosing
+what to build. The two that kept it were the tile picker. So: open a city,
+pick something off the build list, then click a unit in the garrison, and the
+panel closed, woke the unit, and selected nothing. The panel's own comment
+says why that matters -- *"these units are not on the map to click"* -- so the
+only route back to a unit standing in a city silently became a dead end.
+
+**2. Six of the eleven land specials drew the wrong picture.** `spriteCache`
+names the first special of a terrain `<terrain>.png` and the rest
+`<terrain>_2.png` upward. The panel built the unsuffixed name from the terrain
+alone, so grass's second and third specials, and the second of forest, hills,
+mountains and desert, all drew special number one.
+
+**And it could not be caught by the handler built for exactly this.** Every
+icon in this panel has an `onerror` that hides or removes it, so a *missing*
+picture degrades gracefully. This was not missing. `specials/grass.png` exists
+and loads, so the wrong art arrived with a 200 and sat there looking right.
+The fat cross is where the player chooses which tile to work, and section 16
+built it because *"it is choosing between things the player cannot see, and
+choosing wrongly is invisible"*.
+
+Checked before shipping that the fix does not trade a wrong picture for a
+missing one: every terrain's special count matches the art on disk exactly,
+and all seven numbered files serve 200.
+
+**3. Two `Trade` rows.** The same label twice in the same panel, one with the
+gold and beaker split and one without. The bare one is gone.
+
+### A non-finding, which is worth as much
+
+`harden` calls for guarding double submission, and **buying production is
+already safe** -- not by a guard but by construction. After a purchase the
+shields cover the cost, so `rushCost` is zero, and the button is only rendered
+when it is above zero. The second click of a double-click lands where no
+button is. Worth checking and worth writing down, so the next person does not
+add a disabled-while-pending flag that protects nothing.
+
+Also sound already: every empty state has words written for it, listeners die
+with the modal so nothing leaks, and decorative icons carry `alt=""` with the
+naming left to the cell's `title`.
+
+### What the tests prove
+
+Seven in `tests/ui/cityPanel-harden.test.ts`, **five of which fail against the
+old panel**. The two that pass both ways are deliberate: one pins the tile
+picker, which always passed `onWake` and must keep doing so, and one pins the
+*first* special, whose unsuffixed path was right before and after. A fix to
+four of six paths needs the two correct ones held still.
+
+### What this says about the skill
+
+It found two real bugs in 724 lines, and neither was the thing the section
+went looking for -- §202 was an accessibility pass, and the accessibility of
+this panel turned out to be mostly fine once `dom.ts` was fixed. The value was
+in the edge-case checklist, not the design critique.
+
+**Not worth running on `pedia.ts` next.** 2,459 lines, and its job is
+rendering text from data: no shared mutable state across re-renders, nothing
+indexed into a sprite sheet. The two findings here were both *stateful*
+re-render bugs in a panel full of buttons that mutate a city. The next file
+that shape is `src/ui/spying.ts` or `src/ui/techPanel.ts`, not the Orcpedia.
