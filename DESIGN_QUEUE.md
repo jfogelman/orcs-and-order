@@ -20433,3 +20433,62 @@ odds: the searcher's `sight`, or where `watchOurOwnGround` parks an idle
 agent, which 199 established is next to our own nearest town -- possibly the
 one place an enemy agent heading for *that town* is least likely to be caught
 walking past.
+
+### Measured, 24 games -- and a correction that matters more than the result
+
+**The figure sections 199 and 201 both cite was stale.** "17,543 sweeps for 8
+finds" was last written into `tools/out/spyprobe.txt` at **section 184, on 17
+November**, and **12 commits have touched `spying.ts`, `ai.ts`, `unseen.ts` and
+`disguise.ts` since**. It described a game that no longer exists. The shipped
+game today, same 24 seeds:
+
+| | section 184 (cited) | **today** |
+|---|---|---|
+| sweeps | 17,543 | **27,119** |
+| finds | 8 | **57** |
+| finds a game | 0.33 | **2.38** |
+| rate per sweep | 0.046% | **0.21%** |
+
+**This breaks 199's stated reason for declining.** 199 said its 1,961
+come-home sweeps catching nobody "is exactly what the game's own sweep yield
+predicts" -- expected 0.89, P(zero) 41%. At the real rate the expectation is
+**4.1 and P(zero) is about 2%**. So that zero was *not* the base rate, and my
+explanation was wrong.
+
+199's verdict stands, but the honest reason is different and stronger: those
+sweeps are idle **precisely in the games where there is nothing to catch**. An
+agent has no reachable foreign town when the enemy is far away or across
+water, and an enemy whose towns we cannot reach is one whose agents are not
+walking past ours either. The turns and the emptiness have a common cause.
+
+### The pre-registered reading, in order
+
+1. **`rolls ever made`: 137, or 5.71 a game** -- not the smoke's 1.67, but
+   3.4x it. By 201's own pre-registration that puts **the odds back in play**:
+   the smoke caught three thin games and the lever is not dead.
+2. **`in plain colours`: 89.6% of in-range** (smoke 96.4%). Confirmed. Of
+   168 candidates a sweeper sees within its two tiles, about 150 are ordinary
+   soldiery with nothing to see through.
+3. **`already seen thru`: 6.7% of in-range, 271 of 4,041.** Small, so 199's
+   nomination of that gate stays dead.
+
+And the number none of the three asked for: of 137 rolls, **57 were won --
+41.6%**, against `SPY.finds` of 0.40. The roll is behaving exactly as priced.
+
+So detection is gated by **how rarely a concealed agent comes within two
+tiles**, and the odds are an honest second lever rather than a dead one:
+at the 0.85 cap, 5.71 rolls a game would yield about 4.85 finds instead of
+2.38. Whether doubling it is worth anything is a different question from
+whether it is possible, and 201 has no answer to the first.
+
+### One wrong turn, recorded
+
+I read `combat.ts:777` uncovering both sides of every fight and concluded the
+known gate was being charged ordinary soldiers we had fought -- inflating the
+very gate 199 nominated. I reordered the gates and wrote a test for it, and
+**the test passed against both orders**, which is how I found out: `uncover`
+returns false unless the unit has a disguise or goes unseen, so a plain unit
+can never be marked at all. The reorder is reverted; the test is kept, with
+its comment rewritten to say what it actually proves, so the next person
+reading those call sites does not repeat the inference. Call sites are not a
+function body -- the same lesson as 193's.

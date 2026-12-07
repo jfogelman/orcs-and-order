@@ -99,6 +99,24 @@ describe('section 201: which gate refuses', () => {
     partitions(0);
   });
 
+  // A guard, and the record of a wrong turn. `combat.ts:777` uncovers both
+  // sides of every fight, so I read that as meaning any soldier we had fought
+  // carried `uncoveredBy` and was being charged to the already-seen-through
+  // gate -- which would have inflated exactly the gate 199 nominated. It is
+  // not so: `uncover` returns false unless the unit has a disguise or goes
+  // unseen, so a plain unit can never be marked at all and the gate order is
+  // innocent. This passes either way; it is here so the next person reading
+  // those call sites does not make the same inference.
+  it('cannot charge a plain soldier to known, because uncover refuses it', () => {
+    const { state, spy } = board();
+    const them = spawnUnit(state, 1, 'footman', 11, 10);
+    uncover(them, 0);
+    searchFrom(state, spy);
+    expect(SPY_TRACE.gatePlain, 'there was nothing to see through').toBe(1);
+    expect(SPY_TRACE.gateKnown, 'so the known gate is not blamed for it').toBe(0);
+    partitions(0);
+  });
+
   it('charges somebody in plain colours to the plain gate', () => {
     const { state, spy } = board();
     // No disguise, not the kind that goes unseen: there is nothing to see
