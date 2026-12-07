@@ -897,6 +897,13 @@ const buildArms = (): Arm[] => {
   // So there is nothing here to sweep, and the arms are left as this one line
   // rather than as three that cost 93 minutes to confirm a ceiling of one
   // catch per twenty-two games. Both levers stay pinned false in `control()`.
+  //
+  // **`npm run sweep` refuses this file as it stands**, and that is the
+  // correct state rather than a broken one: `runSweep` throws on a single arm
+  // ('one arm is a measurement of nothing'), in seconds, before any game is
+  // played. The repository has no open question for it. Whoever opens the next
+  // one replaces this line with their arms -- see section 201 in the queue,
+  // which wants counters in `searchFrom` before it can have a lever at all.
   return [research('as shipped', () => {})];
 };
 

@@ -20309,3 +20309,52 @@ themselves. The counters to tell those apart do not exist yet.
 the only thing that can tell an unreachable town from an unvisited one, and
 `noTargetSwept` / `noTargetFound` are the only things that can price a turn
 spent at home. Neither ships.
+
+## 201. Which gate in `searchFrom` refuses, because detection does not happen
+
+Not started. Opened by 199, which found the number by accident while pricing
+something else.
+
+**17,543 sweeps for 8 finds.** That is the shipped game across the 24 games in
+`tools/out/spyprobe.txt` -- **0.046% per sweep**. Slice 4 of the spy arc is
+built, has an Orcpedia entry, is reachable by every side, and resolves about
+once every three games across all five sides combined. Over the same games,
+`caught` -- one of our own agents taken while reading somebody else's town --
+fires **29 times**. The risk half of espionage works; the detection half does
+not.
+
+199 is the evidence that this cannot be fixed from outside. It added 1,961
+sweeps to the pile, from a different kind of agent, in a different place, and
+caught nobody -- which at 0.046% is simply the base rate.
+
+### What this section has to establish before it may have a lever
+
+`searchFrom` (`src/sim/spying.ts:754`) refuses a candidate at one of four
+gates, and **nothing distinguishes them today**:
+
+1. `canSearch` -- a spy with moves. Cheap to rule in or out.
+2. **Nobody in range.** `distance(...) > reach`, where reach is the unit's
+   sight. One agent abroad per side means there may simply be nobody to find.
+3. **Already uncovered.** `other.uncoveredBy?.includes(unit.owner)` skips
+   anybody this side has already seen through -- so the juniors sweeping the
+   same ground every turn may be taking all the credit, and every later sweep
+   of the same agent is dead by construction.
+4. **Not disguised or hidden at all**, or the tile is unlit for a hidden one.
+5. The odds themselves: `findOdds` / `unseenOdds` rolled and lost.
+
+Gate 3 is the one worth suspecting first, because it is the only one whose
+cost *grows* with how well the feature works, and because 199 measured that an
+extra sweeper on already-swept ground adds nothing.
+
+**The counters do not exist.** This is a `SPY_TRACE` job of the same shape as
+196's census: one counter per `continue` in that loop, summing to the number
+of candidates examined. Read it before touching odds -- 199's lesson is that a
+rate this low usually means the thing never reaches the roll, and
+`check-it-exists-before-fixing-it` is on the wall for a reason.
+
+### What it must not do
+
+Not raise `SPY.finds` to make the number look better. If gate 2 or 3 is doing
+the refusing, the odds are irrelevant and a higher roll changes nothing except
+on the rare occasion the loop gets that far -- which is 198 and 199's mistake
+twice over, priced before it is built this time.
