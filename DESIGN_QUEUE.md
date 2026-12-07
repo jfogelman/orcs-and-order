@@ -19580,3 +19580,781 @@ something on its own and does not depend on the gold column at all.
 389-gold hoard. If the purses are meant to be spent rather than trimmed, the
 next lever is not another position on this list — it is the `actSpy` ladder
 that puts both sinks behind sabotage, or a price the AI is willing to pay.
+
+## 196. What the agent abroad does with its turns
+
+Section 195 ended by naming the next lever: *the `actSpy` ladder that puts both
+sinks behind sabotage*. This section measured that before building it, and
+**the lever does not exist.** Sabotage takes 1 turn in 5,393 and 4 in 5,151.
+
+### The instrument, and the thing wrong with it
+
+`SPY_TRACE` has had a per-turn census since §136 slice 5 — `turnRead`,
+`turnWrecked`, `turnWalked`, `turnStuck`, `turnNoTarget`, `turnFresh` — written
+when the ladder was **wreck, read, sweep, walk**. Four rungs were built on top
+of it afterwards and **none of them was ever counted**: buying a town (§184),
+turning a soldier (§136 slice 6), inciting (slice 8) and asking around (slice
+7) each `return` without touching the census. So the six counters never summed
+to the agent's turns, and `turnWrecked` as a share of them would have been a
+share of the wrong denominator.
+
+`turnBought`, `turnTurned`, `turnIncited` and `turnGossiped` fill those holes.
+Pure instrumentation: 128 files and 1,805 tests green with no fixture drift,
+which is the check that it changed nothing.
+
+> **`turnFresh` is not a rung and must not be summed with them.** It is
+> `if (canReach(unit, want)) SPY_TRACE.turnFresh++` and it does **not**
+> `return` — the same turn falls through and is counted again as walked or
+> stuck. It is an overlay on the walking turns and is reported on its own line.
+> Found by reading the branch in order to describe `turnStuck` honestly, after
+> the first version of the table had already summed it.
+
+### Measured, 18 games a set, both sets
+
+| what the one agent abroad did | tuned | held-out |
+|---|---|---|
+| wrecked works | **0.02%** | **0.08%** |
+| bought a town | 0.6% | 0.6% |
+| turned a soldier | 9.0% | 10.1% |
+| incited a town | 1.4% | 1.5% |
+| asked around | 1.6% | 1.4% |
+| read a town | 5.3% | 6.6% |
+| **could not get there** | **34.0%** | **18.6%** |
+| **walked** | **48.0%** | **61.1%** |
+| nowhere to go | 0% | 0% |
+| turns counted | 5,393 (300 a game) | 5,151 (286 a game) |
+
+**Four readings, in the order they matter.**
+
+**1. Sabotage is not in the way of anything.** Five turns out of 10,544. §195's
+nominated lever — reordering the ladder so the sinks come before sabotage —
+would move nothing, because the rung above them never fires. The ordering
+argument in `actSpy`'s comments is sound and has never once had to be applied.
+This was my recommendation yesterday, made off a code reading; it is wrong, and
+the census is why the census was built.
+
+**2. Four turns in five are spent travelling.** 82% and 80%: `turnWalked` plus
+`turnStuck`. The agent picks the town it wants, walks towards the ring around
+it, and mostly does not arrive.
+
+**3. `turnStuck` is a third of the tuned set's turns and wants its own look.**
+It is not "no target" — `turnNoTarget` is **zero in both sets**, so there is
+always somewhere it wants to be. It is the narrow condition at the end of the
+walk: every tile of the ring around the chosen town is occupied or water, *or*
+`routeTo` finds no way. A third of all turns failing on that, against 18.6% on
+the other seed set, is a wide gap for one mechanism and the first thing a §197
+should instrument apart — which of the two it is, and whether the same town is
+being re-chosen every turn.
+
+**4. The sinks together get a tenth of the turns**, nearly all of it turning
+soldiers (9-10%) rather than buying towns (0.6%). That is consistent with
+§195's finding from the other direction, where the soldier sink absorbed the
+gold and the town sink did not move.
+
+### So the lever is not the ladder, it is the walk — or the number of agents
+
+A side's whole capacity to spend gold through espionage is **one agent, one
+rung a turn**, and four of those five turns go into getting there. Two
+candidates, and neither is §195's:
+
+- **Fix the arriving.** If `turnStuck` is mostly the ring being full, the
+  agent is choosing towns it cannot stand next to; if it is `routeTo`, it is
+  choosing towns it cannot reach at all. Either is a bug-shaped thing rather
+  than a balance lever, and 34% of turns is a large prize.
+- **Send more than one.** `actSpy` sends the senior agent (or the senior
+  unseen one) abroad and keeps every other at home sweeping. That rule is from
+  §136 and was right then — the probe that motivated it measured 0.00 sweeps a
+  game. Whether it is still right with four rungs and two gold sinks built on
+  top of it has never been asked. This one is a design question, not a bug.
+
+Nothing is built here and nothing is pre-registered yet. The census is the
+deliverable.
+
+## 197. Which of the two it was, and whether it gives up
+
+Section 196 found that the biggest single thing an agent abroad does with its
+turns is fail to arrive -- 34% of turns on the tuned set, 18.6% on held-out --
+and that `turnStuck` is **two conditions wearing one counter**:
+
+| condition | what it means | what would fix it |
+|---|---|---|
+| no `spot` | every tile of the ring around the chosen town is occupied or water | choose a town it can stand beside, or let it stand further off |
+| `routeTo` fails | a free ring tile, and no way to walk to it | choose a reachable town, or give agents a way across water |
+
+Those are opposite fixes, so a third of the agent's turns cannot be acted on
+until the split is known. **Nothing is measured here yet** -- this section is
+the instrument, and the run is Jeremy's to schedule.
+
+### What it counts
+
+`turnRingFull` and `turnNoRoute`, whose sum must equal `turnStuck` -- the
+probe prints that check and says `DOES NOT SUM` if it ever fails.
+
+`wantRepeat` and `stuckSameWant`: whether the agent re-chose the town it chose
+last turn. **This is the half of the question that decides whether it is a
+bug.** An agent that re-picks the same unreachable town every turn is stuck
+for the rest of the game; one that shuffles between targets is merely slow,
+and 34% would then be the ordinary cost of walking.
+
+`stuckMiles`, the distance to the town it could not reach, summed over stuck
+turns. A town across deep water and a town behind a queue of units look the
+same in a counter and not in a mean distance.
+
+### The one design decision in it
+
+`SPY_WANTS` holds the town each agent chose last turn, by unit id, and it
+lives **outside** `SPY_TRACE` with a `resetSpyWants()` of its own.
+`tools/spyprobe.run.test.ts` zeroes every key of `SPY_TRACE` generically, so a
+field that is not a number breaks it -- `tsc` caught that, and the split is
+the fix rather than a cast. Both probes now clear it between games, because a
+unit id from one game must not answer for another.
+
+### Tests
+
+`tests/spyStuck.test.ts`, three of them, and they exist because a counter that
+can only ever reach one of its two branches would read as a finding:
+
+- a town with every ring tile occupied drives `turnRingFull` and not
+  `turnNoRoute`;
+- a town across a channel of deep water drives `turnNoRoute` with its ring
+  standing empty;
+- over five turns of the same hopeless want the two **partition** `turnStuck`,
+  and `stuckSameWant` is every turn after the first.
+
+### Pre-registered reading, before the run
+
+**If `stuckSameWant` is most of the stuck turns**, the agent never gives up on
+a town it cannot reach, and the fix is in the chooser -- `worth()` should not
+rank a town the unit cannot route to, and that is a bug with a third of a
+career behind it.
+
+**If it is not**, the walk is working as designed and the agent is simply a
+long way from anywhere interesting; then the lever is the other candidate from
+196 -- how many agents go abroad -- which is a design question and Jeremy's.
+
+Either way the ladder order is not the answer, which 196 already settled.
+
+### Measured, 18 games a set, both sets
+
+| | tuned | held-out |
+|---|---|---|
+| every ring tile occupied or water | 198 (11%) | 385 (40%) |
+| a free tile, but `routeTo` found no way | 1,634 (89%) | 571 (60%) |
+| `turnStuck` | 1,832 | 956 |
+| partition check | sums | sums |
+| **chose the same town as the turn before** | **1,749 (95%)** | **890 (93%)** |
+| mean distance to the town it could not reach | 15.8 tiles | 13.3 tiles |
+
+**The pre-registered reading fired: the agent does not give up.** 95% and 93%
+of stuck turns re-chose the town they had failed to reach the turn before. So
+this is not the ordinary cost of walking — it is an agent picking a town it
+cannot get to, failing, and picking the same one again.
+
+Said precisely, because the counter says turn-to-turn and not more: **95% of
+stuck turns continue a want from the previous turn.** With ~100 stuck turns a
+game that implies long runs rather than scattered retries, but this instrument
+cannot measure the length of a run and it is not claimed.
+
+**The two conditions are both real and their mix is not stable.** No-route is
+the majority on both sets but 89% against 60%, and ring-full is 11% against
+40%. A fix aimed at one of them lands differently on different maps, which is
+an argument for fixing the chooser rather than either symptom.
+
+### The cause is in `worth()`, which cannot see whether a town is reachable
+
+```ts
+const worth = (c: City): number =>
+  Math.min(staleness(state, unit.owner, c), SPY.remembers * 3) -
+  distance(unit.x, unit.y, c.x, c.y) * SPY.travelWeight;
+```
+
+Staleness minus distance. **Nothing in it asks whether the agent can get
+there**, so an unread town across water is stale for ever and discounted only
+by straight-line distance. The `MAX_SAFE_INTEGER` trap this comment already
+warns about twice (sweeping, then staleness) is here a third time in a
+different form: *never read* is a want that nothing can satisfy and nothing
+can retire.
+
+> **Corrected while writing section 198's test, and the correction matters.**
+> The first draft of this said such a town "wins the sort every turn forever".
+> It does not win from the start: with 36 the staleness cap and 1.5 a tile, an
+> unread town 28 tiles off across water scores −6 while an unread town 6 tiles
+> away on our own ground scores +27. The near one wins, and nothing goes
+> wrong. **The island only takes the sort once the neighbourhood has been
+> read** -- a fresh file scores 0 − 9 = −9, and −6 beats it, for ever after.
+> A test written on the first story passed with zero stuck turns and said so.
+> That is also the answer to a question section 197 did not ask: why this is a
+> third of a career rather than all of it.
+
+### What is not yet known, and it decides the size of the fix
+
+`costFnFor` blocks a route on **seen units and explored foreign cities** as
+well as water. So `turnNoRoute` is two things again:
+
+- the town is on **another landmass** — `landmasses()` in `src/ai/naval.ts` is
+  a cached flood-fill, one array lookup per query, so filtering those out is
+  nearly free and completely correct;
+- the town is on **this** landmass and the path is blocked anyway — a filter
+  cannot fix that, and the answer is to retire the want after it fails.
+
+Counters added for exactly that split (`noRouteOffLand`, `noRouteBlocked`),
+because the first case is a one-line filter and the second is not.
+
+## 198. An agent will not choose a town it cannot walk to
+
+The fix for what 196 and 197 measured. **Built, tested, not measured** -- the
+lever is off and the arm is written.
+
+### The split, which decided the shape
+
+Of the routing failures, on 18 games a set:
+
+| | tuned | held-out |
+|---|---|---|
+| the town was on another landmass | 1,599 of 1,634 (**98%**) | 559 of 571 (**98%**) |
+| it was on ours, path blocked | 35 (2%) | 12 (2%) |
+
+Both sets agree to the percentage point, which is as clean as this harness
+gets. So one filter covers 98% of the no-route turns, and the ring-full turns
+(11% and 40% of stuck turns) are covered by a second that costs the same
+lookup.
+
+### The rule
+
+`SPY.reachableWants`, **false as shipped**, pinned in `control()`. A candidate
+town must have at least one ring tile that is **dry land on the same landmass
+the agent is standing on**. `landmasses()` in `src/ai/naval.ts` is a cached
+flood-fill, so this is an array lookup per candidate, once per agent-turn.
+
+**Static terrain only, and that is a rule not an optimisation.** A ring full of
+garrison this turn is *not* filtered, even though it is 11-40% of stuck turns,
+because the chooser may not read units the player has not seen -- the same
+constraint `costFnFor`'s own comment was written about. A crowded ring stays
+where it was: discovered by walking there and costing one turn. Only the water
+half of ring-full is fixed here.
+
+### What the failing test corrected, which is the interesting part
+
+The first version of the lever-off test put an unread town on an island and an
+unread town on our own ground and expected the agent to be stuck. **It was not
+stuck, and the story in 197 was wrong.** With the staleness cap at 36 and
+`travelWeight` 1.5, an unread island town 28 tiles off scores −6 and an unread
+near town 6 tiles off scores **+27**. The near one wins and the agent behaves.
+
+**The island only takes the sort once the neighbourhood has been read**: a
+fresh file is 0 − 9 = −9, and −6 beats it from then on, for ever. So the bug is
+not "it always chases the unreachable thing" but "it does so as soon as it has
+done its job nearby" -- which is also why this costs a third of a career and
+not all of it. The test now reads the near town with a throwaway agent first,
+and fails without the lever exactly as it should.
+
+### The arm, and what to read
+
+| arm | `SPY.reachableWants` |
+|---|---|
+| as shipped (it chases towns it cannot reach) | `false` |
+| it only wants what it can walk to | `true` |
+
+Two arms, not a ladder: there is no number to tune.
+
+**Read `turnStuck` first**, through the probe rather than the sweep -- it
+should fall by roughly the off-land share plus the water part of ring-full, and
+if it does not, the filter is not doing what this section claims and nothing
+else in the reading means anything.
+
+Then, on the sweep: **`gold` for the three hoarders**, because 195 established
+that the sinks are reached by an agent abroad and this gives every side's agent
+back a third of its turns; **`techs` and `wins` as the risk columns** -- an
+agent that arrives reads, and reading feeds `nearestEnemyTarget`, so this is
+not only a gold change; and **the Kingdom**, which fields the most agents and
+has the most to gain.
+
+### The risk worth writing down first
+
+**It arms every side's espionage at once, and the Kingdom most of all.** 195's
+drain was worth 57 gold of a 446 hoard; this is a far bigger change to what an
+agent does with its life, and the side with the most agents abroad is the side
+that already wins 29 of 108. If `wins` moves here, that is the likely
+direction, and `fights` plus the victory-kind spread are where to look before
+calling it gold.
+
+### Measured: the filter does exactly what it claims, and the claim was worth nothing
+
+Two probe runs, 18 games each seed set, `SPY.reachableWants` on against 197's
+lever-off run on the same branch (the filter short-circuits when the lever is
+off, so that run is a valid baseline and did not need re-measuring).
+
+**The mechanism is confirmed, to the turn.** Off-land routing failures went
+**1,599 to 0** on tuned and **559 to 0** on held-out. Nothing else in the split
+moved: ring-full 198 to 196 and 385 to 381, blocked-on-our-own-ground 35 to 37
+and 12 to 11. So the water half of ring-full, which the pre-registered reading
+expected to fall as well, was **approximately nothing** -- essentially every
+full ring in this game is a ring full of *units*, not a ring in the sea. That
+is worth keeping: the filter cannot help there, by design, and now there is a
+number saying how little it was ever going to.
+
+**And the freed turns went nowhere.**
+
+| what it did | tuned, off | tuned, on | held-out, off | held-out, on |
+|---|---|---|---|---|
+| could not get there | 1,832 (34%) | **233 (4%)** | 956 (19%) | **392 (8%)** |
+| nowhere to go | 0 (0%) | **1,499 (28%)** | 0 (0%) | **482 (9%)** |
+| walked | 2,588 (48%) | 2,631 (50%) | 3,150 (61%) | 3,199 (63%) |
+| read a town | 288 (5%) | 281 (5%) | 341 (7%) | 334 (7%) |
+| **turned a soldier** | 488 (9%) | 485 (9%) | 520 (10%) | 514 (10%) |
+| **bought a town** | 35 (1%) | 35 (1%) | 30 (1%) | 26 (1%) |
+| all of them | 5,393 | 5,307 | 5,151 | 5,097 |
+
+Of the 1,599 turns taken off `turnStuck` on tuned, **1,499 became
+`turnNoTarget`** and about 43 became walks. Reads fell by 7. The two gold
+rungs did not move. The same shape on held-out: 559 off the counter, 482 into
+`turnNoTarget`.
+
+So there is no sweep to run. The columns it was pre-registered on -- hoarder
+`gold`, `techs`, `wins` -- are all downstream of reads and purchases, and
+neither moved by more than noise on 36 games. **A sweep cannot find an effect
+the mechanism did not produce**, and 216 games would only put a confidence
+interval around zero.
+
+### What it actually found, which is a bigger number than the one it was after
+
+`turnNoTarget` is a bare `return` (`src/ai/ai.ts:2144`): the turn is spent
+standing still. It read **zero on both seed sets** before this section, because
+without `canApproach` the agent could not tell the difference between a town it
+had not reached yet and a town it never would. With the filter on it reads
+**28% of an agent-abroad's career on tuned and 9% on held-out**.
+
+That is not a cost the filter introduced. Those same turns were being spent
+walking at water before; the filter converted an expensive lie into a cheap
+truth. **The finding is that a quarter of the tuned seed set's agent-turns are
+spent with no reachable foreign town in the world at all** -- and no filter on
+the *choice* can fix that, because the choice is already empty.
+
+So the filter is the **detector**, not the fix, and that is how it should be
+read. Three ways forward, and the first is the cheap one:
+
+1. **Nothing reachable, so go home.** `watchOurOwnGround` is already in scope
+   at `src/ai/ai.ts:1952`, which is where every junior agent spends its life;
+   the `!want` branch could call it instead of returning. One line, no new
+   behaviour in the game, and it converts up to 28% of an agent's turns into
+   the counter-espionage the junior agents already do. This is the arm to
+   sweep, with the filter as its prerequisite rather than as its own ladder.
+2. **Board a ship.** `naval.ts` exists and the agent is standing on a coast
+   looking at a town it has correctly identified as unreachable on foot. This
+   is the fix that makes the agent *good*, and it is a long way from one line.
+3. **Do not build it.** An agent with nothing reachable cost hammers. That is
+   a build-order lever, and the one with a production consequence rather than
+   an espionage one -- but it needs the detector to live in `buildOptions`,
+   which is a different seam from `actSpy`.
+
+The filter itself should not ship alone. It changes behaviour -- 1,499 turns on
+tuned do something different -- for no measured gain, and a behaviour change
+with no gain is a cost at the next person to read it. It should ship as part of
+whichever of the three above is built, or not at all.
+
+## 199. Nothing reachable, so watch our own ground
+
+Jeremy picked option 1 from 198's three. This is the cheap one, and the
+section exists because 198's detector found a bigger number than the bug it
+was built for.
+
+**The premise is 198's measurement.** 28% of a tuned agent-abroad's turns and
+9% of a held-out one's are spent with **no reachable foreign town in the
+world** -- `turnNoTarget`, which is a bare `return` at `src/ai/ai.ts:2144`.
+That counter read **zero on both seed sets** before 198, because without
+`canApproach` the agent could not tell a town it had not reached yet from one
+it never would; it was spending those turns walking at water instead, which
+cost the same and read as `turnStuck`.
+
+**The rule.** `SPY.comesHome`: when the candidate list is empty, call
+`watchOurOwnGround` instead of returning. That is the same call the seniority
+branch twenty lines up already makes for every agent that is not the one going
+abroad, so **nothing new happens in the game** -- the agent puts on its own
+colours and sweeps our fields for somebody else's agent, on turns it was
+standing still. One line and a counter.
+
+It is deliberately *not* the other two options. Boarding a ship is the fix
+that makes the agent good rather than merely not idle, and it is a naval
+rewrite; not building the agent at all is a `buildOptions` lever and a
+different seam. Both stay open, and 199 does not foreclose either -- if the
+agent is better at home than it was at the coast, option 3 gets harder to
+argue, and if it is no better, option 2 is the one left.
+
+### Why three arms and not two
+
+`comesHome` **cannot fire without `reachableWants`**: with the filter off,
+`turnNoTarget` is zero on both seed sets, so the branch is unreachable. Arm 3
+therefore has to turn both on, and arm 2 exists only to say which of the two
+did whatever arm 3 does.
+
+| arm | `reachableWants` | `comesHome` |
+|---|---|---|
+| 1. as shipped | off | off |
+| 2. it only wants what it can walk to | **on** | off |
+| 3. and it watches our own ground | **on** | **on** |
+
+Arm 1 is the canary and must reproduce 195's "the pair at five". The reason
+arm 2 is worth 108 games despite 198 measuring it inert: that measurement is
+36 games of **probe turns**, and "inert on agent turns" is not the same claim
+as "inert on wins". This is the cheap place to find out, and without it a move
+in arm 3 has two candidate causes.
+
+### What to read, pre-registered
+
+**`noTargetWatched` against `turnNoTarget`, through `npm run agents`, before
+the sweep.** The branch is unconditional once the list is empty, so the share
+should be close to all of them. If it is not, something below
+`watchOurOwnGround` is refusing the turn -- it has two early `searchFrom`
+returns of its own -- and no sweep column would mean anything.
+
+Then, on the sweep: **arm 3 against arm 2**, which is the comparison that
+isolates this section; arm 3 against arm 1 answers a different question and
+mixing them up is how 198's cause would get credited here. `wins` for the
+Kingdom; `fights`, because catching an agent at home is a fight and that is
+the one thing these turns now do; `techs` as the tell, since nothing here is
+supposed to change what anybody researches.
+
+### The risk, written down first
+
+**It is counter-espionage, so it defends the side that is already ahead.** The
+Kingdom wins 29 of 108 and fields the most agents, so it has both the most
+sent abroad and the most standing idle to bring home. If `wins` moves, that is
+the likely direction.
+
+A second, smaller one: the agent is no longer parked on a coast staring at an
+island, so it is somewhere else on the turn a town *does* become reachable --
+the walk back out is a cost this section does not pay for, and `reads` is
+where it would show.
+
+### Not an Orcpedia entry
+
+Same call as 176's research order and 195's list position: this changes what
+the AI does with a unit the player can already see doing it, and the rule it
+newly follows (`watchOurOwnGround`, agents in their own colours at home) is
+already written up where the disguise rules are. Nothing a player can do, see
+or counter is different.
+
+### What the tests do and do not prove
+
+Three in `tests/spyStuck.test.ts`, and only one of them fails against the old
+code -- which is worth writing down rather than implying otherwise. The
+lever-on test ("walks home") is the proof; it fails with the branch removed.
+The lever-off test fails if the **gate** is removed, so it proves the lever
+gates. The third, on 198's reachable board, holds either way: it is an
+invariant guard against the branch being moved above the `!want` check, not a
+proof of anything new.
+
+## 200. AlphaStar, read against what this repository already has
+
+A design proposal arrived from outside the repository: *Orcs & Order Game
+Design - AlphaStar*, with the Nature paper and DeepMind's write-up as
+references. It recommends a hierarchical goal-driven AI with a league of
+competing strategic personalities, in five phases, and names
+`StrategicDirector` + tournament runner + five personalities as the thing to
+build first.
+
+This section is the repository-side reading of it. The proposal is sound in
+its diagnosis and was written **without access to `tools/`**, which means a
+large part of its roadmap is already built and one phase of it is
+arithmetically unavailable.
+
+### What it proposes against what exists
+
+| phase | proposal | here |
+|---|---|---|
+| 1. Strategic director | goals, memory, conflict resolution | **absent, and it is right that it is** |
+| 2. Tournament infrastructure | headless runner, record outcomes | **built, and beyond spec** |
+| 3. League of personalities | baseline/main/aggressor/turtler/opportunist | **half: traits yes, league no** |
+| 4. Learn to rank goals | model advises the director | data nearly free, labels are not |
+| 5. Reinforcement learning | self-play, reward shaping | **18 seconds a game** |
+
+**Phase 2 is `tools/sweep.ts`.** Its success criterion -- "compare two AI
+versions over hundreds of equivalent starting conditions and identify
+meaningful differences" -- has been the working loop here for 199 sections. It
+also carries three things the proposal does not raise:
+
+- a **map fingerprint** per game, because section 94 compared two arms that
+  silently played different maps and hid a real effect;
+- **tuned and held-out seed sets**, which is a train/test split and the single
+  thing that keeps this honest;
+- **guard columns** (`joined`, `links`, `routeGold`, `townsLost`), which exist
+  so an arm cannot read "no effect" when the truth is that no AI ever used the
+  feature -- section 91's failure, and the reason `Outcome` is shaped the way
+  it is.
+
+**Phase 3's traits exist and its league does not.** `AiPersonality`
+(`src/ai/ai.ts:133`) is five numbers a side -- `targetCities`,
+`garrisonPerCity`, `techPriority`, `caution`, `stormingParty` -- one per
+faction, typed so the compiler counts them since section 152. It is exactly
+the proposal's "parameterized versions of the existing AI", built already, and
+its own docblock states the lesson the roadmap would take three phases to
+reach: *tuning these by reasoning about them has produced four wrong answers;
+the only thing that has ever worked is swapping a number and counting.*
+
+What is missing is the league itself: no snapshots, no opponent selection, no
+win-rate matrix, and no past configuration playable against a present one.
+
+**Phase 1 is genuinely absent.** `actSoldier`, `actSettler`, `actSpy`,
+`chooseProduction`, `chooseResearch`, `standGuard`, `spendGold` -- the AI
+decides per unit and per city, and nothing above them decides what kind of
+game it is playing. The proposal's diagnosis is correct.
+
+### The arithmetic, which is what decides phase 5
+
+`SECONDS_PER_GAME = 18` (`tools/sweep.ts`), recalibrated three times against
+real runs and deliberately a single number for a whole run.
+
+| | games | wall clock |
+|---|---|---|
+| one sweep, 3 arms x 2 sets | 324 | 97 min |
+| a *small* RL dataset | 100,000 | **21 days continuous** |
+| a modest one | 1,000,000 | **208 days** |
+
+AlphaStar trained 12 agents -- three main, three main exploiters, six league
+exploiters -- at **32 TPUv3 each over 44 days**, about 17,000 TPU-days, with
+roughly 900 distinct players created along the way. Its *ablations* were
+capped at 10^10 steps each.
+
+The noise floor compounds it. The house rule here is that a five-game swing at
+108 games is inside chance, so a win/loss label attached to one strategic
+decision in a 300-turn game is close to pure noise. That is a credit
+assignment problem and no amount of logging fixes it.
+
+**Phase 4 deserves better than phase 5, and the proposal undersells why.**
+Learning to *rank* goals needs no new games: one decision a side a turn over a
+324-game sweep is of order 10^5 records, harvested from runs already being
+paid for. The data is nearly free. The labels are the expensive part, for the
+reason above.
+
+### Where the paper contradicts the proposal
+
+The proposal substitutes demonstrations from our own strong AI for human
+replays, with a one-line caveat that imitation learning reproduces the
+demonstrator's weaknesses. Figure 3E is the ablation of exactly that:
+
+| human data | Elo |
+|---|---|
+| **none** | **149** |
+| supervised | 936 |
+| human init | 1,026 |
+| + supervised KL | 1,400 |
+| + statistic z | 1,540 |
+
+Removing human data does not degrade AlphaStar, it collapses it -- below the
+built-in Very Easy bot, which Figure 3J puts at 418. And this game has no
+player base, so there are no replays to use instead. Bootstrapping from our
+own AI returns our own AI's ceiling. **Strike imitation learning rather than
+defer it.**
+
+### The one worth stealing, and the reason
+
+Figure 3A/B is the result the proposal cites and then does not follow through:
+
+| league | Elo | relative population performance |
+|---|---|---|
+| main agents only | 1,540 | **6%** |
+| + main exploiters | 1,693 | 35% |
+| + league exploiters | 1,824 | **62%** |
+
+Main agents alone were strong and **wildly exploitable**. The exploiters
+bought robustness, not strength. Figure 3C/D says the same from the other
+side: naive self-play reaches 1,519 Elo but only 46% minimum win rate against
+its own past versions, against 71% for prioritized fictitious self-play plus
+self-play. High Elo, forgetful.
+
+Read that onto this repository and it says something uncomfortable: **199
+sections have tuned this game forward against one opponent configuration, and
+nobody has ever asked whether what ships today loses to what shipped at
+section 150.** Balance has only ever been measured against its immediate
+predecessor. Regression against older configurations is plausible, cheap to
+test, and entirely unmeasured.
+
+### The obstacle, and the seam that gets around it
+
+The archive is not the problem -- every past `control()` is in git. The
+problem is that **the levers are global**. `SPY.*`, `CALM.*` and the rest are
+module-level objects applied once per run, which is why an arm is a whole-game
+configuration and both sides play under the same rules. A league needs two
+configurations in one game.
+
+`PERSONALITIES` is already per-faction, and `src/ai/ai.ts:3450` is the single
+line that picks one:
+
+```ts
+const personality = (own ? PERSONALITIES[player.faction] : undefined) ?? PERSONALITIES.orc;
+```
+
+So the cheap version does not need per-side lever scoping at all: an
+Aggressor, a Turtler and an Opportunist can be `AiPersonality` variants
+assigned **by seat** at that line, measurable with the harness exactly as it
+stands. Full per-side lever scoping is the larger job and is only needed once
+a personality variant stops being expressive enough.
+
+### Before any of it: measure the flip-flopping
+
+The proposal motivates `StrategicMemory` with an AI that decides to invade,
+abandons the plan two turns later, and builds a different army. **That is a
+claim about this game and it has not been measured.** Section 197 instrumented
+precisely this question for one unit and found the opposite: 95% and 93% of
+stuck turns re-chose the *same* target, which is an agent that never gives up
+rather than one that dithers. "Plan abandonment rate" is on the proposal's own
+metrics list; it belongs in a probe before it justifies a subsystem. Same rule
+as every other section here -- check it exists before fixing it.
+
+### The order
+
+1. **Exploiter personalities by seat.** Cheapest, needs no new
+   infrastructure, and answers a question nobody has asked: is the shipped
+   game beaten by an older shipped game, or by a specialist?
+2. **`StrategicDirector`.** Worth building, and the diagnosis behind it is
+   supported by this very arc -- sections 193 to 199 are per-unit
+   micro-optimisation whose measured effects have sat at or under the noise
+   floor, which is an argument that unit efficiency is not the binding
+   constraint. But it does not fit this project's shape as one lever, so build
+   it as **director off / director on**, expect the first version to lose, and
+   iterate on the sweep like everything else.
+3. **Goal ranking from logged decisions**, if ever, and only once there is a
+   director whose choices are worth ranking.
+4. **Reinforcement learning: not at 18 seconds a game.**
+
+The proposal's own list of traps is good and should be kept: no end-to-end RL
+from day one, no network controlling every unit, no single personality with a
+difficulty slider, and do not replace working systems prematurely. The last
+one is the whole of this section's argument.
+
+### Open, for Jeremy
+
+- **Where did the proposal come from, and does it have a standing claim on the
+  plan?** It is written as a recommendation to someone, and this section
+  disagrees with two of its five phases. Worth knowing whether that is a
+  conversation or a decision.
+- **Is an exploiter arm a balance instrument or an AI feature?** As a
+  measurement it costs one sweep and ships nothing. As a feature it is the
+  difficulty system growing a second axis, and that is a game design question
+  rather than a tooling one.
+
+### Measured: it sweeps on every idle turn and catches nobody
+
+Two runs, 18 games each set, `reachableWants` + `comesHome` against 198's
+arm-2 run on the same branch.
+
+**The pre-registered read passed.** `noTargetWatched` is **1,480 of 1,480**
+idle turns on tuned and **482 of 482** on held-out. `watchOurOwnGround`'s two
+early returns are not eating the turn, and 1,479 of 1,480 of those turns
+**actually swept** -- only one was spent walking. The idle agents are already
+inside `SPY.homeReach` of one of our towns, so "coming home" is not a journey;
+it is sweeping where it already stands.
+
+**And the sweeps caught nobody. 0 on both sets, across 1,961 of them.**
+
+The held-out report is byte-identical to arm 2 apart from the header -- same
+walks, same reads, same purchases, same totals across 482 turns of new
+behaviour. Which is what zero catches implies: a catch awards XP, XP changes
+rank, rank changes later odds, and the game would have diverged.
+
+### Why that zero is the base rate and not an indictment
+
+`tools/out/spyprobe.txt`, sitting on disk since 19 November and costing
+nothing to read, has the number that settles this. **In the shipped game,
+across 24 games: 17,543 sweeps, 8 finds.** A rate of **0.046% per sweep**.
+
+| | |
+|---|---|
+| expected finds in 199's 1,961 extra sweeps | **0.89** |
+| probability of observing zero, given that rate | **41%** |
+| agents of ours caught abroad over the same 24 games | 29 |
+
+So 199's zero is exactly what the game's own sweep yield predicts, and the
+section's entire ceiling is **about one catch every twenty-two games**. No
+324-game sweep can resolve that, and `wins` could not move on it if it did.
+The three arms are cancelled.
+
+Worth separating two claims that would otherwise get confused: this is **not**
+evidence that come-home sweeps are worse than any other sweep. They are
+ordinary sweeps at the ordinary rate. What it is evidence of is that **the
+turns 198 freed cannot be spent on counter-espionage**, because
+counter-espionage is a 0.046% proposition before this section touches it.
+
+### What this does to the other two options
+
+Option 1 is dead, and dead structurally rather than at this tuning -- there is
+no setting of `comesHome` that makes a 0.046% roll worth a turn.
+
+It also **raises option 3 and lowers option 2**. The case for not building the
+agent at all (`buildOptions`) is now stronger than it was: an agent with
+nothing reachable cannot be repurposed, because the only job available at home
+is one that pays out eight times in seventeen thousand attempts. And boarding
+a ship is no longer competing against "sweep at home instead" -- it is
+competing against standing still, which is a lower bar than 199 assumed.
+
+### And a bigger thing than 199, for its own section
+
+**17,543 sweeps for 8 finds is a feature that does not happen.** Slice 4 of
+the spy arc is built, documented in the Orcpedia, and reachable, and it
+resolves roughly once per three games across every side at once. Meanwhile
+`caught` -- our own agents taken while reading somebody else's town -- fires
+29 times over the same 24 games, **3.6x more often than detection does**. The
+risk half of espionage works and the detection half does not.
+
+That is not 199's question and it should not be fixed inside it. It wants its
+own section, and the first thing that section should establish is which of the
+gates in `searchFrom` is doing the refusing: the sight radius, the
+already-uncovered skip (juniors sweeping the same ground first), or the odds
+themselves. The counters to tell those apart do not exist yet.
+
+### Status
+
+`SPY.comesHome` stays **false and pinned false in `control()`**, like
+`reachableWants` before it. Both are kept as instruments -- `canApproach` is
+the only thing that can tell an unreachable town from an unvisited one, and
+`noTargetSwept` / `noTargetFound` are the only things that can price a turn
+spent at home. Neither ships.
+
+## 201. Which gate in `searchFrom` refuses, because detection does not happen
+
+Not started. Opened by 199, which found the number by accident while pricing
+something else.
+
+**17,543 sweeps for 8 finds.** That is the shipped game across the 24 games in
+`tools/out/spyprobe.txt` -- **0.046% per sweep**. Slice 4 of the spy arc is
+built, has an Orcpedia entry, is reachable by every side, and resolves about
+once every three games across all five sides combined. Over the same games,
+`caught` -- one of our own agents taken while reading somebody else's town --
+fires **29 times**. The risk half of espionage works; the detection half does
+not.
+
+199 is the evidence that this cannot be fixed from outside. It added 1,961
+sweeps to the pile, from a different kind of agent, in a different place, and
+caught nobody -- which at 0.046% is simply the base rate.
+
+### What this section has to establish before it may have a lever
+
+`searchFrom` (`src/sim/spying.ts:754`) refuses a candidate at one of four
+gates, and **nothing distinguishes them today**:
+
+1. `canSearch` -- a spy with moves. Cheap to rule in or out.
+2. **Nobody in range.** `distance(...) > reach`, where reach is the unit's
+   sight. One agent abroad per side means there may simply be nobody to find.
+3. **Already uncovered.** `other.uncoveredBy?.includes(unit.owner)` skips
+   anybody this side has already seen through -- so the juniors sweeping the
+   same ground every turn may be taking all the credit, and every later sweep
+   of the same agent is dead by construction.
+4. **Not disguised or hidden at all**, or the tile is unlit for a hidden one.
+5. The odds themselves: `findOdds` / `unseenOdds` rolled and lost.
+
+Gate 3 is the one worth suspecting first, because it is the only one whose
+cost *grows* with how well the feature works, and because 199 measured that an
+extra sweeper on already-swept ground adds nothing.
+
+**The counters do not exist.** This is a `SPY_TRACE` job of the same shape as
+196's census: one counter per `continue` in that loop, summing to the number
+of candidates examined. Read it before touching odds -- 199's lesson is that a
+rate this low usually means the thing never reaches the roll, and
+`check-it-exists-before-fixing-it` is on the wall for a reason.
+
+### What it must not do
+
+Not raise `SPY.finds` to make the number look better. If gate 2 or 3 is doing
+the refusing, the odds are irrelevant and a higher roll changes nothing except
+on the rare occasion the loop gets that far -- which is 198 and 199's mistake
+twice over, priced before it is built this time.

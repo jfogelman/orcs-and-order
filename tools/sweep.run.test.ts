@@ -5,7 +5,6 @@ import type { Arm } from './sweep';
 import { rawRows, report, runSweep, seedSet } from './sweep';
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
-import { SPY } from '../src/sim/spying';
 
 /**
  * The question this sweep is currently asking.
@@ -782,86 +781,99 @@ const buildArms = (): Arm[] => {
    * survival confound.
    */
   /**
-   * Section 195: **the pair, moved up the lists together.**
+   * Section 198: **an agent will not choose a town it cannot walk to.**
    *
-   * Section 193 found that both gold sinks wait on espionage research and gave
-   * the wrong reason (the advance is listed, it is just listed late -- see the
-   * correction in §193). Section 194 built a situational branch that front-ran
-   * the first advance on a condition, measured it over 216 games, and found
-   * what the dependency graph hides: **the licence does not follow the key
-   * when the key is taken out of order.**
+   * Sections 196 and 197 built the census that made this findable. The one
+   * agent a side sends abroad does one rung a turn, and **four turns in five
+   * go into travelling**: walked 48%/61%, failed to arrive 34%/19% on the two
+   * seed sets. Of the failures to arrive, 98% on both sets are a town on
+   * another landmass, and 93-95% of them re-chose the town they had failed to
+   * reach the turn before.
    *
-   * `someone-elses-business` unlocks the agent. `everyone-has-a-price` grants
-   * the `turning` flag that `canBuyTown` and `canTurn` both test. They sit at
-   * 18/19, 14/15, 20/21, 16/17 and 20/21 of lists 26 to 35 entries long, and
-   * 194's branch moved only the first:
+   * The cause is `worth()` in `actSpy`: staleness minus straight-line
+   * distance, asking nothing about reachability. An unread town across water
+   * is stale for ever, and **once the neighbourhood has been read** it takes
+   * the sort and keeps it -- a fresh file nearby scores -9 against the
+   * island's -6. (That qualifier is 198's, found by a test that passed when it
+   * should have failed; 197 had written "wins every turn forever", which is
+   * wrong at the start of a game and right from the middle of one.)
    *
-   * | side | agent advance, off -> on | `turning`, off -> on |
-   * |---|---|---|
-   * | hivekin, held-out | 50% @183 -> **94% @102** | 44% @184 -> 50% @**186** |
-   * | unbound, tuned | 56% @191 -> 78% @**101** | 50% @202 -> 50% @**215** |
-   * | orc, tuned | 94% @119 -> 94% @**66** | 94% @128 -> 89% @**138** |
+   * `SPY.reachableWants` requires a candidate town to have one ring tile that
+   * is dry land **on the agent's own landmass** -- `landmasses()` is a cached
+   * flood-fill, so an array lookup per candidate. Static terrain only: a ring
+   * crowded with garrison is not filtered, because the chooser may not read
+   * units the player has not seen, which is the rule `costFnFor`'s comment
+   * states. That leaves 2% of routing failures and the unit half of
+   * ring-full to be discovered by walking there, as now.
    *
-   * Every side's licence arrived *later*, both seed sets agreeing, because the
-   * 85 beakers came out of the walk and the walk still had to reach entry 21.
-   * So this moves the pair together, uniformly, with no faction special case:
-   * one position applied to all five lists concentrates itself where the
-   * problem is, since the Kingdom walks 29 entries deep and has the pair by
-   * turn 62 either way while the Hive walks 19 to 21 and does not.
+   * ## Measured, and it bought nothing
    *
-   * ## The arms, and why these two positions
+   * The pre-registered first read was `turnStuck` through `npm run agents`,
+   * and it came back exactly as specified: off-land routing failures **1,599
+   * to 0** on tuned and **559 to 0** on held-out, with ring-full and
+   * blocked-on-our-own-ground unmoved. So the water part of ring-full was
+   * approximately nothing -- every full ring in this game is full of *units*.
    *
-   * | arm | `SPY.aiListAt` | the pair sits |
-   * |---|---|---|
-   * | as shipped | `null` | 14th to 20th, as written |
-   * | the pair at ten | 10 | 11th and 12th in every list |
-   * | the pair at five | 5 | 6th and 7th in every list |
+   * And the freed turns went nowhere. **1,499 of the 1,599 became
+   * `turnNoTarget`**, a bare `return` that spends the turn standing still;
+   * about 43 became walks; reads fell by 7; neither gold rung moved. The
+   * columns this was pre-registered on are all downstream of reads and
+   * purchases, so the sweep was cancelled rather than run: 216 games would
+   * only have put an interval around zero.
    *
-   * A ladder rather than one point, because §184's price ladder measured dead
-   * and that was worth knowing. **Neither value can go lower**: the walk takes
-   * the first *researchable* entry, `someone-elses-business` needs `mapmaking`,
-   * and `mapmaking` is 1st to 5th in these lists -- so a pair placed above it
-   * is two entries every side steps straight over. A test asserts that
-   * ordering so a later list edit cannot make a measured position meaningless.
+   * The filter is a **detector, not a fix**. What it detected is larger than
+   * what it was after: `turnNoTarget` read zero on both sets before it
+   * existed, because the agent could not tell a town it had not reached yet
+   * from one it never would, and reads **28% of a tuned agent-abroad's career**
+   * with it on. A quarter of those turns have no reachable foreign town in the
+   * world, and no filter on the choice can fix an empty choice.
+   */
+  /**
+   * Section 199: **nothing reachable, so watch our own ground.**
    *
-   * Arm 1 is the canary and must reproduce **section 194's arm 1**, which was
-   * itself §192's `counting the Hive` arm. Check it before anything else.
+   * 198's finding is this section's premise: a quarter of the tuned set's
+   * agent-turns (28%, and 9% held-out) are spent with nothing abroad the agent
+   * can walk to. `SPY.comesHome` gives those turns to `watchOurOwnGround` --
+   * the same call the seniority branch above already makes for every agent
+   * that is not the one going abroad.
+   *
+   * **Nothing new happens in the game.** The agent wears its own colours and
+   * sweeps our fields for somebody else's agent, on turns it was standing
+   * still. That is why this is one line and not a naval rewrite, which is the
+   * other way to spend those turns and is written up in the queue as such.
+   *
+   * ## Three arms, because attribution would otherwise be ambiguous
+   *
+   * `comesHome` cannot fire without `reachableWants`: without the filter,
+   * `turnNoTarget` is zero on both seed sets. So arm 3 has to turn both on,
+   * and arm 2 exists to say which of the two did whatever arm 3 does. 198 is
+   * inert across 36 games of *probe turns*, which is not the same claim as
+   * inert across 108 games of wins, and this is the cheap place to find out.
    *
    * ## What to read, pre-registered
    *
-   * **`gold` for the three hoarders first**, as in 194 and for the same
-   * reason: this is a sink-reach rule and what it has to do is drain purses
-   * that end on 446 to 470. 194 raised the Hive from 50% of games with the
-   * agent advance to 94% and its purse went *up* 36 gold; if that happens
-   * again with the licence moved too, then the keys were never the lock and
-   * §154's item 1 needs a different section entirely.
+   * **`noTargetWatched` against `turnNoTarget` first, through `npm run
+   * agents`.** It should be close to all of them -- the branch is
+   * unconditional once the list is empty -- and if it is not, something below
+   * `watchOurOwnGround` is refusing the turn and no column here means
+   * anything.
    *
-   * **`bought` and `sold` second**, §184's columns, where the hoarders sit at
-   * 0.06 to 0.19 a game.
+   * Then, on the sweep: **arm 3 against arm 2, not against arm 1**, which is
+   * the comparison that isolates this section. `wins` for the Kingdom, which
+   * fields the most agents; `fights`, because counter-espionage at home is the
+   * one thing those turns now do and catching an agent is a fight; and
+   * `techs`, since nothing here is supposed to change what anybody researches
+   * and a move there is a sign the arm is doing something unintended.
    *
-   * **`techs` third, and this time as a cost rather than a curiosity.** 194
-   * cost the Horde 0.94 advances for front-running one 85-beaker chain on a
-   * condition. This defers 9 to 15 list positions for **every** side in
-   * **every** game, which is the largest research change ever made here.
+   * ## The risk, written down first
    *
-   * **`wins` fourth.**
-   *
-   * ## Three risks, written down first
-   *
-   * **It arms the winningest side.** Unchanged from 194: the Hive wins 33 of
-   * 108 and is the clearest hoarder. 194's version did not move `wins` at all
-   * (33 -> 35, p=0.80), but 194 never delivered the licence.
-   *
-   * **It is not aimed at anybody, so it hits the Kingdom too.** The Kingdom's
-   * pair moves 14/15 -> 6/7 and it already had agents by turn 62; what it
-   * gains is nine deferred advances for a side that knows 29 of them. If
-   * `wins` moves it is as likely to be the Kingdom losing as the Hive gaining,
-   * and `techs` is where that shows.
-   *
-   * **Earlier agents are not only a purse.** Sabotage, incitement and reading
-   * all arrive with the same advance, and §161's endings can be wrecked. A
-   * win column that moves here may have nothing to do with gold -- `fights`
-   * and the victory-kind spread are the places to look before claiming it did.
+   * **It is counter-espionage, so it defends the side that is already ahead.**
+   * The Kingdom wins 29 of 108 and fields the most agents, so it both sends
+   * the most abroad and has the most standing idle to bring home. If `wins`
+   * moves, that is the likely direction. A second, smaller one: the agent is
+   * no longer parked next to a coast staring at an island, so it is somewhere
+   * else when a town *does* become reachable -- the walk back out is a cost
+   * this does not pay for and `reads` is where it would show.
    */
   const research = (label: string, apply: () => void): Arm => ({
     label,
@@ -871,17 +883,28 @@ const buildArms = (): Arm[] => {
     },
   });
 
-  return [
-    // `control()` pins `aiListAt` to null, so this arm changes nothing on
-    // purpose: the shipped game, named, and the canary against 194's arm 1.
-    research('as shipped (the pair 14th to 20th)', () => {}),
-    research('the pair at ten', () => {
-      SPY.aiListAt = 10;
-    }),
-    research('the pair at five', () => {
-      SPY.aiListAt = 5;
-    }),
-  ];
+  // Section 199's three arms were cancelled before they ran, by the probe and
+  // by a file already on disk. `noTargetWatched` was 1,480 of 1,480 idle turns
+  // on tuned and 482 of 482 on held-out, 1,479 of them actually sweeping --
+  // and the sweeps caught **nobody**, 0 on both sets across 1,961 of them.
+  //
+  // `tools/out/spyprobe.txt` says why, and says it is not 199's fault: the
+  // shipped game runs **17,543 sweeps for 8 finds** across 24 games, 0.046%
+  // each. The expected yield of 199's 1,961 extra sweeps is **0.89 catches**,
+  // and P(zero) at that rate is 41%. No 324-game run resolves that, and
+  // `wins` could not move on it if it did.
+  //
+  // So there is nothing here to sweep, and the arms are left as this one line
+  // rather than as three that cost 93 minutes to confirm a ceiling of one
+  // catch per twenty-two games. Both levers stay pinned false in `control()`.
+  //
+  // **`npm run sweep` refuses this file as it stands**, and that is the
+  // correct state rather than a broken one: `runSweep` throws on a single arm
+  // ('one arm is a measurement of nothing'), in seconds, before any game is
+  // played. The repository has no open question for it. Whoever opens the next
+  // one replaces this line with their arms -- see section 201 in the queue,
+  // which wants counters in `searchFrom` before it can have a lever at all.
+  return [research('as shipped', () => {})];
 };
 
 const ARMS: Arm[] = buildArms();

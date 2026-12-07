@@ -230,6 +230,68 @@ export const SPY = {
    */
   travelWeight: 1.5,
   /**
+   * Section 198: **an agent will not choose a town it cannot walk to.**
+   *
+   * `false` until an arm says what it does. `worth()` is staleness minus
+   * straight-line distance and asks nothing about reachability, so a town
+   * across water is maximally stale, discounted only by distance, and wins the
+   * sort **every turn for the rest of the game**. Sections 196 and 197
+   * measured the cost of that:
+   *
+   * | | tuned | held-out |
+   * |---|---|---|
+   * | turns the agent abroad failed to arrive | 34% | 19% |
+   * | of those, the town was on another landmass | 87% | 58% |
+   * | of those, its ring was entirely occupied or water | 11% | 40% |
+   * | stuck turns that re-chose the same town as last turn | **95%** | **93%** |
+   *
+   * 98% of the routing failures on both sets are another landmass, which this
+   * rules out for the price of an array lookup -- `landmasses()` is a cached
+   * flood-fill. The second filter is a ring with at least one non-water tile:
+   * a town whose every neighbour is sea cannot be stood beside by anybody on
+   * foot. Both read **static terrain only**, never unit positions, so no part
+   * of this lets an AI route around something it has not seen -- which is the
+   * trap `costFnFor`'s own comment was written about.
+   *
+   * What it does *not* fix: a reachable town whose ring is full of garrison
+   * that turn. That is 2% of routing failures and is left to be discovered by
+   * walking there, because filtering it in the chooser would mean reading
+   * units the player cannot see.
+   */
+  reachableWants: false,
+  /**
+   * Section 199: **nothing reachable, so watch our own ground.**
+   *
+   * `false` until an arm says what it does, and **useless without
+   * `reachableWants`**, which is the whole reason it exists. 198 shipped the
+   * filter above and measured it inert: off-land routing failures went 1,599
+   * to 0 on tuned and 559 to 0 on held-out, and **1,499 of those 1,599 turns
+   * became `turnNoTarget`** -- a bare `return` that spends the turn standing
+   * still. Reads fell by 7. Neither gold rung moved. The filter converted an
+   * expensive lie into a cheap truth and bought nothing.
+   *
+   * | share of an agent-abroad's turns | tuned | held-out |
+   * |---|---|---|
+   * | failed to arrive, filter off | 34% | 19% |
+   * | failed to arrive, filter on | 4% | 8% |
+   * | **nowhere to go, filter on** | **28%** | **9%** |
+   *
+   * So a quarter of the tuned set's agent-turns are spent with no reachable
+   * foreign town in the world. No filter on the *choice* can fix that: the
+   * choice is already empty. What can is giving those turns the job every
+   * junior agent already has -- `watchOurOwnGround`, the same call the
+   * seniority branch makes for everyone who is not the one going abroad.
+   *
+   * Nothing new happens in the game as a result. The agent wears its own
+   * colours and sweeps our fields for somebody else's agent, which is a thing
+   * it could already do, on turns it was previously standing still.
+   *
+   * It is still a behaviour change and it is still unmeasured, so it sweeps
+   * with a **filter-only arm beside it**: 198 is inert on 36 games of probe
+   * turns, which is not the same as inert on 108 games of wins.
+   */
+  comesHome: false,
+  /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *
    * Under a half on purpose. A sweep that reliably found everybody would make
@@ -392,6 +454,20 @@ export function riskBand(unit: Unit, action = 'read'): string {
  *
  * Nothing in the game reads this. It is off to one side on purpose.
  */
+/**
+ * Section 197: the town each agent abroad chose last turn, by unit id.
+ *
+ * Instrument state, not game state -- no rule reads it, nothing is saved from
+ * it, and `resetSpyWants` clears it between a probe's games so unit ids from
+ * one game cannot answer for another. It lives beside `SPY_TRACE` rather than
+ * inside it because that object is all numbers and is zeroed key by key.
+ */
+export const SPY_WANTS: Record<number, number> = {};
+
+export function resetSpyWants(): void {
+  for (const k of Object.keys(SPY_WANTS)) delete SPY_WANTS[Number(k)];
+}
+
 export const SPY_TRACE = {
   attempts: 0,
   read: 0,
@@ -419,6 +495,79 @@ export const SPY_TRACE = {
   turnStuck: 0,
   turnNoTarget: 0,
   turnFresh: 0,
+  /**
+   * Section 196: the four rungs the census was missing.
+   *
+   * It was written in slice 5, when the ladder was wreck-read-sweep-walk, and
+   * four rungs were built on top of it afterwards without being added here --
+   * so the six counters above never summed to the agent's turns and a share of
+   * them meant nothing. Section 195 asked how often sabotage takes the turn
+   * before either gold sink is reached, and that question needs the whole
+   * denominator. See [[check-it-exists-before-fixing-it]] in spirit: the
+   * number was not missing, the turns it was a share *of* were.
+   */
+  turnBought: 0,
+  turnTurned: 0,
+  turnIncited: 0,
+  turnGossiped: 0,
+  /**
+   * Section 197: **why** it could not get there, which `turnStuck` cannot say.
+   *
+   * 196 measured that a third of the agent's turns on one seed set end at
+   * `turnStuck`, and that is two conditions wearing one counter: either every
+   * tile of the ring around the town it chose is occupied or water
+   * (`turnRingFull`), or there is a free tile and `routeTo` finds no way to it
+   * (`turnNoRoute`). The two want opposite fixes, so they are counted apart
+   * before anything is built. `turnRingFull + turnNoRoute === turnStuck` is
+   * also a check on the split.
+   *
+   * `wantRepeat` and `stuckSameWant` ask the other half of the question: an
+   * agent that re-chooses the same unreachable town every turn is stuck
+   * *forever*, which is a bug; one that shuffles between targets is merely
+   * slow. `stuckMiles` is the distance to the town it chose, summed over the
+   * stuck turns, because a town across deep water looks different from one
+   * behind a queue of units.
+   *
+   * The town each agent chose last turn lives in `SPY_WANTS`, outside this
+   * object on purpose: `tools/spyprobe.run.test.ts` zeroes every key of
+   * `SPY_TRACE` generically, so a field that is not a number does not belong
+   * in here. `tsc` caught that, which is the argument for the split.
+   */
+  turnRingFull: 0,
+  turnNoRoute: 0,
+  /**
+   * And why there was no route, which decides the size of the fix.
+   *
+   * `costFnFor` blocks a path on seen units and explored foreign cities as
+   * well as on water, so a routing failure is two things: a town on another
+   * landmass, which `landmasses()` can rule out for nothing, or a town on this
+   * one with something in the way, which only retiring the want can fix.
+   */
+  noRouteOffLand: 0,
+  noRouteBlocked: 0,
+  /**
+   * Section 199: of the `turnNoTarget` turns, the ones spent watching home.
+   *
+   * An overlay on `turnNoTarget` and not a row beside it -- the branch counts
+   * both, because the question is what share of an idle turn became a useful
+   * one, and that is only legible against the idle total.
+   */
+  noTargetWatched: 0,
+  /**
+   * Section 199: and what those turns did, which is the only thing that makes
+   * coming home worth anything.
+   *
+   * `watchOurOwnGround` returns void, so these are read as the difference
+   * `swept` and `found` make across the call. `swept` is short of
+   * `noTargetWatched` by the turns it spent *walking* home rather than looking,
+   * and `found` is the whole case for the section: a sweep that never catches
+   * anybody is a turn wasted more tidily than before.
+   */
+  noTargetSwept: 0,
+  noTargetFound: 0,
+  wantRepeat: 0,
+  stuckSameWant: 0,
+  stuckMiles: 0,
   /**
    * Slice 6: offers made, taken, taken for later, and refused.
    *

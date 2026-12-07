@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { playerUnits } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
-import { SPY, SPY_TRACE } from '../src/sim/spying';
+import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { UNSEEN, UNSEEN_TRACE, goesUnseen, resetUnseenTrace } from '../src/sim/unseen';
 import type { GameState } from '../src/model/types';
 import { playGame, seedSet, TUNED_BASES } from './sweep';
@@ -150,6 +150,8 @@ describe('is espionage ever on the board', () => {
       // before it and the last game would look like the busiest.
       for (const k of Object.keys(SPY_TRACE) as (keyof typeof SPY_TRACE)[]) SPY_TRACE[k] = 0;
       resetUnseenTrace();
+      // Section 197: unit ids must not answer for the previous game.
+      resetSpyWants();
       // **When does an agent first exist at all?** The branch counts said the
       // agent abroad takes about ten turns in a two-hundred-and-forty-turn
       // game, which is not a unit choosing badly -- it is a unit that is

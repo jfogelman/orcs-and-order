@@ -17,6 +17,7 @@ import { appearsTo, canDisguise, wearDisguise } from '../sim/disguise';
 import {
   SPY,
   SPY_TRACE,
+  SPY_WANTS,
   canReach,
   canRead,
   lastReading,
@@ -53,6 +54,7 @@ import {
   actShip,
   bestAbroad,
   holdTheBeach,
+  landmasses,
   passageWanted,
   roomAbroad,
   roomAtHome,
@@ -1998,6 +2000,7 @@ function actSpy(state: GameState, unit: Unit): void {
     for (const town of forSale) {
       const offer = aiTownOffer(state, unit, town);
       if (offer) {
+        SPY_TRACE.turnBought++;
         buyTown(state, unit, town, offer.gold);
         return;
       }
@@ -2021,6 +2024,7 @@ function actSpy(state: GameState, unit: Unit): void {
     for (const mark of marks) {
       const offer = aiOffer(state, unit, mark);
       if (offer) {
+        SPY_TRACE.turnTurned++;
         turnUnit(state, unit, mark, offer.gold, offer.delay);
         return;
       }
@@ -2045,6 +2049,7 @@ function actSpy(state: GameState, unit: Unit): void {
         inciteExposure(unit) <= INCITE.aiOdds,
     );
     if (ripe) {
+      SPY_TRACE.turnIncited++;
       incite(state, unit, ripe);
       return;
     }
@@ -2065,6 +2070,7 @@ function actSpy(state: GameState, unit: Unit): void {
         lastGossip(state, unit.owner, c.owner) === null,
     );
     if (unasked) {
+      SPY_TRACE.turnGossiped++;
       askAround(state, unit, unasked);
       return;
     }
@@ -2130,11 +2136,35 @@ function actSpy(state: GameState, unit: Unit): void {
   const want = state.cities
     .filter((c) => c.owner !== unit.owner && !state.players[c.owner]?.barbarian)
     .filter((c) => state.players[unit.owner].explored[idx(c.x, c.y, state.width)])
+    // Section 198: and one it can actually walk to and stand beside. Static
+    // terrain only -- see `SPY.reachableWants`.
+    .filter((c) => !SPY.reachableWants || canApproach(state, unit, c))
     .sort((a, b) => worth(b) - worth(a) || a.id - b.id)[0];
   if (!want) {
     SPY_TRACE.turnNoTarget++;
+    // Section 199: there is nothing out there it can walk to, so it does the
+    // job every agent that stayed home is already doing. Same call as the
+    // seniority branch above, which is the point: no new behaviour, just a
+    // turn that was being spent standing still.
+    if (SPY.comesHome) {
+      SPY_TRACE.noTargetWatched++;
+      // What the turn amounted to. `watchOurOwnGround` returns void, so this
+      // reads the difference across the call: whether it looked at all (it
+      // walks instead when home is far) and whether it caught anybody.
+      const sweptBefore = SPY_TRACE.swept;
+      const foundBefore = SPY_TRACE.found;
+      watchOurOwnGround(state, unit);
+      SPY_TRACE.noTargetSwept += SPY_TRACE.swept - sweptBefore;
+      SPY_TRACE.noTargetFound += SPY_TRACE.found - foundBefore;
+    }
     return;
   }
+  // Section 197: the same town as its own last turn, or a different one.
+  // Instrument only -- nothing below reads it.
+  const sameWant = SPY_WANTS[unit.id] === want.id;
+  SPY_WANTS[unit.id] = want.id;
+  if (sameWant) SPY_TRACE.wantRepeat++;
+
   // Standing beside the town it chose, with a file still fresh: nothing to do
   // here, and it is about to walk somewhere else.
   if (canReach(unit, want)) SPY_TRACE.turnFresh++;
@@ -2151,6 +2181,19 @@ function actSpy(state: GameState, unit: Unit): void {
     .sort((a, b) => distance(unit.x, unit.y, a.x, a.y) - distance(unit.x, unit.y, b.x, b.y))[0];
   if (!spot || !routeTo(state, unit, spot.x, spot.y)) {
     SPY_TRACE.turnStuck++;
+    // Section 197: and which of the two it was, since they want opposite fixes.
+    if (!spot) SPY_TRACE.turnRingFull++;
+    else {
+      SPY_TRACE.turnNoRoute++;
+      // Instrument only: across water, or blocked on our own ground?
+      const land = landmasses(state);
+      const mine = land[idx(unit.x, unit.y, state.width)];
+      const theirs = land[idx(spot.x, spot.y, state.width)];
+      if (mine !== theirs) SPY_TRACE.noRouteOffLand++;
+      else SPY_TRACE.noRouteBlocked++;
+    }
+    if (sameWant) SPY_TRACE.stuckSameWant++;
+    SPY_TRACE.stuckMiles += distance(unit.x, unit.y, want.x, want.y);
     return;
   }
   SPY_TRACE.turnWalked++;
@@ -2205,6 +2248,28 @@ function hostileOrNot(state: GameState, viewerId: number, ownerId: number): bool
 }
 
 /** The eight tiles around a town, in a stable order. */
+/**
+ * Section 198: could a walker get to this town and stand next to it at all?
+ *
+ * Two questions, both answered off terrain that never changes in a game:
+ * is any tile of its ring dry land, and is that ring on the same landmass the
+ * unit is standing on. `landmasses()` is a cached flood-fill, so this costs an
+ * array lookup per candidate and is called once per agent-turn.
+ *
+ * **Deliberately blind to units.** A ring crowded with garrison this turn is
+ * not a reason to strike a town off the list, because the AI is not allowed to
+ * route around soldiers it has not seen -- the same rule `costFnFor`'s comment
+ * states. That case stays where it was: discovered by walking there.
+ */
+function canApproach(state: GameState, unit: Unit, city: City): boolean {
+  const land = landmasses(state);
+  const mine = land[idx(unit.x, unit.y, state.width)];
+  return ringAround(state, city).some((t) => {
+    const i = idx(t.x, t.y, state.width);
+    return !TERRAIN[state.terrain[i]].water && land[i] === mine;
+  });
+}
+
 function ringAround(state: GameState, city: City): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   for (let dy = -1; dy <= 1; dy++) {

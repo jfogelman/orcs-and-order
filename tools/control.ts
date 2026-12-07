@@ -213,6 +213,15 @@ export const control = () => {
   // which is what shipped after the 324-game ladder. `null` is the written
   // order, the game as it was before, and an arm wanting that has to say so.
   SPY.aiListAt = 5;
+  // Section 198: the agent still chooses towns it cannot walk to, which is
+  // 34% and 19% of its turns on the two seed sets. Off until an arm says what
+  // fixing it does.
+  SPY.reachableWants = false;
+  // Section 199: and when it has nothing it can walk to, it stands still
+  // rather than watching our own ground. Off, and only meaningful with the
+  // filter above on -- which is why they sweep as a pair with a filter-only
+  // arm between them.
+  SPY.comesHome = false;
   // Slice 5: and agents wreck what somebody is building, both sides.
   SABOTAGE.enabled = true;
   SABOTAGE.ai = true;

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
-import { SPY, SPY_TRACE } from '../src/sim/spying';
+import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
 import type { GameState } from '../src/model/types';
@@ -118,6 +118,25 @@ describe('agents', () => {
     const listAtEnv = process.env.PROBE_LIST_AT;
     const listAt = listAtEnv === undefined ? null : Number(listAtEnv);
     if (listAt !== null) SPY.aiListAt = listAt;
+    // Section 198's first read, and the one the sweep cannot give: the fix is
+    // a filter on what the agent *wants*, and the thing it claims to remove is
+    // `turnStuck`, which only this probe counts. 197 measured the two halves
+    // of that counter -- ring-full 11%/40%, no route 89%/60% -- and 98% of the
+    // routing failures on both seed sets were a town on another landmass. So
+    // this arm should drop `turnStuck` by roughly the off-land share plus the
+    // water part of ring-full, and if it does not, the filter is not doing
+    // what the section says and no sweep column would mean anything.
+    const reachable = process.env.PROBE_REACHABLE === '1';
+    if (reachable) SPY.reachableWants = true;
+    // Section 199: and what it does with the turns the filter freed, which is
+    // the question 198 answered badly -- 1,499 of 1,599 went to standing
+    // still. Implies the filter, because without it `turnNoTarget` is zero on
+    // both seed sets and the branch cannot fire at all.
+    const comesHome = process.env.PROBE_COMES_HOME === '1';
+    if (comesHome) {
+      SPY.reachableWants = true;
+      SPY.comesHome = true;
+    }
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -137,19 +156,67 @@ describe('agents', () => {
      * in `actSpy` behind sabotage.
      */
     const sinks = { townOffers: 0, townsBought: 0, townRefused: 0, townGold: 0, offers: 0, offersTaken: 0, offersRefused: 0, soldierGold: 0 };
+    /**
+     * Section 196: what the one agent abroad did with each of its turns.
+     *
+     * The ladder in `actSpy` is wreck, buy a town, turn a soldier, incite,
+     * gossip, read, sweep, walk -- **one rung per turn, one agent abroad per
+     * side**, chosen by seniority. So a side's whole capacity to spend gold is
+     * one purchase a turn, on a turn when nothing above it fires, and the
+     * question section 195 left is how many turns the rungs above the two
+     * sinks are taking. Four of these were counted nowhere until now.
+     */
+    const census: Record<string, number> = {};
+    const CENSUS: [string, keyof typeof SPY_TRACE][] = [
+      ['wrecked works', 'turnWrecked'],
+      ['**bought a town**', 'turnBought'],
+      ['**turned a soldier**', 'turnTurned'],
+      ['incited a town', 'turnIncited'],
+      ['asked around', 'turnGossiped'],
+      ['read a town', 'turnRead'],
+      ['could not get there', 'turnStuck'],
+      ['nowhere to go', 'turnNoTarget'],
+      ['walked', 'turnWalked'],
+    ];
+    /**
+     * `turnFresh` is **not** one of these, and that is the one trap in here.
+     *
+     * It does not `return` -- `if (canReach(unit, want)) SPY_TRACE.turnFresh++`
+     * falls straight through to the disguise and the walk, so the same turn is
+     * also counted as `turnWalked` or `turnStuck`. Summing it with the rest
+     * inflates the denominator. It is an overlay on the walking turns ("it was
+     * already standing at the town it chose"), reported on its own line.
+     */
+    const overlay: Record<string, number> = {};
+    /**
+     * Section 197: the two conditions inside `turnStuck`, and whether the
+     * agent keeps re-choosing the same town it cannot reach.
+     */
+    const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0, watchSwept: 0, watchFound: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
     for (const seed of seeds) {
       for (const k of Object.keys(WANT_TRACE.counts)) delete WANT_TRACE.counts[k];
-      SPY_TRACE.townOffers = 0;
-      SPY_TRACE.townsBought = 0;
-      SPY_TRACE.townOffersRefused = 0;
-      SPY_TRACE.goldSpentOnTowns = 0;
-      SPY_TRACE.offers = 0;
-      SPY_TRACE.offersTaken = 0;
-      SPY_TRACE.offersRefused = 0;
-      SPY_TRACE.goldSpentBuying = 0;
+      // Everything in `SPY_TRACE`, generically, because every counter this
+      // probe reads it accumulates per game below -- so one left standing
+      // double-counts, and a hand-written list of them rots the moment a
+      // section adds a counter.
+      //
+      // Section 199 is why this is a loop and not a list. The list zeroed the
+      // census generically and the other fifteen keys by name; `comesHome`
+      // added a sixteenth, the list did not, and the smoke run printed a share
+      // of **300%** -- `stuck.watched` summing a running total across three
+      // games. Every key accumulated below was in that list, so no earlier
+      // figure was wrong, but only by luck of someone remembering each time.
+      //
+      // Safe because `SPY_TRACE` is all numbers by rule: section 197's
+      // `SPY_WANTS` lives outside it for exactly this reason, since
+      // `spyprobe` zeroes it generically too.
+      const counters = SPY_TRACE as unknown as Record<string, number>;
+      for (const k of Object.keys(counters)) counters[k] = 0;
+      // Instrument state, keyed by unit id, so it must not cross games.
+      resetSpyWants();
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -230,6 +297,20 @@ describe('agents', () => {
       sinks.offersTaken += SPY_TRACE.offersTaken;
       sinks.offersRefused += SPY_TRACE.offersRefused;
       sinks.soldierGold += SPY_TRACE.goldSpentBuying;
+      for (const [, key] of CENSUS) {
+        census[key] = (census[key] ?? 0) + (SPY_TRACE[key] as number);
+      }
+      overlay.turnFresh = (overlay.turnFresh ?? 0) + SPY_TRACE.turnFresh;
+      stuck.ringFull += SPY_TRACE.turnRingFull;
+      stuck.noRoute += SPY_TRACE.turnNoRoute;
+      stuck.sameWant += SPY_TRACE.stuckSameWant;
+      stuck.miles += SPY_TRACE.stuckMiles;
+      stuck.repeat += SPY_TRACE.wantRepeat;
+      stuck.offLand += SPY_TRACE.noRouteOffLand;
+      stuck.blocked += SPY_TRACE.noRouteBlocked;
+      stuck.watched += SPY_TRACE.noTargetWatched;
+      stuck.watchSwept += SPY_TRACE.noTargetSwept;
+      stuck.watchFound += SPY_TRACE.noTargetFound;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -237,7 +318,9 @@ describe('agents', () => {
     out.push(
       `# why the hoarding sides field one agent, ${which} (${seeds.length} games)` +
         (researching ? ', **with `SPY.aiResearches` on**' : '') +
-        (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`),
+        (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`) +
+        (reachable && !comesHome ? ', **with `SPY.reachableWants` on**' : '') +
+        (comesHome ? ', **with `SPY.reachableWants` and `SPY.comesHome` on**' : ''),
     );
     out.push('');
     out.push(
@@ -331,6 +414,92 @@ describe('agents', () => {
         `${sinks.soldierGold} | ${f1(sinks.offers / seeds.length)} attempts |`,
     );
     out.push('');
+    out.push('## what the agent abroad did with its turns');
+    out.push('');
+    out.push(
+      'One rung per turn, one agent abroad a side, and the two sinks sit third ' +
+        'and fourth. **This is the denominator section 195 did not have**: the ' +
+        'census was written when the ladder was wreck-read-sweep-walk and the ' +
+        'four rungs built on top of it were counted nowhere, so a share of it ' +
+        'would have been a share of the wrong thing.',
+    );
+    out.push('');
+    const turns = CENSUS.reduce((sum, [, k]) => sum + (census[k] ?? 0), 0);
+    out.push(`| what it did | turns | per game | share |`);
+    out.push('|---|---|---|---|');
+    for (const [label, key] of CENSUS) {
+      const n = census[key] ?? 0;
+      out.push(
+        `| ${label} | ${n} | ${f1(n / seeds.length)} | ` +
+          `${turns === 0 ? '--' : `${Math.round((n / turns) * 100)}%`} |`,
+      );
+    }
+    out.push(`| **all of them** | **${turns}** | **${f1(turns / seeds.length)}** | |`);
+    out.push('');
+    out.push(
+      `Of the walking turns, **${overlay.turnFresh ?? 0}** ` +
+        `(${f1((overlay.turnFresh ?? 0) / seeds.length)} a game) were spent at the ` +
+        'town it had chosen, with a file too fresh to read again -- `turnFresh`, ' +
+        'which does not `return` and so is also counted as walked or stuck. It is ' +
+        'an overlay on the rows above, not a row of its own.',
+    );
+    out.push('');
+    out.push('## why it could not get there');
+    out.push('');
+    const stuckTurns = census.turnStuck ?? 0;
+    out.push(
+      'Section 196 found this is the biggest single thing an agent does with ' +
+        'its turns, and `turnStuck` is **two conditions wearing one counter**. ' +
+        'They want opposite fixes: a full ring is the agent choosing a town it ' +
+        'cannot stand beside, and no route is it choosing one it cannot get to ' +
+        'at all.',
+    );
+    out.push('');
+    out.push(`| | turns | share of stuck |`);
+    out.push('|---|---|---|');
+    const shareOf = (n: number) =>
+      stuckTurns === 0 ? '--' : `${Math.round((n / stuckTurns) * 100)}%`;
+    out.push(`| every ring tile occupied or water | ${stuck.ringFull} | ${shareOf(stuck.ringFull)} |`);
+    out.push(`| a free tile, but \`routeTo\` found no way | ${stuck.noRoute} | ${shareOf(stuck.noRoute)} |`);
+    out.push(`| **\`turnStuck\`, which must be their sum** | **${stuckTurns}** | ${stuck.ringFull + stuck.noRoute === stuckTurns ? 'sums' : '**DOES NOT SUM**'} |`);
+    out.push(
+      `| — of those, the town was on another landmass | ${stuck.offLand} | ${shareOf(stuck.offLand)} |`,
+    );
+    out.push(
+      `| — of those, it was on ours and the path was blocked | ${stuck.blocked} | ${shareOf(stuck.blocked)} |`,
+    );
+    out.push('');
+    out.push(
+      `Of those stuck turns, **${stuck.sameWant}** (${shareOf(stuck.sameWant)}) ` +
+        'chose the **same town as the turn before**, which is the difference ' +
+        'between an agent that is slow and one that is stuck forever. Across ' +
+        `all turns the agent re-chose its previous town ${stuck.repeat} times. ` +
+        'The towns it could not reach averaged ' +
+        `**${stuckTurns === 0 ? '--' : f1(stuck.miles / stuckTurns)} tiles** away.`,
+    );
+    out.push('');
+    // Section 199: and what became of the turns the filter freed. The share is
+    // of `turnNoTarget`, not of stuck turns -- it is the idle total that the
+    // branch is trying to empty, and 198 measured 1,499 of 1,599 freed turns
+    // landing there.
+    const idle = census.turnNoTarget ?? 0;
+    out.push(
+      `Of the **${idle}** turns with nowhere to go, **${stuck.watched}** ` +
+        `(${idle === 0 ? '--' : `${Math.round((stuck.watched / idle) * 100)}%`}) ` +
+        'were spent watching our own ground instead of standing still -- ' +
+        '`SPY.comesHome`. The rest are turns the agent spent doing nothing at ' +
+        'all, which is what 198 left behind.',
+    );
+    out.push('');
+    out.push(
+      `Of those, **${stuck.watchSwept}** actually swept (the others were ` +
+        'walking home, which takes the turn too) and they caught ' +
+        `**${stuck.watchFound}** disguised or hidden agent${
+          stuck.watchFound === 1 ? '' : 's'
+        }. **That last number is the whole case for the section**: a sweep ` +
+        'that never catches anybody is a turn wasted more tidily than before.',
+    );
+    out.push('');
     out.push('## what the standing want was doing, per decision');
     out.push('');
     out.push(
@@ -379,7 +548,9 @@ describe('agents', () => {
     writeFileSync(
       `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${
         researching ? '-researching' : ''
-      }${listAt === null ? '' : `-at${listAt}`}.md`,
+      }${listAt === null ? '' : `-at${listAt}`}${reachable && !comesHome ? '-reachable' : ''}${
+        comesHome ? '-comeshome' : ''
+      }.md`,
       `${report}\n`,
       'utf8',
     );
