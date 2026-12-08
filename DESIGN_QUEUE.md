@@ -20254,6 +20254,30 @@ rank, rank changes later odds, and the game would have diverged.
 
 ### Why that zero is the base rate and not an indictment
 
+> **Wrong, and corrected by section 201. Everything in this subsection rests
+> on a stale file.** `tools/out/spyprobe.txt` was last written at **section
+> 184, on 17 November**, with twelve commits touching `spying.ts`, `ai.ts`,
+> `unseen.ts` and `disguise.ts` after it. The rate it gave -- 0.046% a sweep,
+> 8 finds in 24 games -- was a fact about a game that no longer existed when I
+> quoted it. 201 re-ran the same 24 seeds on the shipped game: **27,119
+> sweeps, 57 finds, 0.21% a sweep, 2.38 finds a game.**
+>
+> At that rate, 199's 1,961 come-home sweeps expected **4.1** finds and
+> P(zero) is about **2%**, not 41%. So the zero below is *not* the base rate,
+> and the reasoning in this subsection does not hold.
+>
+> **199's verdict survives on a better reason.** Those sweeps are idle
+> precisely in the games where there is nothing to catch: an agent has no
+> reachable foreign town when the enemy is far away or across water, and an
+> enemy whose towns we cannot reach is one whose agents are not walking past
+> ours either. The turns and the emptiness have a common cause, which is a
+> stronger argument against shipping `comesHome` than the one I made.
+>
+> Kept rather than rewritten, because the mistake is the point: a measurement
+> on disk is a measurement *as of a commit*, and nothing in the filename says
+> so. 201 wired `estimate()` and a smoke-safe filename into that probe; what
+> it still does not carry is its own date.
+
 `tools/out/spyprobe.txt`, sitting on disk since 19 November and costing
 nothing to read, has the number that settles this. **In the shipped game,
 across 24 games: 17,543 sweeps, 8 finds.** A rate of **0.046% per sweep**.
@@ -20316,7 +20340,12 @@ Not started. Opened by 199, which found the number by accident while pricing
 something else.
 
 **17,543 sweeps for 8 finds.** That is the shipped game across the 24 games in
-`tools/out/spyprobe.txt` -- **0.046% per sweep**. Slice 4 of the spy arc is
+`tools/out/spyprobe.txt` -- **0.046% per sweep**. (**Stale, and this section's
+own run is what found that out**: the file dated from section 184 and the real
+figure is 27,119 sweeps for 57 finds, 0.21%. See "Measured, 24 games" below.
+The section's premise survives it -- detection still resolves about twice a
+game while the risk half fires far more often -- but every number in this
+paragraph is a game old.) Slice 4 of the spy arc is
 built, has an Orcpedia entry, is reachable by every side, and resolves about
 once every three games across all five sides combined. Over the same games,
 `caught` -- one of our own agents taken while reading somebody else's town --
@@ -20492,3 +20521,24 @@ can never be marked at all. The reorder is reverted; the test is kept, with
 its comment rewritten to say what it actually proves, so the next person
 reading those call sites does not repeat the inference. Call sites are not a
 function body -- the same lesson as 193's.
+
+### The fix for the staleness, since the correction alone does not prevent it
+
+`spyprobe.txt` now opens with the commit it was measured at and a line telling
+the reader to run `git log <sha>..HEAD -- src/sim/spying.ts` before quoting
+anything out of it. Read out of `.git/HEAD` rather than by shelling out,
+because `node:child_process` has no typings under this `tsconfig`;
+`tests/node.d.ts` gained `readFileSync` for it, which is the fourth function
+that file exists to declare.
+
+Two things it does not fix, both worth knowing:
+
+- **The canonical `spyprobe.txt` in this branch is itself unstamped**, because
+  the 24-game run that produced it happened one commit before the stamp was
+  written. The next full run stamps it. It is not hand-edited to say so --
+  writing a commit sha into a measurement artefact by hand is how you get a
+  file that lies with more authority than one that merely ages.
+- **`agentprobe` writes nine reports and none of them are stamped either.**
+  Everything 196 through 199 cites comes out of those. Same two-line fix, not
+  done here because this branch is about `searchFrom` and a probe-wide change
+  wants its own diff.

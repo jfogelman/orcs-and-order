@@ -1,3 +1,5 @@
+measured at commit 75570e4 -- figures are true AS OF THIS COMMIT, check `git log ..HEAD -- src/sim/spying.ts` before quoting them
+
 seed         1 T 249 tried  15 | read  12 | quiet   0 | caught   3 | swept 1515 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 15
 seed   1000003 T 178 tried   8 | read   5 | quiet   1 | caught   2 | swept 373 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 3
 seed   2000011 T 230 tried  13 | read   8 | quiet   4 | caught   1 | swept 998 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6

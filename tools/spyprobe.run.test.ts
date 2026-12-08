@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 declare const process: { env: Record<string, string | undefined> };
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { playerUnits } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
@@ -380,6 +380,33 @@ describe('is espionage ever on the board', () => {
       `(UNSEEN.ai ${UNSEEN.ai}, UNSEEN.aiWants ${UNSEEN.aiWants}, finds ${UNSEEN.finds}, notice ${UNSEEN.notice})`,
     );
 
+    // Section 201: stamp the commit, because this file's figures were quoted
+    // for three weeks after they stopped being true.
+    //
+    // '17,543 sweeps for 8 finds' was written here at section 184 and cited by
+    // 199 and 201 as the shipped game's rate. Twelve commits had touched
+    // `spying.ts`, `ai.ts`, `unseen.ts` and `disguise.ts` by then, and the
+    // real figure was 27,119 and 57. Nothing in `spyprobe.txt` said which game
+    // it described. Now the first line does, so the next reader can run
+    // `git log <sha>..HEAD -- src/sim/spying.ts` and find out in one command.
+    // Read out of `.git` rather than by shelling out: `node:child_process`
+    // has no types under this tsconfig, and the two files involved are a
+    // stable format.
+    let stamp = 'unknown commit';
+    try {
+      const head = readFileSync('.git/HEAD', 'utf8').trim();
+      stamp = head.startsWith('ref: ')
+        ? readFileSync(`.git/${head.slice(5)}`, 'utf8').trim().slice(0, 7)
+        : head.slice(0, 7);
+    } catch {
+      // A checkout without git, or a packed ref, is not a reason to lose the
+      // report. It says 'unknown commit' and the reader knows to be careful.
+    }
+    lines.unshift(
+      `measured at commit ${stamp} -- figures are true AS OF THIS COMMIT, ` +
+        'check `git log ..HEAD -- src/sim/spying.ts` before quoting them',
+      '',
+    );
     const report = lines.join('\n');
     console.log(report);
     // Section 201: a smoke run must not overwrite the real one.
