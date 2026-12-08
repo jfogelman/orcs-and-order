@@ -170,7 +170,6 @@ describe('found agents', () => {
           if (now.has(id)) continue;
           present.delete(id);
           watcherGone++;
-          if (!DETECT_TRACE.deaths.has(id)) DETECT_TRACE.vanished++;
         }
       };
 
@@ -330,8 +329,20 @@ describe('found agents', () => {
     say();
     say(`The board watcher saw **${watcherGone}** spy departures over ${games} games, `
       + `${f1(watcherGone / games)} a game. \`destroyUnit\` reported **${destroyGone}**, `
-      + `${f1(destroyGone / games)} a game. Departures the watcher saw with no cause `
-      + `recorded: **${DETECT_TRACE.vanished}**.`);
+      + `${f1(destroyGone / games)} a game. Departures with no cause recorded: `
+      + `**${watcherGone - destroyGone}**, `
+      + `${watcherGone === 0 ? '--' : f2((100 * (watcherGone - destroyGone)) / watcherGone)}% `
+      + 'of what the watcher saw.');
+    say();
+    say('That last figure is the **difference between the two totals above**, and it is '
+      + 'written that way because the first version of it was not. It counted into '
+      + '`DETECT_TRACE.vanished`, which `resetDetection` empties at the top of every '
+      + 'game, and then read it once after the last one -- so a 36-game run reported '
+      + 'the last game only and printed a confident `0`. Both totals were right '
+      + 'the whole time and their difference was always the answer. A counter that is '
+      + 'reset per game and read per run is the same mistake section 203 avoided by '
+      + 'subtracting a snapshot, made one layer out in the harness that does the '
+      + 'subtracting.');
     say();
     say('203 put this at ~36 a game summed over five sides, against 2.5 by the two '
       + 'routes the rules count, and could only argue the rest die as ordinary units. '

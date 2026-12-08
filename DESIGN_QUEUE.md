@@ -20575,9 +20575,15 @@ skill has found what it is going to find here.
 
 ## 204. What happens to an agent after it is seen through
 
-**Built and smoked, not yet run.** The instrument is `src/sim/detection.ts`
-with four hooks, the probe is `tools/detectionprobe.run.test.ts`
-(`npm run foundagents`), and 25 tests cover both.
+**Measured, 72 games over both seed sets.** The instrument is
+`src/sim/detection.ts` with four hooks, the probe is
+`tools/detectionprobe.run.test.ts` (`npm run foundagents`), 25 tests cover
+both, and the reports are `tools/out/found-agents*.md`.
+
+**The answer overturns the question.** None of the three explanations is
+right: being seen through is *lethal*, promptly and at the finder's hands.
+203's null is a matter of **dose** -- a search reaches about one agent in
+twenty. Result at the bottom.
 
 Opened by 203, which is on PR #198 and not in this branch -- so the figures
 quoted below come from an instrument that is not here. 203 took the two
@@ -20694,3 +20700,134 @@ shares do not.
 
 Nothing ships: an instrument, a probe, and 25 tests. No rule changed, so there
 is no Orcpedia entry.
+
+### Measured
+
+36 games a set, both sets, `df428d5`. Everything below agrees across the two
+sets, so none of it rests on one.
+
+| | tuned | held-out |
+|---|---|---|
+| games | 36 | 36 |
+| mean length | 252.7 | 239.8 |
+| agent records on the board | 1,829 | 1,739 |
+| ...**found by a search** | **98** | **78** |
+| finds as a share of agents | **5.4%** | **4.5%** |
+
+`SPY_TRACE.found` read 98 and 78 over the same games, matching the probe's own
+record counts exactly. The two counters sit one line apart in `searchFrom`,
+and that column is printed permanently now.
+
+#### The chain is not broken. It is lethal.
+
+| of the found agents | tuned | held-out |
+|---|---|---|
+| ever **offered** to the finder's target search | 64% | 60% |
+| ever **chosen** as its target | 23% | 33% |
+| median margin against the winner | **1.24** | **1.00** |
+| **died at all** | **91%** | **99%** |
+| died within 5 turns of the find | 63% | 76% |
+| died within 20 turns | 85% | 91% |
+| **killed by the finder** | **78%** | **90%** |
+| attacked by the finder | 79% | 90% |
+| median turns, find to the finder's first attack | **3.0** | **2.0** |
+
+And the hazard, which is the read that cannot be explained away by *which*
+agents get found, because the first two rows are the same agents:
+
+| deaths per 100 agent-turns | tuned | held-out |
+|---|---|---|
+| found agents, **before** the find | 0.00 (0/3,027) | 0.00 (0/2,649) |
+| found agents, **after** the find | **10.31** (89/863) | **15.75** (77/489) |
+| never-found agents, whole life | 2.11 (1,351/64,153) | 2.21 (1,268/57,287) |
+
+Being found multiplies an agent's death rate by **five to seven**, and the
+median answer arrives in **two or three turns**. So the mechanism 201
+described and 203 assumed is real and fast, and all three of this section's
+candidate explanations are wrong: the agent is usually offered, often chosen,
+loses by a quarter when it loses, and dies either way because the finder walks
+over and kills it.
+
+#### Which leaves dose, and dose is the whole of 203's null
+
+**A search reaches one agent in twenty.** 98 finds against 1,829 agents on the
+board; 78 against 1,739. 203's ceiling arm raised finds a third, which takes
+coverage from about 5% to about 6.5% -- and a lethal consequence applied to a
+twentieth of a population, raised to a fifteenth, is exactly a lever that
+provably works and measures as nothing.
+
+That also explains the shape of 203's own table without appeal to anything
+else. Towns read was bounded to [−7.1%, +5.9%]; the extra finds killed perhaps
+two more agents a game out of forty departures, and 99% of those departures
+are `is wiped out`, the ordinary combat death. **Espionage attrition is
+dominated by ordinary war**, and detection is a rounding error inside it.
+
+#### 203's open number is closed, and 203 was right
+
+| | tuned | held-out |
+|---|---|---|
+| board watcher saw leave | 1,439 (40.0 a game) | 1,344 (37.3 a game) |
+| `destroyUnit` reported | 1,434 (39.8 a game) | 1,343 (37.3 a game) |
+| no cause recorded | 5 (0.35%) | 1 (0.07%) |
+| `is wiped out` (ordinary combat) | **99%** | **99%** |
+
+203 put this at ~36 departures a game against 2.5 by the two routes the rules
+count, and could only argue the rest die as ordinary units. They do.
+**`aGone` is quotable.** The two routes the rules *do* count are visible in
+the cause table at 5 and 6 departures a game-set -- `is taken at the works` --
+which is 0.1 a game against 37.
+
+#### The tier split, and a thing not to read as a bug
+
+| | found | ever offered | ever chosen | died at all |
+|---|---|---|---|---|
+| dressed, tuned | 80 | 69% | 26% | 91% |
+| dressed, held-out | 60 | 63% | 37% | 98% |
+| hidden, tuned | 18 | 44% | 11% | 89% |
+| hidden, held-out | 18 | 50% | 22% | 100% |
+
+The high tier is offered less often (44-50% against 63-69%) and chosen less
+often, but it **dies just as much** (89-100%). Pre-registered as the place a
+defect would show, and this is not one: a hidden agent that is found still
+ends up dead, so `seenBy` is honouring `uncoveredBy` as the code reading said.
+The lower `offered` is the sample being 18 records and hidden agents standing
+further from the finder's army, not a visibility fault.
+
+#### A counter of my own, read once when it was reset per game
+
+The first version of the unaccounted-departures figure counted into
+`DETECT_TRACE.vanished`, which `resetDetection` empties at the top of every
+game, and the harness read it once after the last one -- so a 36-game run
+printed the **final game's** value, a confident `0`, while the real figure was
+5. Both totals it should have been derived from were correct and printed in
+the same sentence.
+
+This is 203's own delta-snapshot lesson made one layer out: 203 was careful to
+subtract a per-game snapshot of a module global, and then the harness doing
+the subtracting grew a per-run accumulator of its own. The probe now prints
+the difference of the two totals, the dead field is gone, and that one
+sentence was corrected in place in both reports, from the totals those files
+already carried.
+
+#### What this retires, and what it opens
+
+**Retired: the consequence of being found is not the problem.** Three
+candidate rules were listed in 203 -- score an uncovered agent properly, end
+the disguise outright, cost it a turn getting out. The first is already true,
+and the other two would make a five-percent event slightly worse for the
+victim. None of them is worth building.
+
+**Open, and it is a different question: coverage.** If detection is to matter,
+more agents have to be *looked at*, not seen through more reliably. The levers
+are how many agents sweep, how often, and how far -- `SPY.aiListAt`, the one
+agent abroad that 196 found (`actSpy` sends the senior agent and keeps the
+rest home sweeping), and `sight` on the agent types. That is 196's second item
+arriving from the other direction, and it is **Jeremy's call rather than
+mine**, because "every agent sweeps every turn" is a different game and not a
+tuning.
+
+**And the honest caveat.** This probe plays the shipped game and changes no
+rule, so nothing here is evidence that raising coverage would move an outcome.
+203 is the cautionary tale: a mechanism that provably works, provably bought
+nothing. Whatever coverage lever is chosen gets a sweep, and the null is the
+likely answer there too until something moves 40 departures a game.

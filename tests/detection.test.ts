@@ -222,7 +222,6 @@ describe('the detection trace (section 204)', () => {
     expect(DETECT_TRACE.seen.size).toBe(0);
     expect(DETECT_TRACE.deaths.size).toBe(0);
     expect(DETECT_TRACE.departures).toEqual({});
-    expect(DETECT_TRACE.vanished).toBe(0);
     // And the id index with it: a record about unit 1 from the last game would
     // otherwise collect this game's offers.
     expect(recordsFor(1)).toBeUndefined();

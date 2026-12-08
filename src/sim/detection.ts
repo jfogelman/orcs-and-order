@@ -102,8 +102,6 @@ export const DETECT_TRACE = {
   departures: {} as Record<string, number>,
   /** Every spy departure, by unit id, so a not-found agent has a death too. */
   deaths: new Map<number, { turn: number; cause: string }>(),
-  /** Spy units that left the board without `destroyUnit` being called. */
-  vanished: 0,
 };
 
 /** Fast lookup: unit id -> the records about it, one per viewer. */
@@ -114,7 +112,6 @@ export function resetDetection(): void {
   DETECT_TRACE.seen = new Map();
   DETECT_TRACE.departures = {};
   DETECT_TRACE.deaths = new Map();
-  DETECT_TRACE.vanished = 0;
   byUnit.clear();
 }
 
