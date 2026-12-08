@@ -20572,3 +20572,151 @@ mutable state**, and the only other file in `src/ui/` that does that is
 read state they do not own; `pedia.ts` renders text from data. On this
 evidence the remaining files are worth one cheap pass each at most, and the
 skill has found what it is going to find here.
+
+## 203. The odds in `searchFrom`, taken to the ceiling
+
+Built and smoked, **not yet run**. The arms are in `tools/sweep.run.test.ts`
+and the columns they are to be read in are in `tools/sweep.ts`.
+
+Opened by 201, which closed its own question and left this one. 201 put a
+counter on every gate in the sweep and found the gate it suspected is not the
+one that refuses: of 4,041 candidates in range over 24 games, **89.6% were in
+plain colours** -- nothing to see through, so no roll is owed -- 6.7% had
+already been seen through, and the roll was **reached 137 times, 5.71 a
+game**, of which 57 were won. The odds are therefore a live lever and not a
+dead one: at the caps, 5.71 rolls a game is about 4.9 finds instead of 2.4.
+
+Those figures come off the gate counters on **PR #197**, which was still open
+when this branch was cut from `main`. The counters are not in this branch and
+this branch does not need them -- it reads outcomes, not gates -- but anybody
+checking the numbers above against `src/sim/spying.ts` here will not find the
+instrument that produced them.
+
+What 201 could not say is whether that is **worth** anything, and the answer
+is not obvious in either direction. Detection's entire payoff is that
+`appearsTo` stops lying to the finder, which puts the agent into `pickTarget`
+as an enemy -- a mechanism nobody has ever measured.
+
+### One rate, two ladders
+
+201 read 57 of 137 as 41.6% "against `SPY.finds` 0.40". **That was one number
+over two prices.** A disguised agent is scored by `findOdds` off `SPY.finds`
+(0.40, cap 0.85); a hidden one by `unseenOdds` off `UNSEEN.finds` (0.20, cap
+0.60). The agreement with 0.40 was partly luck, and an arm moving one base
+could not be read against a total that mixes both.
+
+`SPY_TRACE.rollDressed` and `rollHidden` split that denominator. Both bases
+move in the arm, because between them those two functions have **one call
+site** -- the roll in `searchFrom` -- and the town's own eyes are a different
+rule on different inputs (`townNotice`, off contentment and the garrison),
+untouched here.
+
+### The columns came first, again
+
+Section 180 pre-registered a reading against a column the harness did not have
+and spent 92 minutes finding out; 183 and 184 both opened by building the
+column. Every quantity in 201's question was a `SPY_TRACE` field the report
+did not print, so:
+
+- **A detection table**, between the game row and the side blocks: `sweeps`,
+  `dressed`, `hidden`, `finds`, `fHidden`, `reads`, `wrecked`, `lost`. Global
+  rather than per side, because `SPY_TRACE` counts the simulation and not the
+  seats.
+- **`agents`** per side, on the same line as `wins` and `units`.
+- **`aGone`** per side: agents that left the board during the game. This is
+  the column the mechanism needs and the one that did not exist in any form.
+  `lost` in the detection table is the two ways the *rules* take an agent --
+  caught reading a town, taken at a works -- and **neither of them is this
+  section's route**. A found agent dies in an ordinary fight, and nothing in
+  the simulation knows that fight was about a spy. Counted by watching the
+  board each half-turn rather than by instrumenting `destroyUnit`, which lives
+  in `combat.ts`: `spying.ts` already imports `awardXp` from it, so a counter
+  there would make the two files a cycle.
+
+All of them are read as a **delta over one game**, not as totals. `SPY_TRACE`
+is a module global that nothing in the simulation resets and `playGame` is
+shared with both probes, which zero it themselves; totals would have grown
+down the run and the table would have looked like a finding.
+
+### The arms
+
+| arm | `SPY.finds` | `UNSEEN.finds` |
+|---|---|---|
+| `as shipped` | 0.40 | 0.20 |
+| `at the ceiling` | **0.85** | **0.60** |
+
+Each base goes to its own cap, so the clamp leaves rank able only to pull a
+roll down. **This is a bracket, not a candidate**: an agent seen through 85% of
+the time it is looked at is not a design anybody has asked for. It is the
+largest effect the lever can have, and if the largest effect moves nothing
+then no setting between does either. Section 125 spent three arms (860, 710,
+610) learning that a ladder of doses under a dead ceiling is three arms of
+nothing.
+
+### What the 12-game smoke already says, and the column it bought
+
+The smoke is 3 games a cell and settles nothing, but it is not silent, and one
+thing in it is worth more than the rest: **the lever plainly reaches the
+roll.** Held-out, the dressed win rate goes from 3.33 finds on 7.00 rolls
+(48%) to 2.33 on 2.67 (87%).
+
+And then the rolls collapse with it -- 13.33 a game to 5.00 -- and total finds
+go **down**, 5.00 to 4.00.
+
+Which exposes a contradiction in 201's own arithmetic, written before any of
+this ran. It priced the ceiling as "5.71 rolls a game yields 4.9 finds instead
+of 2.4" *and* predicted the rolls would fall, because an uncovered unit is
+skipped by the already-seen gate ever after. Both cannot hold. There is a
+reason to expect the second: a find is per viewer per unit and **permanent**,
+so the stock of findable pairs is bounded by how many agents are on the board,
+which the odds do not touch. Better odds then buy the same finds **sooner**
+rather than more of them.
+
+Sooner is worth something -- an agent found on turn 90 has 200 turns left to
+be useless in -- but no column could see it, and without one that result reads
+as "the lever does nothing", which is a different and wrong conclusion. So
+`spyFindTurns` was added on the smoke's evidence: turns summed over the finds
+made in them, reported as `when`, pooled over the arm's finds rather than
+averaged over its games.
+
+### What would count
+
+1. **`finds` or `when`, and the reach test is now the pair of them.** One of
+   the two must move: more finds, or the same finds materially earlier. If
+   neither does, the lever does not reach and nothing below is worth reading --
+   though the smoke has already made that outcome unlikely.
+2. **`dressed` and `hidden` should fall.** An uncovered unit is skipped by the
+   already-seen gate on every later sweep, so finding agents sooner removes
+   them from the denominator. If the rolls hold flat, sides are not sweeping
+   the same agents twice and the feedback 201 described does not exist.
+3. **`reads` and `wrecked`**: the work the other side's agents still get done.
+   This is what the section is about. Detection is worth something only if
+   being seen through *stops* an agent.
+4. **`aGone` and `agents`.** If `reads` falls while `aGone` holds, the finds
+   cost the victim turns rather than bodies -- a real result, and a different
+   rule from the one this arm is testing.
+5. **`wins`, last.** A counter-rule that changes nobody's chances is not a null
+   here; it is the rung working as a tax.
+
+### The risk, and what a null retires
+
+**It is counter-espionage, so it defends whoever already fields the most
+agents.** The Kingdom wins 29 of 108 and spends more gold on spies than
+anybody. If `wins` move, the Kingdom rising is the likely direction, and that
+is a reason to leave the lever alone rather than a success.
+
+**There is no canary arm this run.** Sections 180 and 184 could both check arm
+1 against the previous run bit for bit, because their first arm was the game
+the previous run shipped. Section 195 has shipped a research pair into
+`control()` since, so `as shipped` here is a new baseline.
+
+**Nothing ships from this branch**: two counters, nine columns and a pair of
+arms. No rule changed, so there is no Orcpedia entry to write -- the first
+thing in this arc that will want one is whatever the measurement argues for.
+
+If the ceiling moves `finds` and nothing else, that **retires the detection
+half of slice 4 as a balance lever** -- it works, it is reachable, and making
+it four times as effective changes no outcome -- and the open question becomes
+what being found should *cost*, which is a design question for Jeremy and not
+a number.
+

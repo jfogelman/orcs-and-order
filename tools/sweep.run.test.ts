@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
-import { rawRows, report, runSweep, seedSet } from './sweep';
+import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
+import { SPY } from '../src/sim/spying';
+import { UNSEEN } from '../src/sim/unseen';
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
 
@@ -883,28 +885,120 @@ const buildArms = (): Arm[] => {
     },
   });
 
-  // Section 199's three arms were cancelled before they ran, by the probe and
-  // by a file already on disk. `noTargetWatched` was 1,480 of 1,480 idle turns
-  // on tuned and 482 of 482 on held-out, 1,479 of them actually sweeping --
-  // and the sweeps caught **nobody**, 0 on both sets across 1,961 of them.
+  // Section 199's three arms were cancelled before they ran. `noTargetWatched`
+  // was 1,480 of 1,480 idle turns on tuned and 482 of 482 on held-out, 1,479
+  // of them actually sweeping -- and the sweeps caught **nobody**, 0 on both
+  // sets across 1,961 of them. That verdict stands and both levers stay
+  // pinned false in `control()`.
   //
-  // `tools/out/spyprobe.txt` says why, and says it is not 199's fault: the
-  // shipped game runs **17,543 sweeps for 8 finds** across 24 games, 0.046%
-  // each. The expected yield of 199's 1,961 extra sweeps is **0.89 catches**,
-  // and P(zero) at that rate is 41%. No 324-game run resolves that, and
-  // `wins` could not move on it if it did.
+  // **The arithmetic that used to be written here was wrong, and section 201
+  // found out why.** It read "17,543 sweeps for 8 finds, 0.046% each" off
+  // `tools/out/spyprobe.txt` and concluded the expected yield of 199's extra
+  // sweeps was 0.89 catches with P(zero) = 41% -- a rate that made the zero
+  // unremarkable. That file had been written at section 184 and twelve commits
+  // had touched `spying.ts`, `ai.ts`, `unseen.ts` and `disguise.ts` since. The
+  // current rate is **0.21%**, so the expectation was about **4** and P(zero)
+  // about **2%**. See [[a-report-on-disk-is-dated]].
   //
-  // So there is nothing here to sweep, and the arms are left as this one line
-  // rather than as three that cost 93 minutes to confirm a ceiling of one
-  // catch per twenty-two games. Both levers stay pinned false in `control()`.
+  // Which makes the zero a finding rather than a shrug: those 1,961 sweeps
+  // were materially worse than an average sweep, and the reason is in what
+  // chose them. They happen on ground the agent fell back to *because it could
+  // reach no foreign town*, which is the last place a foreign agent is
+  // standing. An idle sweep at home is not a cheap version of a sweep abroad.
   //
-  // **`npm run sweep` refuses this file as it stands**, and that is the
-  // correct state rather than a broken one: `runSweep` throws on a single arm
-  // ('one arm is a measurement of nothing'), in seconds, before any game is
-  // played. The repository has no open question for it. Whoever opens the next
-  // one replaces this line with their arms -- see section 201 in the queue,
-  // which wants counters in `searchFrom` before it can have a lever at all.
-  return [research('as shipped', () => {})];
+  // ## Section 203: the odds in `searchFrom`, taken to the ceiling
+  //
+  // Section 201 put counters on every gate in the sweep and found the lever
+  // 199 blamed is not the one that refuses. Over 24 games, of 4,041 candidates
+  // in range: **89.6% were in plain colours** (nothing to see through, so no
+  // roll is owed), 6.7% were already seen through, and the roll was **reached
+  // 137 times, 5.71 a game**. 57 of those were won. So the odds are a live
+  // lever and not a dead one -- at the caps, 5.71 rolls a game is about 4.9
+  // finds instead of 2.4 -- and 201 ended on the question it could not answer:
+  // **whether doubling detection is worth anything.**
+  //
+  // ### One rate, two ladders
+  //
+  // 201 read 57 of 137 as 41.6% "against `SPY.finds` 0.40". That was one
+  // number over two prices. A disguised agent is scored by `findOdds` off
+  // `SPY.finds` (0.40, cap 0.85); a hidden one by `unseenOdds` off
+  // `UNSEEN.finds` (0.20, cap 0.60). The agreement with 0.40 was therefore
+  // partly luck, and an arm that moved one base could not be read against a
+  // total mixing both. `SPY_TRACE.rollDressed` and `rollHidden` split the
+  // denominator, and the run reports them.
+  //
+  // Both bases are moved here, because both are the same question and neither
+  // is reached anywhere else: between them `findOdds` and `unseenOdds` have
+  // one call site, the roll in `searchFrom`. The town's own eyes are a
+  // different rule on different inputs (`townNotice`, off contentment and the
+  // garrison) and this arm does not touch it.
+  //
+  // ### Why a ceiling and not a dose ladder
+  //
+  // | arm | `SPY.finds` | `UNSEEN.finds` |
+  // |---|---|---|
+  // | `as shipped` | 0.40 | 0.20 |
+  // | `at the ceiling` | **0.85** | **0.60** |
+  //
+  // Each base goes to its own cap, so the clamp leaves rank able only to pull
+  // a roll *down* from certainty-ish rather than up. **This is a bracket, not
+  // a candidate.** Nothing here is shippable: an agent seen through 85% of the
+  // time it is looked at is not a design anybody has asked for. It is the
+  // largest effect this lever can have, and if the largest effect moves
+  // nothing then no setting between does either and the gradient costs nothing
+  // to skip. Section 125 spent three arms (860, 710, 610) learning that a
+  // ladder of doses below a dead ceiling is three arms of nothing.
+  //
+  // ### What would count, in columns that exist
+  //
+  // All eight are printed by the detection table added in this section, which
+  // is the section 183 guard: section 180 pre-registered a reading against a
+  // column the harness did not have and spent 92 minutes finding out.
+  //
+  // 1. **`finds` or `when`, and the reach test is the pair of them.** The
+  //    12-game smoke says the lever reaches the roll -- held-out, the dressed
+  //    win rate goes from 3.33 finds on 7.00 rolls to 2.33 on 2.67 -- and then
+  //    says something 201 did not expect: the rolls collapse with it, 13.33 a
+  //    game to 5.00, and total finds go *down*, 5.00 to 4.00. A find is per
+  //    viewer per unit and permanent, so the stock of findable pairs is
+  //    bounded by how many agents are on the board, which the odds do not
+  //    touch. Better odds may buy the same finds **sooner** rather than more,
+  //    which is why `when` exists. One of the two must move.
+  // 2. **`dressed` and `hidden` should *fall*.** An uncovered unit is skipped
+  //    by `gateKnown` on every later sweep, so finding agents sooner removes
+  //    them from the denominator. If the rolls hold flat, sides are not
+  //    sweeping the same agents twice and the feedback does not exist.
+  // 3. **`reads` and `wrecked`**: the work the other side's agents still get
+  //    done. This is the one the section is actually about. Detection is only
+  //    worth something if being seen through *stops* an agent.
+  // 4. **`agents` per side.** A find makes `appearsTo` stop lying to the
+  //    finder, so `pickTarget` begins scoring that unit as an enemy -- which
+  //    is a mechanism nobody has ever measured. If `reads` falls while
+  //    `agents` holds, the finds are costing the victim turns rather than
+  //    bodies, and that is a different rule.
+  // 5. **`wins`, last.** A counter-rule that changes nobody's chances is not a
+  //    null result here; it is the rung working as a tax.
+  //
+  // ### The risk, written down first
+  //
+  // **It is counter-espionage, so it defends whoever already fields the most
+  // agents.** The Kingdom wins 29 of 108 and spends more gold on spies than
+  // anybody; doubling what a sweep catches gives the leader the best shield as
+  // well. If `wins` move, the Kingdom rising is the likely direction and it is
+  // a reason to leave the lever where it is rather than a success.
+  //
+  // **And there is no canary arm this run.** Sections 180 and 184 could both
+  // check arm 1 against the previous run bit for bit, because their first arm
+  // was the game the previous run had shipped. Section 195 has shipped a
+  // research pair into `control()` since the last sweep, so `as shipped` here
+  // is a new baseline and the only honest thing to do is say so.
+  return [
+    research('as shipped', () => {}),
+    research('at the ceiling', () => {
+      SPY.finds = SPY.findCap;
+      UNSEEN.finds = UNSEEN.findCap;
+    }),
+  ];
 };
 
 const ARMS: Arm[] = buildArms();
@@ -930,6 +1024,15 @@ describe('sweep', () => {
     'measures the arms in tools/sweep.run.test.ts',
     () => {
       const lines: string[] = [];
+      // What the whole run costs, said by the harness rather than worked out
+      // by hand -- and said even on a smoke, where `runSweep` can only print
+      // the cost of the twelve games it is about to play. See
+      // [[measurement-time-estimates]]: the number quoted to Jeremy has to be
+      // one the tool printed.
+      if (PER_BASE < 18) {
+        const full = ARMS.length * SETS.length * 3 * 18;
+        console.log(`Full run would be: ${estimate(full)}.`);
+      }
       const results = runSweep({
         arms: ARMS,
         sets: SETS,

@@ -243,6 +243,36 @@ describe('the sweep harness', () => {
     expect(playGame(4242, 8)).toEqual(playGame(4242, 8));
   });
 
+  /**
+   * Section 203: the detection figures are a **delta over one game**.
+   *
+   * `SPY_TRACE` and `UNSEEN_TRACE` are module globals that nothing in the
+   * simulation resets, and `playGame` is shared with both probes, which zero
+   * them themselves. Reading the totals here would have made every column
+   * grow down the run -- the first arm's games cheap and the last arm's
+   * enormous -- and the table would have looked like a finding.
+   *
+   * The test above would have caught it, which is why it is worth saying out
+   * loud that it is doing that job: two identical games whose counters
+   * accumulate are not equal.
+   */
+  it('counts detection per game rather than letting it pile up', () => {
+    const first = playGame(4242, 60);
+    const second = playGame(4242, 60);
+    expect(second.spySweeps).toBe(first.spySweeps);
+    expect(second.spyRollsDressed).toBe(first.spyRollsDressed);
+    // Every side that played gets a key, so a side that lost no agent reads
+    // as a zero rather than as absent -- the same rule as `sacks` and `gone`.
+    expect(first.agentsLost.orc).toBe(0);
+    // **Sixty half-turns is turn twenty-odd and nobody owns an agent yet**, so
+    // this test cannot also prove the counters are not structurally zero. A
+    // game long enough to do that costs eighteen seconds, which is the whole
+    // suite's budget for one assertion. The smoke run does that job instead:
+    // `SWEEP_PER_BASE=1` prints the detection table, and a row of zeroes
+    // there is the thing to disbelieve.
+    expect(first.spySweeps).toBe(0);
+  });
+
   it('says what it will cost before it runs', () => {
     const said: string[] = [];
     runSweep({
