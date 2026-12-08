@@ -20572,3 +20572,125 @@ mutable state**, and the only other file in `src/ui/` that does that is
 read state they do not own; `pedia.ts` renders text from data. On this
 evidence the remaining files are worth one cheap pass each at most, and the
 skill has found what it is going to find here.
+
+## 204. What happens to an agent after it is seen through
+
+**Built and smoked, not yet run.** The instrument is `src/sim/detection.ts`
+with four hooks, the probe is `tools/detectionprobe.run.test.ts`
+(`npm run foundagents`), and 25 tests cover both.
+
+Opened by 203, which is on PR #198 and not in this branch -- so the figures
+quoted below come from an instrument that is not here. 203 took the two
+detection ladders to their caps over 216 games, read paired on the same 108
+maps, and found the lever reaches the roll and buys nothing: finds **+0.75 a
+game (t = +3.86)**, towns read **−0.08 a game on a baseline of 13.86, 95% CI
+[−7.1%, +5.9%]**, works wrecked, agents lost and agents alive all flat, no
+faction's wins past p = 0.38.
+
+Three things explain that, and they want different fixes:
+
+1. The finder's target search never sees it.
+2. It is scored and always loses to something else.
+3. It is picked, but too late to matter.
+
+### Reading the code moved the suspect before any of this ran
+
+`nearestEnemyTarget` asks `appearsTo` and `seenBy`, and both honour
+`uncoveredBy` -- `seenBy` ends at `!hiddenFrom(unit, viewer)`, which is the
+line that makes the high tier visible at all once it is found. So explanation
+1 was unlikely on its face, and what turned up instead is the **arithmetic**:
+
+| candidate | weight | hardness term | effective |
+|---|---|---|---|
+| a unit, uncovered agent included | 1.6 | `1 + 0 x 0.6` = 1 | **1.6 x distance** |
+| a town nobody can see | 1 x pull | `1 + 0.5 x 0.6` = 1.3 | **1.3 x distance** |
+
+Both carry the same `grudge`, so against a town of the agent's own side it
+cancels. An uncovered agent therefore wins the race only while it is nearer
+than **13/16 = 81.25%** of that town's distance. That is a race it can win,
+not a gate it cannot pass -- which makes explanation 2 the live one, and makes
+the useful read a **margin** rather than a yes or no.
+
+Pinned in `tests/found-agents.test.ts` at 16 tiles against a town at 20 (it
+wins, 25.6 against 26) and at 17 (it loses, 27.2 against 26), so the number
+fails a test if anybody retunes `HARD_TARGET` or a weight. A fact about the
+code belongs somewhere that breaks, not in a report that goes stale --
+[[a-report-on-disk-is-dated]].
+
+### The control group, which this section was not queued with
+
+"A third of found agents die within fifty turns" is unreadable alone. An agent
+is a 30-shield unit with `attack: 0` standing in somebody else's country; it
+dies anyway. And the obvious fix -- found against never-found, counted from
+birth -- is wrong the other way, because an agent that got found had already
+survived long enough to be found.
+
+What is comparable is a **hazard**: deaths per agent-turn at risk, reported
+three ways, the first two being the same agents.
+
+- found agents, over the turns **before** the find
+- found agents, over the turns **after** it
+- never-found agents, over their whole lives
+
+If being seen through does anything, the second exceeds the first. That
+comparison is within-agent and within-game, so it survives every difference
+between the kind of agent that gets found and the kind that does not.
+
+### What the smoke already settled, for free
+
+Three games, and two of the four questions came back answered.
+
+**203's open number is closed, and 203 was right.** The board watcher saw 64
+spy departures; `destroyUnit` reported 64; none were unaccounted for. The
+causes are the simulation's own strings and **98% are `is wiped out`**, which
+is the ordinary combat death in `movement.ts` -- not an elimination, which is
+what it reads like. So 203's ~36 departures a game against 2.5 by the rules'
+two routes *is* agents dying as ordinary units, exactly as that section
+argued and could not show. **`aGone` is quotable.**
+
+**The probe and the sweep are playing one game, demonstrably.** Those three
+seeds are the base-opening seeds, so 203's raw rows cover them: one find, in
+the hidden tier, over a 219.0-turn mean. The probe reported one find, hidden
+tier, 219.0-turn mean. The report now prints `SPY_TRACE.found` beside its own
+record count permanently, because the two counters sit one line apart in
+`searchFrom` and a gap between them is a wiring fault rather than a finding --
+[[probe-and-sweep-same-game]].
+
+It also shows **finds are bursty**: 2.63 a game on 203's 54-game mean, and one
+across these three. A run has to be sized for the find rate, not the game
+count.
+
+### What would count
+
+1. **`offered`.** If it is near zero, explanation 1 is the answer after all
+   and the fix is a visibility bug, not a balance lever. The smoke's single
+   find was offered, so this is expected high.
+2. **`chosen`, and the margin behind it.** The smoke's one find came closest
+   at **1.92** -- it was in the race and lost by not quite double. A median
+   near 1.2 says one constant would turn this around; a median over 3 says the
+   agent is not really competing and a weight is the wrong lever.
+3. **The hazard, after against before.** The honest test of whether detection
+   costs an agent anything.
+4. **The gap, find to the finder's first attack.** Explanation 3. A find lands
+   around turn 175 of a 250-turn game, so a slow answer is no answer.
+5. **By tier.** `offered` near zero for `hidden` while `dressed` is high is a
+   defect in the high tier, not a thing to tune.
+
+### The risk
+
+**This probe can only find a mechanism, never a balance.** It changes no rule
+and plays the shipped game, so nothing it reports is evidence that any fix is
+worth making -- that needs a sweep, and 203 is the cautionary tale: a lever
+that provably works and provably buys nothing. Whatever this names, the arm
+that follows gets the same treatment.
+
+**And the sample is the constraint, not the clock.** `PROBE_ODDS=ceiling`
+raises the find rate by a third on 203's measurement, which is the only reason
+to want it -- the post-find code is identical either way. But it also changes
+*which* agents get found, so the fate numbers from a ceiling run are a
+different population. The mechanism reads (`offered`, `chosen`, the margin)
+are geometry and transfer; the hazard is within-agent and transfers; the raw
+shares do not.
+
+Nothing ships: an instrument, a probe, and 25 tests. No rule changed, so there
+is no Orcpedia entry.

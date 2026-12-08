@@ -33,6 +33,7 @@ import {
   wardShare,
 } from './upgradeEffects';
 import { noteClash, noteFight } from './diplomacy';
+import { noteAttacked, noteDied } from './detection';
 import { uncover } from './disguise';
 import { drownCargo } from './ships';
 import { BUILDINGS } from '../model/buildings';
@@ -776,6 +777,12 @@ export function resolveCombat(state: GameState, attacker: Unit, defender: Unit):
   // in the game goes through, however it started.
   uncover(defender, attacker.owner);
   uncover(attacker, defender.owner);
+  // Section 204: the turn somebody finally swung at it, which is the gap the
+  // section is really measuring. Both ways round -- an agent has `attack: 0`
+  // and cannot start a fight, but it can be the attacker of record when a
+  // disguised one is walked into.
+  noteAttacked(state, defender, attacker.owner);
+  noteAttacked(state, attacker, defender.owner);
   // Section 116: a war is something that has actually been fought.
   noteClash(state, attacker.owner, defender.owner);
   // Section 135: and it sours what stands between them. Charged to whoever is
@@ -1298,6 +1305,13 @@ export function disband(state: GameState, unit: Unit): number {
  * sections after it would each have found a new way to kill something.
  */
 export function destroyUnit(state: GameState, unit: Unit, cause: string, killer?: Unit): void {
+  // Section 204, behind `DETECT.watching`: what actually takes an agent.
+  // Section 203 measured ~36 spy departures a game against 2.5 by the two
+  // routes the rules count, and could only argue the rest die as ordinary
+  // units. This is the line that can say so, and it is why `detection.ts`
+  // imports nothing: a counter here that reached into `spying.ts` would
+  // close the cycle that kept 203's counter out of this function.
+  if (unitType(unit.type).spy) noteDied(state, unit, cause, killer);
   const i = state.units.indexOf(unit);
   if (i >= 0) state.units.splice(i, 1);
   // A ship that goes down takes its passengers with it. Before the scatter

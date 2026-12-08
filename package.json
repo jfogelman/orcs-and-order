@@ -33,7 +33,8 @@
     "builds": "vitest run --config vitest.sweep.config.ts tools/buildchoiceprobe.run.test.ts",
     "shields": "vitest run --config vitest.sweep.config.ts tools/shieldprobe.run.test.ts",
     "neighbours": "vitest run --config vitest.sweep.config.ts tools/neighbourprobe.run.test.ts",
-    "agents": "vitest run --config vitest.sweep.config.ts tools/agentprobe.run.test.ts"
+    "agents": "vitest run --config vitest.sweep.config.ts tools/agentprobe.run.test.ts",
+    "foundagents": "vitest run --config vitest.sweep.config.ts tools/detectionprobe.run.test.ts"
   },
   "devDependencies": {
     "jsdom": "^30.1.2",

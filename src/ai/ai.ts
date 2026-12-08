@@ -14,6 +14,7 @@ import { HIVEKIN } from '../sim/hivekin';
 import { flagsOf, hasFlag } from '../sim/rules';
 import { STANDING, hostile, standing } from '../sim/diplomacy';
 import { appearsTo, canDisguise, wearDisguise } from '../sim/disguise';
+import { DETECT, noteOffered, noteSearchResult } from '../sim/detection';
 import {
   SPY,
   SPY_TRACE,
@@ -856,13 +857,19 @@ export function nearestEnemyTarget(
   let best: { x: number; y: number } | null = null;
   let bestDist = Infinity;
 
-  const consider = (x: number, y: number, weight: number, hardness: number) => {
-    if (!player.explored[idx(x, y, state.width)]) return;
+  // Section 204 made this return the score it computed. The instrument needs
+  // the number this function used, not a second copy of the formula in the
+  // probe -- that copy would read correctly today and drift the first time
+  // anybody tunes `HARD_TARGET` or a pull. Returns null when the tile is
+  // unexplored, which is "not a candidate" rather than "scored badly".
+  const consider = (x: number, y: number, weight: number, hardness: number): number | null => {
+    if (!player.explored[idx(x, y, state.width)]) return null;
     const dist = distance(from.x, from.y, x, y) * weight * (1 + hardness * HARD_TARGET);
     if (dist < bestDist) {
       bestDist = dist;
       best = { x, y };
     }
+    return dist;
   };
 
   for (const c of state.cities) {
@@ -909,9 +916,16 @@ export function nearestEnemyTarget(
     // the question honestly rather than from a rule about spies.
     const seen = appearsTo(u, playerId);
     if (seen.owner !== playerId && hostile(state, playerId, seen.owner) && seenBy(state, u, playerId)) {
-      consider(u.x, u.y, 1.6 * grudge(state, playerId, seen.owner), 0);
+      const score = consider(u.x, u.y, 1.6 * grudge(state, playerId, seen.owner), 0);
+      // Section 204. A unit is weighed at 1.6 -- treated as over half again
+      // as far as it is -- with `hardness` 0, against towns that carry their
+      // own pulls and a hardness term. Whether an uncovered agent ever wins
+      // that race is the question, and `offered` against `chosen` separates
+      // "never a candidate" from "a candidate that always loses".
+      if (DETECT.watching && score !== null) noteOffered(u.id, playerId, score);
     }
   }
+  if (DETECT.watching) noteSearchResult(best, bestDist);
   return best;
 }
 

@@ -5,6 +5,7 @@ import { UNIT_TYPES, headcount, unitType } from '../model/units';
 import { TECHS } from '../model/techs';
 import { awardXp, XP } from './combat';
 import { STANDING, adjustStanding } from './diplomacy';
+import { noteFound } from './detection';
 import { isDisguised, uncover } from './disguise';
 import { endingFor, endingWorks, isEndingPiece } from './endings';
 import { log, withRng } from './gamestate';
@@ -793,6 +794,11 @@ export function searchFrom(state: GameState, unit: Unit): SearchOutcome {
     const odds = unseenHere ? unseenOdds(unit, other) : findOdds(unit, other);
     if (!withRng(state, (rng) => rng.chance(odds))) continue;
     uncover(other, unit.owner);
+    // Section 204, and only when a probe is watching: this is the one find
+    // route the section is about. An attack uncovers too (`resolveCombat`),
+    // and so do five of the rungs, but a find made by *searching* is the only
+    // one where being seen through happened before anything else did.
+    noteFound(state, other, unit.owner, unseenHere ? 'hidden' : 'dressed');
     awardXp(state, unit, SPY.xpRead);
     SPY_TRACE.found++;
     if (unseenHere) UNSEEN_TRACE.foundBySearch++;
