@@ -457,7 +457,7 @@ describe('the detection chain (section 203)', () => {
       'rollsHidden',
       'finds',
       'findsHidden',
-      'agentsLost',
+      'spyLost',
       'orcAgents',
     ]) {
       expect(header.split('\t'), `${col} is missing`).toContain(col);
@@ -466,5 +466,27 @@ describe('the detection chain (section 203)', () => {
       header.split('\t').length,
       'every column in the header still has a value under it',
     ).toBe(first.split('\t').length);
+  });
+
+  it('names the global loss column for the field it carries, not for the per-side one', () => {
+    // The first version of this header called the global column `agentsLost`,
+    // which is the name of the per-side field -- so a reader pairing the file
+    // by that name got the rules' two routes (caught, lost at the works) while
+    // believing they had the board watcher's count of agents that left the map.
+    // The two differ by more than an order of magnitude, and nothing failed.
+    const rows = rawRows([
+      arm('a', [
+        outcome({ sides: ['orc', 'human'], spyLost: 3, agentsLost: { orc: 40, human: 50 } }),
+      ]),
+    ]);
+    const [header, first] = rows.split('\n');
+    const cols = header.split('\t');
+    expect(cols, 'the global column is named after `spyLost`').toContain('spyLost');
+    expect(cols, 'and does not wear the per-side name').not.toContain('agentsLost');
+    expect(cols).toContain('orcAgentsGone');
+    const at = (name: string) => first.split('\t')[cols.indexOf(name)];
+    expect(at('spyLost'), 'and it carries spyLost, not either side of the watcher').toBe('3');
+    expect(at('orcAgentsGone')).toBe('40');
+    expect(at('humanAgentsGone')).toBe('50');
   });
 });

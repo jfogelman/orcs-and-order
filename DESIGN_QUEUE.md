@@ -20575,8 +20575,10 @@ skill has found what it is going to find here.
 
 ## 203. The odds in `searchFrom`, taken to the ceiling
 
-Built and smoked, **not yet run**. The arms are in `tools/sweep.run.test.ts`
-and the columns they are to be read in are in `tools/sweep.ts`.
+**Measured, 216 games, 61.8 minutes.** The ceiling moves `finds` and nothing
+else, which is the case the pre-registration below named as retiring the
+lever. Result at the bottom; the arms are in `tools/sweep.run.test.ts` and the
+columns in `tools/sweep.ts`.
 
 Opened by 201, which closed its own question and left this one. 201 put a
 counter on every gate in the sweep and found the gate it suspected is not the
@@ -20594,8 +20596,10 @@ instrument that produced them.
 
 What 201 could not say is whether that is **worth** anything, and the answer
 is not obvious in either direction. Detection's entire payoff is that
-`appearsTo` stops lying to the finder, which puts the agent into `pickTarget`
-as an enemy -- a mechanism nobody has ever measured.
+`appearsTo` stops lying to the finder, which puts the agent in front of the
+AI's target picking as an enemy -- a mechanism nobody has ever measured.
+(Written here as `pickTarget`, a function that does not exist; see the
+correction under *Where the chain actually breaks*.)
 
 ### One rate, two ladders
 
@@ -20720,3 +20724,199 @@ it four times as effective changes no outcome -- and the open question becomes
 what being found should *cost*, which is a design question for Jeremy and not
 a number.
 
+
+### Measured
+
+216 games, 61.8 minutes, 17.2s a game against the 18 the estimate assumes. 31
+of 108 games unfinished on `as shipped`, 27 on `at the ceiling`.
+
+**Read paired, not as means.** All 108 map signatures match across the arms, so
+every number below is the mean of a within-map difference and the maps cancel
+out. This is worth more than the usual two-set agreement: the 54 seed-level
+differences in each set carry their own spread, so a t is available on a
+quantity that the arm means can only show as a gap.
+
+#### The instrument reads true
+
+The lever is exactly the price of the roll, which is the first thing worth
+checking and the one thing that cannot be argued with:
+
+| tier | base, shipped → ceiling | measured win rate |
+|---|---|---|
+| dressed (`findOdds`) | 0.40 → 0.85 | 40.7% → 84% |
+| hidden (`unseenOdds`) | 0.20 → 0.60 | 24% → 61% |
+
+Both ladders land on their own base in both arms. 201's 41.6% over the mixed
+denominator was luck after all -- it is the dressed rate, and the hidden tier
+was sitting under it at 24%.
+
+#### The reads, in the order they were registered
+
+Pooled over both sets, per game, ceiling minus shipped:
+
+| column | tuned | held-out | pooled | t |
+|---|---|---|---|---|
+| `dressed` | −1.89 | −1.57 | **−1.73** | −5.48 |
+| `hidden` | −0.96 | −0.41 | **−0.69** | −2.86 |
+| `finds` | +0.69 | +0.82 | **+0.75** | **+3.86** |
+| `fHidden` | +0.20 | +0.39 | **+0.30** | +3.28 |
+| `when` | −11.7 | +3.1 | −4.9 | −1.37 |
+| `reads` | +0.28 | −0.44 | −0.08 | −0.18 |
+| `wrecked` | +0.11 | −0.02 | +0.05 | +1.04 |
+| `aGone` | −0.91 | −1.87 | −1.39 | −1.69 |
+| `agents` | −0.19 | −0.02 | −0.10 | −0.43 |
+| `sweeps` | −36.0 | −6.4 | −21.2 | −1.49 |
+
+**1. `finds` moves; `when` does not.** 247 finds over 108 games becomes 328,
++0.75 a game, t = +3.86, and the sign test agrees on both sets separately (24
+maps up against 8 down on tuned, 24 against 5 on held-out). `when` fails the
+two-set rule outright -- 12 turns earlier on tuned, 3 turns later on held-out
+-- so the column bought on the smoke's evidence earns its keep by ruling its
+own hypothesis out rather than by confirming it. The reach test passes on
+`finds` alone.
+
+**2. The rolls fall, hard.** 477 dressed rolls become 290. t = −5.48 is the
+largest number in the run. `sweeps` is flat, so the same sweeps are happening
+and each one is finding fewer things left to roll on: the already-seen gate is
+eating the denominator, exactly as 201 described and the smoke suggested.
+
+This is the shape of the whole result. **Finds rise by 81 while rolls fall by
+187.** The stock of findable pairs is bounded by the agents on the board, and
+better odds consume it faster rather than enlarging it. Quadrupling the price
+of a roll buys a third more finds, because there was never four times as much
+to find.
+
+**3. `reads` and `wrecked` are a tight null, and this is the section's
+answer.** −0.08 reads a game on a baseline of 13.86, 95% CI **[−7.1%, +5.9%]**.
+Not "we could not detect an effect": the ceiling cannot buy more than about a
+fourteenth of the other side's espionage work in either direction, and the
+point estimate is zero. `wrecked` is 0.05 ± 0.09 on a base of 0.17 -- too rare
+to bound usefully, and not moving.
+
+**4. No bodies either.** `aGone` fails the two-set rule (t = −0.65 against
+−2.16) and its direction is *down* -- marginally fewer agents leaving the board
+when they are found more often, which is the opposite of what the mechanism
+predicts. `agents` alive at the end is flat at −0.10 ± 0.24. So read 4's
+interesting branch never opened: the finds cost the victim neither turns nor
+bodies.
+
+**5. `wins`: nothing.** 12 of 108 maps changed winner, which is ordinary churn
+on a run where 27-31 games never finish. By McNemar on the discordant maps:
+Hive +4/−1 (p = 0.38), Kingdom +2/−5 (p = 0.45), Horde +2/−0, Wandering +2/−0,
+Unbound +1/−1. **The risk did not materialise** -- the registered worry was the
+Kingdom *rising* on a counter-espionage rule, and if anything it drifted the
+other way, well inside chance.
+
+#### Where the chain actually breaks
+
+The lever reaches the roll, the roll reaches the find, and then it stops. A
+find calls `uncover`, which stops `appearsTo` lying to that one side, which
+should put the agent in front of the AI's target picking as an enemy -- and a
+third more finds produce no measurable change in agents lost, agents alive,
+towns read or works wrecked.
+
+**And the function this section has been calling `pickTarget` does not
+exist.** Grepped while writing this up: `src/ai/ai.ts` consumes the seam at
+three places, and they are `nearestEnemyTarget` (line 850, the `appearsTo` call
+at 910), `threatNear` (1445) and `lieInWait` (2652). The name came out of a
+note and was repeated through 201 and this section's own pre-registration
+without anybody opening the file -- [[an-analogy-is-not-a-code-reading]], for
+the third time. It changes no measurement here, because nothing in the arms or
+the columns touches the AI, but it does mean the mechanism everything
+downstream rests on was described from memory.
+
+`nearestEnemyTarget` is the one that would send a unit at an uncovered agent;
+the other two decide whether ground is dangerous and whether to sit still. All
+three are worth reading before anything is built on them.
+
+So the untested link is the one after the find, and it is still untested.
+Nothing here says whether `nearestEnemyTarget` scores an uncovered agent at
+all, scores it too low to ever pick it, or picks it so late that the agent has
+already done its work. A sweep cannot tell those apart; they want a counter on the agent,
+not on the game. **Queued as 204** -- of agents uncovered, how many are dead
+within 5, 20 and 50 turns, and what the AI did with the ones that lived.
+
+#### Two things found while reading it
+
+**The global raw column was labelled `agentsLost` and carried `spyLost`.** The
+per-side field two lines above it in the same function is called `agentsLost`
+too, so the first pass of this analysis paired the file by that name, got the
+rules' two routes (2.5 a game) and read them as the board watcher's count
+(~36 a game). The gap is more than an order of magnitude, which is the only
+reason it was caught. The column is now named `spyLost` after the field it
+carries, with a test that fails on the old name. The summary table was always
+right -- `lost` and `aGone` are far enough apart to read -- and it was only the
+machine-readable file, the one nobody eyeballs, that lied.
+
+**`aGone`'s level is unverified.** ~36 agent departures a game summed over five
+sides, against 2.5 by the rules' two routes and ~10.7 agents alive at the end.
+That is consistent with agents mostly dying as ordinary units, which is the
+whole premise of the column, and the watcher was checked against the two ways
+it could have been wrong -- a disguise keeps `u.type` honest
+(`src/sim/disguise.ts`), and `buyUpgrade` sets `unit.upgrade` rather than
+replacing the unit, so neither churns ids. But "consistent with" is not
+measured, and ten creature types carry `spy: true`. The *difference* this
+section reads is sound either way; the level should not be quoted until 204
+counts it from the other end.
+
+#### What it retires
+
+**The detection half of slice 4 is not a balance lever.** It works, it is
+reachable, it is correctly priced, and taking it to the ceiling changes no
+outcome anybody cares about. There is no setting between 0.40 and 0.85 worth
+sweeping, and section 125's lesson applies in reverse: a ladder of doses under
+a ceiling that moves nothing is a ladder of nothing.
+
+The open question is no longer how often an agent is found. It is **what being
+found should cost** -- and that is Jeremy's, not a number. The cheapest
+candidates, in rising order of how much rule they add: an uncovered agent is
+scored as a target properly (which may be a bug, and is 204's job to say);
+being seen through ends the disguise outright rather than only for the finder;
+a found agent loses its next turn getting out.
+
+Nothing shipped from this branch: two counters, nine columns, a pair of arms, a
+renamed raw column, and twelve tests. No rule changed, so there is no Orcpedia
+entry -- the first thing in this arc that will want one is whatever the costing
+question above is answered with.
+
+## 204. What happens to an agent after it is seen through
+
+Opened by 203 and **not started**. 203 took the detection odds to their cap,
+won a third more finds (t = +3.86) and bought nothing with them: towns read,
+works wrecked, agents lost and agents alive all held. The link it could not
+test is the one after the find.
+
+A find calls `uncover`, which stops `appearsTo` lying to that one viewer
+(`src/sim/disguise.ts:41`) and makes `hiddenFrom` false
+(`src/sim/unseen.ts:105`). The claim everything downstream rests on is that
+the AI then begins scoring the unit as an enemy and it dies in an ordinary
+fight. **Nobody has ever checked that it does**, and the function this was
+attributed to for two sections -- `pickTarget` -- is not in the codebase. The
+three real consumers of the seam are `nearestEnemyTarget`
+(`src/ai/ai.ts:850`, the call at 910), `threatNear` (1445) and `lieInWait`
+(2652). Start by reading them.
+
+Three things would explain 203's null and they want different fixes, so the
+instrument has to tell them apart:
+
+1. `nearestEnemyTarget` never sees it -- a filter upstream of the scoring, or
+   the uncovering side is not the side whose units are nearby.
+2. It is scored and always loses to something else. An agent is a cheap unit
+   standing in the open; whatever `nearestEnemyTarget` weighs may rank a town
+   or a stack above it every time.
+3. It is picked, but too late to matter -- 203's `when` puts a find around turn
+   175 of a ~250-turn game.
+
+This is a probe, not a sweep. The reads are per *agent*, not per game: of the
+agents uncovered, the share dead within 5, 20 and 50 turns; whether any unit
+of the finding side ever named it as a target; and the turn gap between the
+find and the first attack on it. Counted in the rule rather than off the log --
+see [[a-probe-can-be-broken-and-green]], where a forward log reader saw 6% of
+fights and was biased against exactly the busy games this question lives in.
+
+**One thing to settle first.** 203 measured ~36 agent departures a game summed
+over the five sides against 2.5 by the rules' two routes, and could only argue
+that number is plausible rather than show it. The disguise and upgrade paths
+were ruled out as id churn, but ten creature types carry `spy: true` and the
+level has never been counted from the agent's end. Do that here, and 203's
+`aGone` becomes quotable or gets withdrawn.

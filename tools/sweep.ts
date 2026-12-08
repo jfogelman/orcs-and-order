@@ -451,8 +451,8 @@ export interface Outcome {
    *
    * The one column that can say an agent *died* of being found. Section 201
    * established what a find is worth on paper -- `appearsTo` stops lying to
-   * the finder, so `pickTarget` starts scoring that unit as an enemy -- and
-   * nothing has ever measured whether the AI then kills it.
+   * the finder, so `nearestEnemyTarget` starts scoring that unit as an enemy
+   * -- and nothing has ever measured whether the AI then kills it.
    */
   agents: PerSide;
   /**
@@ -461,9 +461,9 @@ export interface Outcome {
    * **The column the mechanism actually needs.** `spyLost` above counts the
    * two ways the *rules* take an agent -- caught reading a town, taken at a
    * works -- and neither of them is section 203's route. A found agent dies in
-   * an ordinary fight, because `appearsTo` has stopped lying to the finder and
-   * `pickTarget` now scores it as an enemy, and no counter in the simulation
-   * knows that fight was about a spy.
+   * an ordinary fight, because `appearsTo` has stopped lying to the finder
+   * and `nearestEnemyTarget` now scores it as an enemy, and no counter in the
+   * simulation knows that fight was about a spy.
    *
    * Counted here by watching the board rather than by instrumenting
    * `destroyUnit`, which lives in `combat.ts`: `spying.ts` already imports
@@ -1363,7 +1363,14 @@ export function rawRows(results: ArmResult[]): string {
     ['findTurns', (o) => o.spyFindTurns],
     ['reads', (o) => o.spyReads],
     ['wrecked', (o) => o.spyWrecked],
-    ['agentsLost', (o) => o.spyLost],
+    // Named for the field it carries, not for the thing a reader might want.
+    // It went out of this function once as `agentsLost`, which is the name of
+    // the *per-side* field two lines up in the block above -- and the first
+    // thing anybody did with the file was pair the wrong column and read the
+    // rules' two routes (caught, lost at the works) as the board watcher's
+    // count of agents that left the map. The summary table calls this `lost`
+    // and the per-side one `aGone`; these two must not nearly-rhyme.
+    ['spyLost', (o) => o.spyLost],
   ];
   const cols = [
     'arm',

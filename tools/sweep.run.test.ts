@@ -972,10 +972,16 @@ const buildArms = (): Arm[] => {
   //    done. This is the one the section is actually about. Detection is only
   //    worth something if being seen through *stops* an agent.
   // 4. **`agents` per side.** A find makes `appearsTo` stop lying to the
-  //    finder, so `pickTarget` begins scoring that unit as an enemy -- which
-  //    is a mechanism nobody has ever measured. If `reads` falls while
+  //    finder, so the AI's target picking begins scoring that unit as an
+  //    enemy -- a mechanism nobody has ever measured. If `reads` falls while
   //    `agents` holds, the finds are costing the victim turns rather than
   //    bodies, and that is a different rule.
+  //
+  //    The picking is `nearestEnemyTarget` (ai.ts:850), with `threatNear` and
+  //    `lieInWait` the other two consumers of the seam. Named `pickTarget`
+  //    here and in section 201 until somebody grepped for it: no such
+  //    function. Nothing in these arms touches the AI, so the measurement
+  //    stands, but the mechanism behind it was described from memory.
   // 5. **`wins`, last.** A counter-rule that changes nobody's chances is not a
   //    null result here; it is the rung working as a tax.
   //
