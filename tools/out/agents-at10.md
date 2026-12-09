@@ -1,5 +1,9 @@
 # why the hoarding sides field one agent, tuned (18 games), **with `SPY.aiListAt` at 10**
 
+*18 games, tuned seeds — measured 2026-12-09 21:55 UTC at `cdf2a32` + uncommitted changes on `probe/stamp-agentprobe`.*
+
+*True as of that commit and no later. Before quoting these figures, run `git log cdf2a32..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
+
 Every faction's cheap agent arrives on one 60-beaker advance, `someone-elses-business`, and `buildOptions` offers only `unlockedUnits`. `SPY.aiWants` is **2**.
 
 **Two things to read this against.** This runs on `main`, so the latecomers play the game *before* section 192 moved their arrival off the Hive's doorstep -- their columns here are the old, shorter lives, and the three hoarders this is about are the Hive, the Unbound and the Wandering Folk, only one of which 192 leaves alone. And in the want table below, a row with **0 `live`** is a want this faction can never be offered at all (the Burrower is a Hive caste, the exorcist needs an Unbound to face), which is a different thing from an advance arriving late -- `blocked` counts both, and only a row with some `live` in it is about timing.
@@ -44,6 +48,43 @@ Every side together, not per faction, because `SPY_TRACE` is one set of counters
 |---|---|---|---|---|---|
 | a town (184) | 35 | 15 | 20 | 9477 | 1.9 attempts |
 | a soldier (136) | 468 | 260 | 208 | 29519 | 26.0 attempts |
+
+## what the agent abroad did with its turns
+
+One rung per turn, one agent abroad a side, and the two sinks sit third and fourth. **This is the denominator section 195 did not have**: the census was written when the ladder was wreck-read-sweep-walk and the four rungs built on top of it were counted nowhere, so a share of it would have been a share of the wrong thing.
+
+| what it did | turns | per game | share |
+|---|---|---|---|
+| wrecked works | 5 | 0.3 | 0% |
+| **bought a town** | 35 | 1.9 | 1% |
+| **turned a soldier** | 468 | 26.0 | 10% |
+| incited a town | 63 | 3.5 | 1% |
+| asked around | 74 | 4.1 | 2% |
+| read a town | 276 | 15.3 | 6% |
+| could not get there | 1878 | 104.3 | 39% |
+| nowhere to go | 0 | 0.0 | 0% |
+| walked | 2040 | 113.3 | 42% |
+| **all of them** | **4839** | **268.8** | |
+
+Of the walking turns, **52** (2.9 a game) were spent at the town it had chosen, with a file too fresh to read again -- `turnFresh`, which does not `return` and so is also counted as walked or stuck. It is an overlay on the rows above, not a row of its own.
+
+## why it could not get there
+
+Section 196 found this is the biggest single thing an agent does with its turns, and `turnStuck` is **two conditions wearing one counter**. They want opposite fixes: a full ring is the agent choosing a town it cannot stand beside, and no route is it choosing one it cannot get to at all.
+
+| | turns | share of stuck |
+|---|---|---|
+| every ring tile occupied or water | 231 | 12% |
+| a free tile, but `routeTo` found no way | 1647 | 88% |
+| **`turnStuck`, which must be their sum** | **1878** | sums |
+| — of those, the town was on another landmass | 1567 | 83% |
+| — of those, it was on ours and the path was blocked | 80 | 4% |
+
+Of those stuck turns, **1796** (96%) chose the **same town as the turn before**, which is the difference between an agent that is slow and one that is stuck forever. Across all turns the agent re-chose its previous town 2963 times. The towns it could not reach averaged **13.6 tiles** away.
+
+Of the **0** turns with nowhere to go, **0** (--) were spent watching our own ground instead of standing still -- `SPY.comesHome`. The rest are turns the agent spent doing nothing at all, which is what 198 left behind.
+
+Of those, **0** actually swept (the others were walking home, which takes the turn too) and they caught **0** disguised or hidden agents. **That last number is the whole case for the section**: a sweep that never catches anybody is a turn wasted more tidily than before.
 
 ## what the standing want was doing, per decision
 
