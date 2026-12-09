@@ -20930,6 +20930,21 @@ fails a test if anybody retunes `HARD_TARGET` or a weight. A fact about the
 code belongs somewhere that breaks, not in a report that goes stale --
 [[a-report-on-disk-is-dated]].
 
+### The report stamps itself, and 201's does too
+
+Both reports open with the commit they were measured at and a `git log` the
+reader can paste. That is one helper, `tools/stamp.ts`, shared with 201 --
+this section and that one each grew a stamp independently and picked a
+different route to the commit, so the helper asks `git` first (the only route
+that knows about uncommitted changes, packed refs or a worktree) and falls
+back to reading `.git` by hand (no subprocess, no `git` on the path). It
+reports `dirty: null` from the fallback and prints nothing, rather than
+claiming a clean tree it never checked. 201's entry has the full reasoning.
+
+The two reports already on disk keep their old first line. The next run
+restamps them; hand-editing a sha into a measurement artefact is how you get a
+file that lies with more authority than one that merely ages.
+
 ### The control group, which this section was not queued with
 
 "A third of found agents die within fifty turns" is unreadable alone. An agent

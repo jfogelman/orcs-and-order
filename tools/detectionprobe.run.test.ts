@@ -237,7 +237,19 @@ describe('found agents', () => {
 
     say('# Section 204: what happens to an agent after it is seen through');
     say();
-    say(reportStamp(`${games} games, ${which} seeds${ceiling ? ', odds at the ceiling' : ''}`));
+    // The paths are the ones whose history would invalidate everything below:
+    // the trace, the two places that write to it, and the targeting the whole
+    // section is a question about. `tools/stamp.ts` turns them into a `git
+    // log` the next reader can paste -- which is the part that `spyprobe.txt`
+    // lacked while 199 quoted it for three weeks.
+    say(
+      reportStamp(`${games} games, ${which} seeds${ceiling ? ', odds at the ceiling' : ''}`, [
+        'src/sim/detection.ts',
+        'src/sim/spying.ts',
+        'src/sim/combat.ts',
+        'src/ai/ai.ts',
+      ]),
+    );
     say();
     say(`Games ${games}, mean length ${f1(gameTurns / games)} turns.`);
     const sweepFinds = SPY_TRACE.found - foundBefore;
