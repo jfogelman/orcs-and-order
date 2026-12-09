@@ -20526,10 +20526,33 @@ function body -- the same lesson as 193's.
 
 `spyprobe.txt` now opens with the commit it was measured at and a line telling
 the reader to run `git log <sha>..HEAD -- src/sim/spying.ts` before quoting
-anything out of it. Read out of `.git/HEAD` rather than by shelling out,
-because `node:child_process` has no typings under this `tsconfig`;
-`tests/node.d.ts` gained `readFileSync` for it, which is the fourth function
-that file exists to declare.
+anything out of it. The second line is the one that does the work: knowing a
+report came from `abc1234` helped nobody for three weeks.
+
+It lives in **`tools/stamp.ts`**, one helper for every probe. This section and
+204 each grew a stamp independently and picked a different route to the
+commit, so the helper keeps both rather than a winner, and for a reason each:
+
+- **`git` is asked first.** It is the only route that knows whether the tree
+  had uncommitted changes, and the only one that resolves a packed ref or
+  works inside a worktree where `.git` is a file. This section avoided it
+  because `node:child_process` had no typings under this DOM-only `tsconfig`,
+  which was true and is now three lines in `tests/node.d.ts`.
+- **Reading `.git` by hand is the fallback**, needing no subprocess and no
+  `git` on the path. This section's version gave up on a packed ref and
+  reported `unknown commit`, which is most checkouts that have been gardened
+  at all; the helper reads `.git/packed-refs` too.
+
+Where the two can disagree, they are made to say so rather than guess:
+`dirty` is `null` from the fallback, meaning *not known*, which prints
+nothing. It is never `false`. A stamp that quietly claims a clean tree it
+never checked is the same class of lie as a report that does not say which
+game it describes.
+
+`tests/stamp.test.ts` covers the formatting cases, and asks both routes for
+this repository's HEAD to check they agree -- without that, the fallback could
+be wrong for years, because it only ever runs when the other one has already
+failed.
 
 Two things it does not fix, both worth knowing:
 
@@ -20539,9 +20562,11 @@ Two things it does not fix, both worth knowing:
   writing a commit sha into a measurement artefact by hand is how you get a
   file that lies with more authority than one that merely ages.
 - **`agentprobe` writes nine reports and none of them are stamped either.**
-  Everything 196 through 199 cites comes out of those. Same two-line fix, not
-  done here because this branch is about `searchFrom` and a probe-wide change
-  wants its own diff.
+  Everything 196 through 199 cites comes out of those -- and 199 is where the
+  seven-fold error happened. Now that the helper exists it is one `reportStamp`
+  call each, but it is still not done here: this branch is about `searchFrom`,
+  and nine reports that need re-running to carry a stamp want their own diff
+  and their own ask.
 
 ## 202. The dialog a keyboard player could walk out of
 

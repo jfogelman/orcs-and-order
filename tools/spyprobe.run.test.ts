@@ -1,12 +1,13 @@
 import { describe, it } from 'vitest';
 declare const process: { env: Record<string, string | undefined> };
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { playerUnits } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { UNSEEN, UNSEEN_TRACE, goesUnseen, resetUnseenTrace } from '../src/sim/unseen';
 import type { GameState } from '../src/model/types';
 import { estimate, playGame, seedSet, TUNED_BASES } from './sweep';
+import { reportStamp } from './stamp';
 // The shipped game, not the levers as they stand. See the note in sweep.run.
 import { control } from './control';
 
@@ -387,24 +388,19 @@ describe('is espionage ever on the board', () => {
     // 199 and 201 as the shipped game's rate. Twelve commits had touched
     // `spying.ts`, `ai.ts`, `unseen.ts` and `disguise.ts` by then, and the
     // real figure was 27,119 and 57. Nothing in `spyprobe.txt` said which game
-    // it described. Now the first line does, so the next reader can run
-    // `git log <sha>..HEAD -- src/sim/spying.ts` and find out in one command.
-    // Read out of `.git` rather than by shelling out: `node:child_process`
-    // has no types under this tsconfig, and the two files involved are a
-    // stable format.
-    let stamp = 'unknown commit';
-    try {
-      const head = readFileSync('.git/HEAD', 'utf8').trim();
-      stamp = head.startsWith('ref: ')
-        ? readFileSync(`.git/${head.slice(5)}`, 'utf8').trim().slice(0, 7)
-        : head.slice(0, 7);
-    } catch {
-      // A checkout without git, or a packed ref, is not a reason to lose the
-      // report. It says 'unknown commit' and the reader knows to be careful.
-    }
+    // it described.
+    //
+    // The two routes to the commit, and the reasoning about which to trust,
+    // now live in `tools/stamp.ts` -- section 204 had grown a second copy of
+    // this. The paths below are the ones whose history would invalidate the
+    // figures, which is what makes the stamp's second line worth pasting.
     lines.unshift(
-      `measured at commit ${stamp} -- figures are true AS OF THIS COMMIT, ` +
-        'check `git log ..HEAD -- src/sim/spying.ts` before quoting them',
+      reportStamp(`${perBase * TUNED_BASES.length} games, tuned seeds`, [
+        'src/sim/spying.ts',
+        'src/sim/unseen.ts',
+        'src/sim/disguise.ts',
+        'src/ai/ai.ts',
+      ]),
       '',
     );
     const report = lines.join('\n');
