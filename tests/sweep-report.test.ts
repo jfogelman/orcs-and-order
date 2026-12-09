@@ -52,6 +52,17 @@ function outcome(over: Partial<Outcome> & { sides: FactionId[] }): Outcome {
     tributeTook: flat(0),
     townsBought: flat(0),
     townsLost: flat(0),
+    spySweeps: 700,
+    spyRollsDressed: 5,
+    spyRollsHidden: 1,
+    spyFinds: 2,
+    spyFindsHidden: 1,
+    spyReads: 1,
+    spyWrecked: 0,
+    spyLost: 0,
+    agents: flat(1),
+    agentsLost: flat(0),
+    spyFindTurns: 200,
     ...over,
   };
 }
@@ -326,5 +337,156 @@ describe('who bought a town and who was bought from (section 184)', () => {
     for (const col of ['orcTownsBought', 'orcTownsLost', 'humanTownsBought', 'humanTownsLost']) {
       expect(header, `${col} is missing`).toContain(col);
     }
+  });
+});
+
+/**
+ * Section 203: detection, in columns, before the arm that moves it runs.
+ *
+ * The same guard as section 183's above, and for the same reason. Section 201
+ * ended with a lever and a question it could not answer -- whether doubling
+ * the odds in `searchFrom` is worth anything -- and every quantity in that
+ * question was a `SPY_TRACE` field the harness did not print. Section 180
+ * spent 92 minutes finding out what that costs.
+ */
+describe('the detection chain (section 203)', () => {
+  it('prints the sweep, the two ladders, the finds and what the agents still did', () => {
+    const text = report([
+      arm('a', [
+        outcome({ sides: ['orc', 'human'], spyFinds: 4, spyRollsDressed: 6 }),
+        outcome({ sides: ['orc', 'human'], spyFinds: 2, spyRollsDressed: 4 }),
+      ]),
+    ]);
+    const lines = text.split('\n');
+    const head = lines.find((l) => l.startsWith('detection'))!;
+    for (const col of ['sweeps', 'dressed', 'hidden', 'finds', 'fHidden', 'reads', 'wrecked', 'lost']) {
+      expect(head, `${col} is not on the detection line`).toContain(col);
+    }
+    const row = lines[lines.indexOf(head) + 2];
+    expect(row, 'the mean of 4 and 2 finds').toContain('3.00');
+    expect(row, 'and the mean of 6 and 4 rolls').toContain('5.00');
+  });
+
+  it('keeps the two ladders apart, which is the whole point of the split', () => {
+    // A total of eight rolls that is seven dressed and one hidden is a
+    // different fact from four and four, and `SPY.finds` prices only one of
+    // them. Section 201 read one blended rate against one of the two bases.
+    const text = report([
+      arm('a', [outcome({ sides: ['orc'], spyRollsDressed: 7, spyRollsHidden: 1 })]),
+    ]);
+    const row = text.split('\n').find((l) => /^a\s/.test(l) && /7\.00/.test(l))!;
+    expect(row).toMatch(/7\.00\s+1\.00/);
+  });
+
+  it('puts the agents a side still has beside its wins, not in a table of its own', () => {
+    // The per-side half of the reading: a find makes `appearsTo` stop lying to
+    // the finder, so the AI starts scoring that unit as an enemy. Whether it
+    // then kills it is a per-side question and belongs on the per-side line.
+    const text = report([
+      arm('a', [
+        outcome({ sides: ['orc', 'human'], agents: { orc: 3, human: 1 } }),
+        outcome({ sides: ['orc', 'human'], agents: { orc: 1, human: 1 } }),
+      ]),
+    ]);
+    const block = text.split('\n\n').find((b) => b.startsWith('Orcs'))!;
+    const [head, , row] = block.split('\n');
+    for (const col of ['wins', 'units', 'agents']) {
+      expect(head, `${col} is not on the side's line`).toContain(col);
+    }
+    expect(row, 'the mean of 3 and 1').toContain('2.00');
+  });
+
+  it('says when a find landed, pooled over the finds and not over the games', () => {
+    // The column exists because section 201's own arithmetic and the
+    // prediction beside it cannot both hold: better odds may buy the same
+    // bounded stock of finds *sooner* rather than more of them, and a mean
+    // over games would let a game with one late find outweigh one with nine
+    // early ones.
+    const text = report([
+      arm('a', [
+        outcome({ sides: ['orc'], spyFinds: 9, spyFindTurns: 900 }),
+        outcome({ sides: ['orc'], spyFinds: 1, spyFindTurns: 300 }),
+      ]),
+    ]);
+    const lines = text.split('\n');
+    const head = lines.find((l) => l.startsWith('detection'))!;
+    expect(head).toContain('when');
+    // 1,200 turns over 10 finds is 120, not the 150 a mean of per-game means
+    // would give.
+    expect(lines[lines.indexOf(head) + 2]).toContain('120');
+  });
+
+  it('reads zero rather than a turn when nothing was found at all', () => {
+    const text = report([arm('a', [outcome({ sides: ['orc'], spyFinds: 0, spyFindTurns: 0 })])]);
+    const lines = text.split('\n');
+    const head = lines.find((l) => l.startsWith('detection'))!;
+    const row = lines[lines.indexOf(head) + 2];
+    // Turn zero does not exist in a played game, so it cannot be mistaken for
+    // one -- and a NaN here would print as `NaN` and stop the column being
+    // read at all.
+    expect(row).not.toContain('NaN');
+    expect(row.trim().split(/\s+/).slice(-4)[0]).toBe('0');
+  });
+
+  it('counts the agents a side lost, which is not the same as the ones it has', () => {
+    // `lost` in the detection table is the two ways the *rules* take an agent.
+    // Being killed for having been seen through is not one of them, and it is
+    // the whole mechanism this section is about, so it has its own column.
+    const text = report([
+      arm('a', [
+        outcome({
+          sides: ['orc', 'human'],
+          agents: { orc: 1, human: 1 },
+          agentsLost: { orc: 4, human: 0 },
+        }),
+      ]),
+    ]);
+    const block = text.split('\n\n').find((b) => b.startsWith('Orcs'))!;
+    const [head, , row] = block.split('\n');
+    expect(head, 'and it is not called lost, which is taken').toContain('aGone');
+    expect(head).not.toContain('lost');
+    expect(row).toMatch(/1\.00\s+4\.00/);
+  });
+
+  it('gives the raw rows every detection column, the global ones included', () => {
+    const rows = rawRows([arm('a', [outcome({ sides: ['orc', 'human'] })])]);
+    const [header, first] = rows.split('\n');
+    for (const col of [
+      'sweeps',
+      'rollsDressed',
+      'rollsHidden',
+      'finds',
+      'findsHidden',
+      'spyLost',
+      'orcAgents',
+    ]) {
+      expect(header.split('\t'), `${col} is missing`).toContain(col);
+    }
+    expect(
+      header.split('\t').length,
+      'every column in the header still has a value under it',
+    ).toBe(first.split('\t').length);
+  });
+
+  it('names the global loss column for the field it carries, not for the per-side one', () => {
+    // The first version of this header called the global column `agentsLost`,
+    // which is the name of the per-side field -- so a reader pairing the file
+    // by that name got the rules' two routes (caught, lost at the works) while
+    // believing they had the board watcher's count of agents that left the map.
+    // The two differ by more than an order of magnitude, and nothing failed.
+    const rows = rawRows([
+      arm('a', [
+        outcome({ sides: ['orc', 'human'], spyLost: 3, agentsLost: { orc: 40, human: 50 } }),
+      ]),
+    ]);
+    const [header, first] = rows.split('\n');
+    const cols = header.split('\t');
+    expect(cols, 'the global column is named after `spyLost`').toContain('spyLost');
+    expect(cols, 'and does not wear the per-side name').not.toContain('agentsLost');
+    expect(cols).toContain('orcAgentsGone');
+    const at = (name: string) => first.split('\t')[cols.indexOf(name)];
+    expect(at('spyLost'), 'and it carries spyLost, not either side of the watcher').toBe('3');
+    expect(at('orcAgentsGone')).toBe('40');
+    expect(at('humanAgentsGone')).toBe('50');
   });
 });

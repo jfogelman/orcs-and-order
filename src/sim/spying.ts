@@ -480,11 +480,18 @@ export const SPY_TRACE = {
    * Section 201: which gate in `searchFrom` refuses, one counter per
    * `continue`.
    *
-   * The shipped game runs **17,543 sweeps for 8 finds** over the 24 games in
-   * `tools/out/spyprobe.txt` -- 0.046% each -- and 199 proved that cannot be
-   * fixed from outside by adding 1,961 more sweeps and catching nobody. A rate
-   * that low usually means the thing never reaches the roll, so these exist to
-   * say so before anybody touches `SPY.finds`.
+   * The shipped game runs **27,119 sweeps for 57 finds** over the 24 games in
+   * `tools/out/spyprobe.txt` -- 0.21% each, 2.38 finds a game. A rate that low
+   * usually means the thing never reaches the roll, so these exist to say so
+   * before anybody touches `SPY.finds`.
+   *
+   * **Those are not the numbers this section was opened on.** 199 read
+   * 17,543 sweeps for 8 finds, 0.046%, off the same filename -- a copy written
+   * at section 184 with twelve commits touching `spying.ts`, `ai.ts`,
+   * `unseen.ts` and `disguise.ts` after it. The figures above are this
+   * section's re-run of those same 24 seeds. Section 203 cites the corrected
+   * rate too, in the arms docblock of `tools/sweep.run.test.ts`, so this is
+   * the one place the stale one survived.
    *
    * They partition `gateCandidates`, which counts every foreign unit the loop
    * examined:
@@ -509,6 +516,23 @@ export const SPY_TRACE = {
   gateOdds: 0,
   /** Calls that never swept at all, for want of a move. */
   sweepRefused: 0,
+  /**
+   * Section 203: the roll in `searchFrom`, split by which ladder priced it.
+   *
+   * Section 201 counted 137 rolls over 24 games, 57 of them won, and read
+   * 41.6% against `SPY.finds` 0.40. **That was one number over two ladders.**
+   * A disguised agent is priced by `findOdds` off `SPY.finds` (0.40, cap
+   * 0.85); a hidden one by `unseenOdds` off `UNSEEN.finds` (0.20, cap 0.60).
+   * A blend of the two landing near either base is luck, and an arm that
+   * moves one of them cannot be read against a total that mixes both.
+   *
+   * Only the rolls are split here. The finds already are: `found` is the
+   * total and `UNSEEN_TRACE.foundBySearch` is the hidden half of it, so the
+   * dressed half is the difference and a third counter would be a fourth
+   * place for the same fact to go stale.
+   */
+  rollDressed: 0,
+  rollHidden: 0,
   /** Sabotage: tried, works wrecked, agents taken at them. Slice 5. */
   wrecks: 0,
   wrecked: 0,
@@ -852,6 +876,14 @@ export function searchFrom(state: GameState, unit: Unit): SearchOutcome {
       continue;
     }
     const odds = unseenHere ? unseenOdds(unit, other) : findOdds(unit, other);
+    // 203 counts the roll by which ladder priced it; 201 counts the refusal.
+    // Both, and in this order, so `rollDressed + rollHidden` is every roll
+    // reached and `gateOdds` is the share of them lost -- which makes the two
+    // sections' counters each other's cross-check:
+    //
+    //     rollDressed + rollHidden = gateOdds + finds made here
+    if (unseenHere) SPY_TRACE.rollHidden++;
+    else SPY_TRACE.rollDressed++;
     if (!withRng(state, (rng) => rng.chance(odds))) {
       SPY_TRACE.gateOdds++;
       continue;

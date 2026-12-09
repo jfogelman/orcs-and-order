@@ -20542,3 +20542,565 @@ Two things it does not fix, both worth knowing:
   Everything 196 through 199 cites comes out of those. Same two-line fix, not
   done here because this branch is about `searchFrom` and a probe-wide change
   wants its own diff.
+
+## 202. The dialog a keyboard player could walk out of
+
+First of the interface work §200's sibling discussion turned up. Not a
+measurement -- there is no sweep column for this and there never will be --
+but it is objective rather than taste, which is why it went first.
+
+**The count that found it.** Across ~7,300 lines of DOM in `src/ui/`: one
+`role=`, one `tabindex`, one `.focus()`. Meanwhile `prefers-reduced-motion` is
+honoured in three places in the stylesheet, so the instinct was already here;
+the coverage was not.
+
+**Why `dom.ts` and not a panel.** `openModal` is 50 lines and **13 of the 18
+files in `src/ui/` import it**. Every dialog in the game is built by that one
+function, so every defect in it is 13 defects and every fix is 13 fixes. That
+is the whole reason this section is small.
+
+| | before | now |
+|---|---|---|
+| announced as | a `<div>` | `role="dialog"`, `aria-modal="true"` |
+| labelled by | nothing | its own `<h2>`, via `aria-labelledby` |
+| focus on open | wherever it was | the dialog itself |
+| focus on close | wherever it was | back to whatever opened it |
+| Tab | walked out onto the map | trapped, wrapping both ways |
+
+**Three decisions worth recording.**
+
+The dialog takes focus, **not its first button**. Focusing a control scrolls to
+it and suggests the player has chosen something; they have not. The dialog
+carries `tabindex="-1"` so it can hold focus without becoming a stop on the
+way round, and `.modal:focus` draws no ring, because it is a container and the
+controls inside it still do.
+
+The way back is **the trigger of the first modal in a chain**, not of the one
+on screen. The end-of-turn chain replaces one question with the next up to
+three times, and the second dialog's opener is a button inside the first --
+already removed from the document by the time anybody asks. `returnFocusTo` is
+read before the outgoing modal is closed and inherited across a replacement.
+A modal the *game* opens has no trigger, and hands focus to the body; that is
+the honest answer rather than a bug.
+
+**Tab is trapped on sticky modals too**, though Escape still is not. Sticky
+means the title screen, which has nothing behind it worth dismissing to -- so
+there is even less reason to let Tab reach the map it is covering.
+
+### What the tests do and do not prove
+
+Nine in `tests/ui/modal.test.ts`, jsdom rather than the stub in
+`tests/modalchain.test.ts`, because focus is the thing under test and a stub
+has nowhere for focus to be. **Eight fail against the old code**; the ninth is
+the Escape regression guard and is meant to pass both ways.
+
+One of them had to be rewritten to be worth anything. The sticky-trap test
+first asserted "focus stayed on the button", which **jsdom reports as true
+even with no trap at all**, because jsdom does not move focus on Tab. It now
+asserts `defaultPrevented`, which is the observable proof that the handler ran.
+
+The real browser covered what jsdom cannot: the accessibility tree reports
+`dialog`, Tab cycles without leaving, the title screen traps on its single
+enabled control, a replacement carries focus into the new dialog, Escape hands
+it back to the real trigger, and the modal is still centred to the pixel with
+no scroll -- `.focus()` scrolls elements into view, which was the regression
+worth checking for.
+
+### No Orcpedia entry
+
+The Orcpedia documents the game's world and rules and has no controls or
+keyboard topic. Nothing a player can do, see or counter in the *game* changed;
+what changed is whether the dialog can be operated without a mouse.
+
+### Next
+
+`harden` on `src/ui/cityPanel.ts` -- one file, the densest interactive surface
+in the game, and the place to find out whether a skill sees anything the
+shared-layer fix did not already cover. Judge pedia's navigation from that
+result rather than buying it up front.
+
+### 202b. `harden` on the city panel
+
+The experiment §202 proposed: one skill, one file, to find out whether it sees
+anything the shared-layer fix did not already cover. It did -- three defects,
+none of them accessibility, none of them visible with perfect data.
+
+Most of `harden`'s checklist does not apply here. There is no network, no API,
+no forms, no server, and one language. What transfers is its edge-case half:
+state lost across a re-render, a wrong thing drawn confidently, and double
+submission. Two of the three came from that.
+
+**1. The way out of the garrison stopped working after the commonest click.**
+The panel redraws itself after almost every interaction, and four of its six
+redraws dropped `onWake` -- buying, the three standing orders, and choosing
+what to build. The two that kept it were the tile picker. So: open a city,
+pick something off the build list, then click a unit in the garrison, and the
+panel closed, woke the unit, and selected nothing. The panel's own comment
+says why that matters -- *"these units are not on the map to click"* -- so the
+only route back to a unit standing in a city silently became a dead end.
+
+**2. Six of the eleven land specials drew the wrong picture.** `spriteCache`
+names the first special of a terrain `<terrain>.png` and the rest
+`<terrain>_2.png` upward. The panel built the unsuffixed name from the terrain
+alone, so grass's second and third specials, and the second of forest, hills,
+mountains and desert, all drew special number one.
+
+**And it could not be caught by the handler built for exactly this.** Every
+icon in this panel has an `onerror` that hides or removes it, so a *missing*
+picture degrades gracefully. This was not missing. `specials/grass.png` exists
+and loads, so the wrong art arrived with a 200 and sat there looking right.
+The fat cross is where the player chooses which tile to work, and section 16
+built it because *"it is choosing between things the player cannot see, and
+choosing wrongly is invisible"*.
+
+Checked before shipping that the fix does not trade a wrong picture for a
+missing one: every terrain's special count matches the art on disk exactly,
+and all seven numbered files serve 200.
+
+**3. Two `Trade` rows.** The same label twice in the same panel, one with the
+gold and beaker split and one without. The bare one is gone.
+
+### A non-finding, which is worth as much
+
+`harden` calls for guarding double submission, and **buying production is
+already safe** -- not by a guard but by construction. After a purchase the
+shields cover the cost, so `rushCost` is zero, and the button is only rendered
+when it is above zero. The second click of a double-click lands where no
+button is. Worth checking and worth writing down, so the next person does not
+add a disabled-while-pending flag that protects nothing.
+
+Also sound already: every empty state has words written for it, listeners die
+with the modal so nothing leaks, and decorative icons carry `alt=""` with the
+naming left to the cell's `title`.
+
+### What the tests prove
+
+Seven in `tests/ui/cityPanel-harden.test.ts`, **five of which fail against the
+old panel**. The two that pass both ways are deliberate: one pins the tile
+picker, which always passed `onWake` and must keep doing so, and one pins the
+*first* special, whose unsuffixed path was right before and after. A fix to
+four of six paths needs the two correct ones held still.
+
+### What this says about the skill
+
+It found two real bugs in 724 lines, and neither was the thing the section
+went looking for -- §202 was an accessibility pass, and the accessibility of
+this panel turned out to be mostly fine once `dom.ts` was fixed. The value was
+in the edge-case checklist, not the design critique.
+
+**Not worth running on `pedia.ts` next.** 2,459 lines, and its job is
+rendering text from data: no shared mutable state across re-renders, nothing
+indexed into a sprite sheet. The two findings here were both *stateful*
+re-render bugs in a panel full of buttons that mutate a city. The next file
+that shape is `src/ui/spying.ts` or `src/ui/techPanel.ts`, not the Orcpedia.
+
+### 202c. `harden` on the spy dialogs, which were mostly already right
+
+One finding, and it is latent. Recorded because a clean file is a result and
+because the reasoning that chose this file was wrong in a way worth keeping.
+
+**The finding: `BuyOutcome` has three kinds and `openTownResult` read two.**
+`impossible` fell through to the refusal's words, which tell the player that
+an offer of **0 gold** was made, that it **named us**, and that **the money is
+gone** -- three statements, all false, in the one case where nothing happened
+at all.
+
+It is **not reachable from today's only caller**, which asks `canBuyTown`
+before opening the offer and then holds the game still behind a modal until
+the answer comes back. So this is a latent lie and not a live one, and saying
+otherwise would be the sort of claim this file of notes exists to prevent.
+Fixed anyway, on two grounds: `buyTown` re-checks `canBuyTown` rather than
+trusting its caller, so the kind exists because somebody expected it to arrive
+one day; and the fix is three lines.
+
+**Fixed by narrowing, not by adding prose.** `openTownResult` now ends on a
+`never`, so a fourth `BuyOutcome` is a compile error in this file instead of a
+fourth confident falsehood. Verified by adding a fourth kind and watching the
+build fail at `src/ui/spying.ts`, then taking it out again -- the one half of
+this section a test cannot assert.
+
+The `outcome.kind === 'refused' ? outcome.gold : 0` that produced the phantom
+0 is gone with it. That ternary was the tell: it is what the type not
+narrowing looks like from inside.
+
+### What was already right, which is most of it
+
+- **Three of the four dialogs are exhaustive.** `SabotageOutcome` (three
+  kinds), `InciteOutcome` and `TurnOutcome` (two each) are all fully covered.
+- **The odds cannot lie at the boundaries.** `turnOdds` is clamped to
+  0.08-0.90 and `buyOdds` to 0.05-0.85, so `Math.round(x * 100)` can never
+  print `0%` on an offer that might work or `100%` on one that might not. This
+  file's own docblock says the odds are shown because hiding them "would make
+  the dial meaningless", so the rounding was worth checking rather than
+  assuming.
+- **Cancelling costs nothing.** Escape, the backdrop and "Never mind" all
+  leave `onChoose` uncalled, so no gold moves and no turn is spent.
+- **Unaffordable offers carry the `disabled` attribute**, not just the class,
+  so section 202's focus trap skips them correctly.
+- Every player-supplied string goes through `escapeHtml`; `noticedBox`'s
+  second argument is deliberately trusted HTML assembled from escaped parts.
+
+### Where the choice of this file was wrong
+
+202b predicted `spying.ts` next because its findings were **stateful
+re-render** bugs and this looked like the same shape. It is not that shape at
+all: these dialogs are fire-and-forget, they never redraw themselves, and they
+hold no state across a click. The class of bug that cost the city panel its
+garrison route **cannot occur here**.
+
+So the prediction was right that the file was worth a look and wrong about
+why, and the rule it suggests is the opposite of the one it was reasoning
+from: **the shape that repays `harden` is a panel that redraws itself around
+mutable state**, and the only other file in `src/ui/` that does that is
+`cityPanel.ts`, which is done. `techPanel.ts` and `advisors.ts` redraw but
+read state they do not own; `pedia.ts` renders text from data. On this
+evidence the remaining files are worth one cheap pass each at most, and the
+skill has found what it is going to find here.
+
+## 203. The odds in `searchFrom`, taken to the ceiling
+
+**Measured, 216 games, 61.8 minutes.** The ceiling moves `finds` and nothing
+else, which is the case the pre-registration below named as retiring the
+lever. Result at the bottom; the arms are in `tools/sweep.run.test.ts` and the
+columns in `tools/sweep.ts`.
+
+Opened by 201, which closed its own question and left this one. 201 put a
+counter on every gate in the sweep and found the gate it suspected is not the
+one that refuses: of 4,041 candidates in range over 24 games, **89.6% were in
+plain colours** -- nothing to see through, so no roll is owed -- 6.7% had
+already been seen through, and the roll was **reached 137 times, 5.71 a
+game**, of which 57 were won. The odds are therefore a live lever and not a
+dead one: at the caps, 5.71 rolls a game is about 4.9 finds instead of 2.4.
+
+Those figures come off the gate counters on **PR #197**, which was still open
+when this branch was cut from `main`. The counters are not in this branch and
+this branch does not need them -- it reads outcomes, not gates -- but anybody
+checking the numbers above against `src/sim/spying.ts` here will not find the
+instrument that produced them.
+
+What 201 could not say is whether that is **worth** anything, and the answer
+is not obvious in either direction. Detection's entire payoff is that
+`appearsTo` stops lying to the finder, which puts the agent in front of the
+AI's target picking as an enemy -- a mechanism nobody has ever measured.
+(Written here as `pickTarget`, a function that does not exist; see the
+correction under *Where the chain actually breaks*.)
+
+### One rate, two ladders
+
+201 read 57 of 137 as 41.6% "against `SPY.finds` 0.40". **That was one number
+over two prices.** A disguised agent is scored by `findOdds` off `SPY.finds`
+(0.40, cap 0.85); a hidden one by `unseenOdds` off `UNSEEN.finds` (0.20, cap
+0.60). The agreement with 0.40 was partly luck, and an arm moving one base
+could not be read against a total that mixes both.
+
+`SPY_TRACE.rollDressed` and `rollHidden` split that denominator. Both bases
+move in the arm, because between them those two functions have **one call
+site** -- the roll in `searchFrom` -- and the town's own eyes are a different
+rule on different inputs (`townNotice`, off contentment and the garrison),
+untouched here.
+
+### The columns came first, again
+
+Section 180 pre-registered a reading against a column the harness did not have
+and spent 92 minutes finding out; 183 and 184 both opened by building the
+column. Every quantity in 201's question was a `SPY_TRACE` field the report
+did not print, so:
+
+- **A detection table**, between the game row and the side blocks: `sweeps`,
+  `dressed`, `hidden`, `finds`, `fHidden`, `reads`, `wrecked`, `lost`. Global
+  rather than per side, because `SPY_TRACE` counts the simulation and not the
+  seats.
+- **`agents`** per side, on the same line as `wins` and `units`.
+- **`aGone`** per side: agents that left the board during the game. This is
+  the column the mechanism needs and the one that did not exist in any form.
+  `lost` in the detection table is the two ways the *rules* take an agent --
+  caught reading a town, taken at a works -- and **neither of them is this
+  section's route**. A found agent dies in an ordinary fight, and nothing in
+  the simulation knows that fight was about a spy. Counted by watching the
+  board each half-turn rather than by instrumenting `destroyUnit`, which lives
+  in `combat.ts`: `spying.ts` already imports `awardXp` from it, so a counter
+  there would make the two files a cycle.
+
+All of them are read as a **delta over one game**, not as totals. `SPY_TRACE`
+is a module global that nothing in the simulation resets and `playGame` is
+shared with both probes, which zero it themselves; totals would have grown
+down the run and the table would have looked like a finding.
+
+### The arms
+
+| arm | `SPY.finds` | `UNSEEN.finds` |
+|---|---|---|
+| `as shipped` | 0.40 | 0.20 |
+| `at the ceiling` | **0.85** | **0.60** |
+
+Each base goes to its own cap, so the clamp leaves rank able only to pull a
+roll down. **This is a bracket, not a candidate**: an agent seen through 85% of
+the time it is looked at is not a design anybody has asked for. It is the
+largest effect the lever can have, and if the largest effect moves nothing
+then no setting between does either. Section 125 spent three arms (860, 710,
+610) learning that a ladder of doses under a dead ceiling is three arms of
+nothing.
+
+### What the 12-game smoke already says, and the column it bought
+
+The smoke is 3 games a cell and settles nothing, but it is not silent, and one
+thing in it is worth more than the rest: **the lever plainly reaches the
+roll.** Held-out, the dressed win rate goes from 3.33 finds on 7.00 rolls
+(48%) to 2.33 on 2.67 (87%).
+
+And then the rolls collapse with it -- 13.33 a game to 5.00 -- and total finds
+go **down**, 5.00 to 4.00.
+
+Which exposes a contradiction in 201's own arithmetic, written before any of
+this ran. It priced the ceiling as "5.71 rolls a game yields 4.9 finds instead
+of 2.4" *and* predicted the rolls would fall, because an uncovered unit is
+skipped by the already-seen gate ever after. Both cannot hold. There is a
+reason to expect the second: a find is per viewer per unit and **permanent**,
+so the stock of findable pairs is bounded by how many agents are on the board,
+which the odds do not touch. Better odds then buy the same finds **sooner**
+rather than more of them.
+
+Sooner is worth something -- an agent found on turn 90 has 200 turns left to
+be useless in -- but no column could see it, and without one that result reads
+as "the lever does nothing", which is a different and wrong conclusion. So
+`spyFindTurns` was added on the smoke's evidence: turns summed over the finds
+made in them, reported as `when`, pooled over the arm's finds rather than
+averaged over its games.
+
+### What would count
+
+1. **`finds` or `when`, and the reach test is now the pair of them.** One of
+   the two must move: more finds, or the same finds materially earlier. If
+   neither does, the lever does not reach and nothing below is worth reading --
+   though the smoke has already made that outcome unlikely.
+2. **`dressed` and `hidden` should fall.** An uncovered unit is skipped by the
+   already-seen gate on every later sweep, so finding agents sooner removes
+   them from the denominator. If the rolls hold flat, sides are not sweeping
+   the same agents twice and the feedback 201 described does not exist.
+3. **`reads` and `wrecked`**: the work the other side's agents still get done.
+   This is what the section is about. Detection is worth something only if
+   being seen through *stops* an agent.
+4. **`aGone` and `agents`.** If `reads` falls while `aGone` holds, the finds
+   cost the victim turns rather than bodies -- a real result, and a different
+   rule from the one this arm is testing.
+5. **`wins`, last.** A counter-rule that changes nobody's chances is not a null
+   here; it is the rung working as a tax.
+
+### The risk, and what a null retires
+
+**It is counter-espionage, so it defends whoever already fields the most
+agents.** The Kingdom wins 29 of 108 and spends more gold on spies than
+anybody. If `wins` move, the Kingdom rising is the likely direction, and that
+is a reason to leave the lever alone rather than a success.
+
+**There is no canary arm this run.** Sections 180 and 184 could both check arm
+1 against the previous run bit for bit, because their first arm was the game
+the previous run shipped. Section 195 has shipped a research pair into
+`control()` since, so `as shipped` here is a new baseline.
+
+**Nothing ships from this branch**: two counters, nine columns and a pair of
+arms. No rule changed, so there is no Orcpedia entry to write -- the first
+thing in this arc that will want one is whatever the measurement argues for.
+
+If the ceiling moves `finds` and nothing else, that **retires the detection
+half of slice 4 as a balance lever** -- it works, it is reachable, and making
+it four times as effective changes no outcome -- and the open question becomes
+what being found should *cost*, which is a design question for Jeremy and not
+a number.
+
+
+### Measured
+
+216 games, 61.8 minutes, 17.2s a game against the 18 the estimate assumes. 31
+of 108 games unfinished on `as shipped`, 27 on `at the ceiling`.
+
+**Read paired, not as means.** All 108 map signatures match across the arms, so
+every number below is the mean of a within-map difference and the maps cancel
+out. This is worth more than the usual two-set agreement: the 54 seed-level
+differences in each set carry their own spread, so a t is available on a
+quantity that the arm means can only show as a gap.
+
+#### The instrument reads true
+
+The lever is exactly the price of the roll, which is the first thing worth
+checking and the one thing that cannot be argued with:
+
+| tier | base, shipped → ceiling | measured win rate |
+|---|---|---|
+| dressed (`findOdds`) | 0.40 → 0.85 | 40.7% → 84% |
+| hidden (`unseenOdds`) | 0.20 → 0.60 | 24% → 61% |
+
+Both ladders land on their own base in both arms. 201's 41.6% over the mixed
+denominator was luck after all -- it is the dressed rate, and the hidden tier
+was sitting under it at 24%.
+
+#### The reads, in the order they were registered
+
+Pooled over both sets, per game, ceiling minus shipped:
+
+| column | tuned | held-out | pooled | t |
+|---|---|---|---|---|
+| `dressed` | −1.89 | −1.57 | **−1.73** | −5.48 |
+| `hidden` | −0.96 | −0.41 | **−0.69** | −2.86 |
+| `finds` | +0.69 | +0.82 | **+0.75** | **+3.86** |
+| `fHidden` | +0.20 | +0.39 | **+0.30** | +3.28 |
+| `when` | −11.7 | +3.1 | −4.9 | −1.37 |
+| `reads` | +0.28 | −0.44 | −0.08 | −0.18 |
+| `wrecked` | +0.11 | −0.02 | +0.05 | +1.04 |
+| `aGone` | −0.91 | −1.87 | −1.39 | −1.69 |
+| `agents` | −0.19 | −0.02 | −0.10 | −0.43 |
+| `sweeps` | −36.0 | −6.4 | −21.2 | −1.49 |
+
+**1. `finds` moves; `when` does not.** 247 finds over 108 games becomes 328,
++0.75 a game, t = +3.86, and the sign test agrees on both sets separately (24
+maps up against 8 down on tuned, 24 against 5 on held-out). `when` fails the
+two-set rule outright -- 12 turns earlier on tuned, 3 turns later on held-out
+-- so the column bought on the smoke's evidence earns its keep by ruling its
+own hypothesis out rather than by confirming it. The reach test passes on
+`finds` alone.
+
+**2. The rolls fall, hard.** 477 dressed rolls become 290. t = −5.48 is the
+largest number in the run. `sweeps` is flat, so the same sweeps are happening
+and each one is finding fewer things left to roll on: the already-seen gate is
+eating the denominator, exactly as 201 described and the smoke suggested.
+
+This is the shape of the whole result. **Finds rise by 81 while rolls fall by
+187.** The stock of findable pairs is bounded by the agents on the board, and
+better odds consume it faster rather than enlarging it. Quadrupling the price
+of a roll buys a third more finds, because there was never four times as much
+to find.
+
+**3. `reads` and `wrecked` are a tight null, and this is the section's
+answer.** −0.08 reads a game on a baseline of 13.86, 95% CI **[−7.1%, +5.9%]**.
+Not "we could not detect an effect": the ceiling cannot buy more than about a
+fourteenth of the other side's espionage work in either direction, and the
+point estimate is zero. `wrecked` is 0.05 ± 0.09 on a base of 0.17 -- too rare
+to bound usefully, and not moving.
+
+**4. No bodies either.** `aGone` fails the two-set rule (t = −0.65 against
+−2.16) and its direction is *down* -- marginally fewer agents leaving the board
+when they are found more often, which is the opposite of what the mechanism
+predicts. `agents` alive at the end is flat at −0.10 ± 0.24. So read 4's
+interesting branch never opened: the finds cost the victim neither turns nor
+bodies.
+
+**5. `wins`: nothing.** 12 of 108 maps changed winner, which is ordinary churn
+on a run where 27-31 games never finish. By McNemar on the discordant maps:
+Hive +4/−1 (p = 0.38), Kingdom +2/−5 (p = 0.45), Horde +2/−0, Wandering +2/−0,
+Unbound +1/−1. **The risk did not materialise** -- the registered worry was the
+Kingdom *rising* on a counter-espionage rule, and if anything it drifted the
+other way, well inside chance.
+
+#### Where the chain actually breaks
+
+The lever reaches the roll, the roll reaches the find, and then it stops. A
+find calls `uncover`, which stops `appearsTo` lying to that one side, which
+should put the agent in front of the AI's target picking as an enemy -- and a
+third more finds produce no measurable change in agents lost, agents alive,
+towns read or works wrecked.
+
+**And the function this section has been calling `pickTarget` does not
+exist.** Grepped while writing this up: `src/ai/ai.ts` consumes the seam at
+three places, and they are `nearestEnemyTarget` (line 850, the `appearsTo` call
+at 910), `threatNear` (1445) and `lieInWait` (2652). The name came out of a
+note and was repeated through 201 and this section's own pre-registration
+without anybody opening the file -- [[an-analogy-is-not-a-code-reading]], for
+the third time. It changes no measurement here, because nothing in the arms or
+the columns touches the AI, but it does mean the mechanism everything
+downstream rests on was described from memory.
+
+`nearestEnemyTarget` is the one that would send a unit at an uncovered agent;
+the other two decide whether ground is dangerous and whether to sit still. All
+three are worth reading before anything is built on them.
+
+So the untested link is the one after the find, and it is still untested.
+Nothing here says whether `nearestEnemyTarget` scores an uncovered agent at
+all, scores it too low to ever pick it, or picks it so late that the agent has
+already done its work. A sweep cannot tell those apart; they want a counter on the agent,
+not on the game. **Queued as 204** -- of agents uncovered, how many are dead
+within 5, 20 and 50 turns, and what the AI did with the ones that lived.
+
+#### Two things found while reading it
+
+**The global raw column was labelled `agentsLost` and carried `spyLost`.** The
+per-side field two lines above it in the same function is called `agentsLost`
+too, so the first pass of this analysis paired the file by that name, got the
+rules' two routes (2.5 a game) and read them as the board watcher's count
+(~36 a game). The gap is more than an order of magnitude, which is the only
+reason it was caught. The column is now named `spyLost` after the field it
+carries, with a test that fails on the old name. The summary table was always
+right -- `lost` and `aGone` are far enough apart to read -- and it was only the
+machine-readable file, the one nobody eyeballs, that lied.
+
+**`aGone`'s level is unverified.** ~36 agent departures a game summed over five
+sides, against 2.5 by the rules' two routes and ~10.7 agents alive at the end.
+That is consistent with agents mostly dying as ordinary units, which is the
+whole premise of the column, and the watcher was checked against the two ways
+it could have been wrong -- a disguise keeps `u.type` honest
+(`src/sim/disguise.ts`), and `buyUpgrade` sets `unit.upgrade` rather than
+replacing the unit, so neither churns ids. But "consistent with" is not
+measured, and ten creature types carry `spy: true`. The *difference* this
+section reads is sound either way; the level should not be quoted until 204
+counts it from the other end.
+
+#### What it retires
+
+**The detection half of slice 4 is not a balance lever.** It works, it is
+reachable, it is correctly priced, and taking it to the ceiling changes no
+outcome anybody cares about. There is no setting between 0.40 and 0.85 worth
+sweeping, and section 125's lesson applies in reverse: a ladder of doses under
+a ceiling that moves nothing is a ladder of nothing.
+
+The open question is no longer how often an agent is found. It is **what being
+found should cost** -- and that is Jeremy's, not a number. The cheapest
+candidates, in rising order of how much rule they add: an uncovered agent is
+scored as a target properly (which may be a bug, and is 204's job to say);
+being seen through ends the disguise outright rather than only for the finder;
+a found agent loses its next turn getting out.
+
+Nothing shipped from this branch: two counters, nine columns, a pair of arms, a
+renamed raw column, and twelve tests. No rule changed, so there is no Orcpedia
+entry -- the first thing in this arc that will want one is whatever the costing
+question above is answered with.
+
+## 204. What happens to an agent after it is seen through
+
+Opened by 203 and **not started**. 203 took the detection odds to their cap,
+won a third more finds (t = +3.86) and bought nothing with them: towns read,
+works wrecked, agents lost and agents alive all held. The link it could not
+test is the one after the find.
+
+A find calls `uncover`, which stops `appearsTo` lying to that one viewer
+(`src/sim/disguise.ts:41`) and makes `hiddenFrom` false
+(`src/sim/unseen.ts:105`). The claim everything downstream rests on is that
+the AI then begins scoring the unit as an enemy and it dies in an ordinary
+fight. **Nobody has ever checked that it does**, and the function this was
+attributed to for two sections -- `pickTarget` -- is not in the codebase. The
+three real consumers of the seam are `nearestEnemyTarget`
+(`src/ai/ai.ts:850`, the call at 910), `threatNear` (1445) and `lieInWait`
+(2652). Start by reading them.
+
+Three things would explain 203's null and they want different fixes, so the
+instrument has to tell them apart:
+
+1. `nearestEnemyTarget` never sees it -- a filter upstream of the scoring, or
+   the uncovering side is not the side whose units are nearby.
+2. It is scored and always loses to something else. An agent is a cheap unit
+   standing in the open; whatever `nearestEnemyTarget` weighs may rank a town
+   or a stack above it every time.
+3. It is picked, but too late to matter -- 203's `when` puts a find around turn
+   175 of a ~250-turn game.
+
+This is a probe, not a sweep. The reads are per *agent*, not per game: of the
+agents uncovered, the share dead within 5, 20 and 50 turns; whether any unit
+of the finding side ever named it as a target; and the turn gap between the
+find and the first attack on it. Counted in the rule rather than off the log --
+see [[a-probe-can-be-broken-and-green]], where a forward log reader saw 6% of
+fights and was biased against exactly the busy games this question lives in.
+
+**One thing to settle first.** 203 measured ~36 agent departures a game summed
+over the five sides against 2.5 by the rules' two routes, and could only argue
+that number is plausible rather than show it. The disguise and upgrade paths
+were ruled out as id churn, but ten creature types carry `spy: true` and the
+level has never been counted from the agent's end. Do that here, and 203's
+`aGone` becomes quotable or gets withdrawn.

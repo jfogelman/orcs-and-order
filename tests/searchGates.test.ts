@@ -49,6 +49,16 @@ function partitions(found: number): void {
     SPY_TRACE.gateOdds +
     found;
   expect(sum, 'the gates must partition the candidates examined').toBe(SPY_TRACE.gateCandidates);
+  // Section 203's two tier counters landed in the same loop, one line above
+  // `gateOdds`, and the merge of the two sections makes them each other's
+  // cross-check: every roll reached is priced by exactly one ladder, and is
+  // then either lost to `gateOdds` or found. Asserted here because the two
+  // sets of counters are maintained four lines apart and nothing else ties
+  // them together.
+  expect(
+    SPY_TRACE.rollDressed + SPY_TRACE.rollHidden,
+    'every roll reached is priced by one ladder, then lost or won',
+  ).toBe(SPY_TRACE.gateOdds + found);
 }
 
 beforeEach(() => {
