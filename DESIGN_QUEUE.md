@@ -20254,6 +20254,30 @@ rank, rank changes later odds, and the game would have diverged.
 
 ### Why that zero is the base rate and not an indictment
 
+> **Wrong, and corrected by section 201. Everything in this subsection rests
+> on a stale file.** `tools/out/spyprobe.txt` was last written at **section
+> 184, on 17 November**, with twelve commits touching `spying.ts`, `ai.ts`,
+> `unseen.ts` and `disguise.ts` after it. The rate it gave -- 0.046% a sweep,
+> 8 finds in 24 games -- was a fact about a game that no longer existed when I
+> quoted it. 201 re-ran the same 24 seeds on the shipped game: **27,119
+> sweeps, 57 finds, 0.21% a sweep, 2.38 finds a game.**
+>
+> At that rate, 199's 1,961 come-home sweeps expected **4.1** finds and
+> P(zero) is about **2%**, not 41%. So the zero below is *not* the base rate,
+> and the reasoning in this subsection does not hold.
+>
+> **199's verdict survives on a better reason.** Those sweeps are idle
+> precisely in the games where there is nothing to catch: an agent has no
+> reachable foreign town when the enemy is far away or across water, and an
+> enemy whose towns we cannot reach is one whose agents are not walking past
+> ours either. The turns and the emptiness have a common cause, which is a
+> stronger argument against shipping `comesHome` than the one I made.
+>
+> Kept rather than rewritten, because the mistake is the point: a measurement
+> on disk is a measurement *as of a commit*, and nothing in the filename says
+> so. 201 wired `estimate()` and a smoke-safe filename into that probe; what
+> it still does not carry is its own date.
+
 `tools/out/spyprobe.txt`, sitting on disk since 19 November and costing
 nothing to read, has the number that settles this. **In the shipped game,
 across 24 games: 17,543 sweeps, 8 finds.** A rate of **0.046% per sweep**.
@@ -20316,7 +20340,12 @@ Not started. Opened by 199, which found the number by accident while pricing
 something else.
 
 **17,543 sweeps for 8 finds.** That is the shipped game across the 24 games in
-`tools/out/spyprobe.txt` -- **0.046% per sweep**. Slice 4 of the spy arc is
+`tools/out/spyprobe.txt` -- **0.046% per sweep**. (**Stale, and this section's
+own run is what found that out**: the file dated from section 184 and the real
+figure is 27,119 sweeps for 57 finds, 0.21%. See "Measured, 24 games" below.
+The section's premise survives it -- detection still resolves about twice a
+game while the risk half fires far more often -- but every number in this
+paragraph is a game old.) Slice 4 of the spy arc is
 built, has an Orcpedia entry, is reachable by every side, and resolves about
 once every three games across all five sides combined. Over the same games,
 `caught` -- one of our own agents taken while reading somebody else's town --
@@ -20358,6 +20387,197 @@ Not raise `SPY.finds` to make the number look better. If gate 2 or 3 is doing
 the refusing, the odds are irrelevant and a higher roll changes nothing except
 on the rare occasion the loop gets that far -- which is 198 and 199's mistake
 twice over, priced before it is built this time.
+
+### The instrument, and one reordering it needed
+
+One counter per `continue` in `searchFrom`, partitioning `gateCandidates`:
+
+    gateCandidates = gateRange + gateKnown + gatePlain
+                   + gateUnseen + gateOdds + finds
+
+plus `sweepRefused` outside it, for a call that never swept for want of a
+move. The probe asserts the partition and prints `DOES NOT SUM` if it ever
+stops holding, which is 197's habit and the only thing that makes a share of
+a denominator trustworthy.
+
+**`uncoveredBy` was asked before distance, and that had to change.** In the
+old order, every already-seen unit on the far side of the map was charged to
+the already-uncovered gate -- the gate this section was written to suspect. It
+would have confirmed its own hypothesis by construction. Every predicate
+between the top of the loop and the roll is pure, so their order is free and
+only the roll has to stay last, because it spends the RNG; they now run in the
+order that makes the counter names true. `tests/searchGates.test.ts` has a
+test for exactly this, and it is the one test in the file that fails against
+the old code -- the other seven cannot, since they assert counters that did
+not previously exist.
+
+**Two denominators, and only the second is a diagnosis.** The loop examines
+every foreign unit on the map on every sweep, so `out of range` reads 99.8%
+and means nothing but "the map is bigger than two tiles". The report shows it
+once as an artefact and then re-bases everything on what was **in range**.
+
+### What the three-game smoke says, pending the real run
+
+Not a finding yet -- `SPYPROBE_PER_BASE=1`, three games, and this section
+exists because small numbers were being over-read. But the shape is lopsided
+enough to pre-register against:
+
+| of 415 candidates **in range** (138 a game) | | |
+|---|---|---|
+| in plain colours -- nothing to see through | **96.4%** | 400 |
+| already seen through | 2.4% | 10 |
+| disguised, standing in fog | 0.0% | 0 |
+| reached the roll and lost | 1.0% | 4 |
+| found | 0.2% | 1 |
+| **rolls ever made** | | **5, or 1.67 a game** |
+
+**My suspicion was wrong.** 199 nominated gate 3, the already-uncovered skip,
+on the theory that juniors sweeping the same ground take all the credit. It is
+**2.4%**. The juniors are not the problem.
+
+What the smoke says instead: a sweeper almost never has anything to find.
+96% of what comes within its two tiles is ordinary soldiery in its own
+colours, and **the roll happens 1.67 times a game**. That is the ceiling on
+the odds lever: `SPY.finds` at 1.0 could turn 1.67 rolls into 1.67 finds, from
+a measured 0.33 -- a fivefold rise on a base so small that the feature would
+still resolve once or twice a game.
+
+So the lever this section was told not to reach for is confirmed as the wrong
+one, for the reason it was told: the loop does not get that far.
+
+### What the 24-game run must confirm before anything is built
+
+Pre-registered, in this order:
+
+1. **`rolls ever made` per game.** If it is near 1.67, the odds are a dead
+   lever and the section's answer is "range or nothing". If it is ten times
+   that, the smoke caught an unlucky three games and the odds are back in play.
+2. **`in plain colours` as a share of in-range.** This is the structural
+   number: it says the hunters and the hunted are not in the same places.
+3. **`already seen thru`.** Must stay small, or 199's hypothesis is revived
+   and the fix is about *which* agent sweeps rather than about range.
+
+Only then a lever, and the candidates are about **range or placement**, not
+odds: the searcher's `sight`, or where `watchOurOwnGround` parks an idle
+agent, which 199 established is next to our own nearest town -- possibly the
+one place an enemy agent heading for *that town* is least likely to be caught
+walking past.
+
+### Measured, 24 games -- and a correction that matters more than the result
+
+**The figure sections 199 and 201 both cite was stale.** "17,543 sweeps for 8
+finds" was last written into `tools/out/spyprobe.txt` at **section 184, on 17
+November**, and **12 commits have touched `spying.ts`, `ai.ts`, `unseen.ts` and
+`disguise.ts` since**. It described a game that no longer exists. The shipped
+game today, same 24 seeds:
+
+| | section 184 (cited) | **today** |
+|---|---|---|
+| sweeps | 17,543 | **27,119** |
+| finds | 8 | **57** |
+| finds a game | 0.33 | **2.38** |
+| rate per sweep | 0.046% | **0.21%** |
+
+**This breaks 199's stated reason for declining.** 199 said its 1,961
+come-home sweeps catching nobody "is exactly what the game's own sweep yield
+predicts" -- expected 0.89, P(zero) 41%. At the real rate the expectation is
+**4.1 and P(zero) is about 2%**. So that zero was *not* the base rate, and my
+explanation was wrong.
+
+199's verdict stands, but the honest reason is different and stronger: those
+sweeps are idle **precisely in the games where there is nothing to catch**. An
+agent has no reachable foreign town when the enemy is far away or across
+water, and an enemy whose towns we cannot reach is one whose agents are not
+walking past ours either. The turns and the emptiness have a common cause.
+
+### The pre-registered reading, in order
+
+1. **`rolls ever made`: 137, or 5.71 a game** -- not the smoke's 1.67, but
+   3.4x it. By 201's own pre-registration that puts **the odds back in play**:
+   the smoke caught three thin games and the lever is not dead.
+2. **`in plain colours`: 89.6% of in-range** (smoke 96.4%). Confirmed. Of
+   168 candidates a sweeper sees within its two tiles, about 150 are ordinary
+   soldiery with nothing to see through.
+3. **`already seen thru`: 6.7% of in-range, 271 of 4,041.** Small, so 199's
+   nomination of that gate stays dead.
+
+And the number none of the three asked for: of 137 rolls, **57 were won --
+41.6%**, against `SPY.finds` of 0.40. The roll is behaving exactly as priced.
+
+So detection is gated by **how rarely a concealed agent comes within two
+tiles**, and the odds are an honest second lever rather than a dead one:
+at the 0.85 cap, 5.71 rolls a game would yield about 4.85 finds instead of
+2.38. Whether doubling it is worth anything is a different question from
+whether it is possible, and 201 has no answer to the first.
+
+### One wrong turn, recorded
+
+I read `combat.ts:777` uncovering both sides of every fight and concluded the
+known gate was being charged ordinary soldiers we had fought -- inflating the
+very gate 199 nominated. I reordered the gates and wrote a test for it, and
+**the test passed against both orders**, which is how I found out: `uncover`
+returns false unless the unit has a disguise or goes unseen, so a plain unit
+can never be marked at all. The reorder is reverted; the test is kept, with
+its comment rewritten to say what it actually proves, so the next person
+reading those call sites does not repeat the inference. Call sites are not a
+function body -- the same lesson as 193's.
+
+### The fix for the staleness, since the correction alone does not prevent it
+
+`spyprobe.txt` now opens with the commit it was measured at and a line telling
+the reader to run `git log <sha>..HEAD -- src/sim/spying.ts` before quoting
+anything out of it. The second line is the one that does the work: knowing a
+report came from `abc1234` helped nobody for three weeks.
+
+It lives in **`tools/stamp.ts`**, one helper for every probe. This section and
+204 each grew a stamp independently and picked a different route to the
+commit, so the helper keeps both rather than a winner, and for a reason each:
+
+- **`git` is asked first.** It is the only route that knows whether the tree
+  had uncommitted changes, and the only one that resolves a packed ref or
+  works inside a worktree where `.git` is a file. This section avoided it
+  because `node:child_process` had no typings under this DOM-only `tsconfig`,
+  which was true and is now three lines in `tests/node.d.ts`.
+- **Reading `.git` by hand is the fallback**, needing no subprocess and no
+  `git` on the path. This section's version gave up on a packed ref and
+  reported `unknown commit`, which is most checkouts that have been gardened
+  at all; the helper reads `.git/packed-refs` too.
+
+Where the two can disagree, they are made to say so rather than guess:
+`dirty` is `null` from the fallback, meaning *not known*, which prints
+nothing. It is never `false`. A stamp that quietly claims a clean tree it
+never checked is the same class of lie as a report that does not say which
+game it describes.
+
+`tests/stamp.test.ts` covers the formatting cases, and asks both routes for
+this repository's HEAD to check they agree -- without that, the fallback could
+be wrong for years, because it only ever runs when the other one has already
+failed.
+
+Two things it does not fix, both worth knowing:
+
+- **The canonical `spyprobe.txt` in this branch is itself unstamped**, because
+  the 24-game run that produced it happened one commit before the stamp was
+  written. The next full run stamps it. It is not hand-edited to say so --
+  writing a commit sha into a measurement artefact by hand is how you get a
+  file that lies with more authority than one that merely ages.
+- **`agentprobe` writes nine reports and none of them are stamped either.**
+  Everything 196 through 199 cites comes out of those -- and 199 is where the
+  seven-fold error happened. Now that the helper exists it is one `reportStamp`
+  call each, but it is still not done here: this branch is about `searchFrom`,
+  and nine reports that need re-running to carry a stamp want their own diff
+  and their own ask.
+
+  > **Done, and it answered something.** All nine re-run and stamped, 162
+  > games. **Six come back bit-identical** -- the two plain arms, the two
+  > `reachable` and the two `comeshome` -- so everything 196 through 199 cites
+  > from them still stands. **Three were a game or more behind**: the two
+  > `researching` arms were last written at 194 and `agents-at10` at 195, all
+  > three predating 195's pair at position five, 196's census and 198's split
+  > of `turnStuck`. They came back with three sections they never had and with
+  > moved want-table rows. Nothing in them contradicts what was argued -- they
+  > were measuring an older game, which is the condition no reader could have
+  > detected from the files and which is now on the first line of each.
 
 ## 202. The dialog a keyboard player could walk out of
 

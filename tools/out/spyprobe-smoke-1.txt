@@ -1,0 +1,84 @@
+measured at commit 75570e4 -- figures are true AS OF THIS COMMIT, check `git log ..HEAD -- src/sim/spying.ts` before quoting them
+
+seed         1 T 249 tried  15 | read  12 | quiet   0 | caught   3 | swept 1515 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 15
+seed   1000003 T 178 tried   8 | read   5 | quiet   1 | caught   2 | swept 373 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 3
+seed   2000011 T 230 tried  13 | read   8 | quiet   4 | caught   1 | swept 998 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6
+
+games                 3
+readings attempted    12.00 per game
+  of which read       8.33
+  quiet failures      1.67
+  caught              2.00
+distinct towns filed  5.00 per game
+agents alive at end   8.00 per game
+
+per side, at the end of the game:
+  orc      agents 2.33  all units 41.0  gold 63  bought 0.00
+  human    agents 2.33  all units 38.3  gold 595  bought 2.33
+  unbound  agents 1.00  all units 25.0  gold 292  bought 0.00
+  wandering agents 2.33  all units 10.0  gold 186  bought 0.00
+  hivekin  agents 0.00  all units 1.3  gold 141  bought 0.00
+
+sweeps run            962.00 per game
+  disguises seen thru 0.33
+
+why a sweep stops     228094 candidates examined (76031 a game), of which
+  out of range        227679 -- an artefact of scanning every unit on the map
+  IN RANGE            415, 138.3 a game, and of those:
+    already seen thru   2.4%  10
+    in plain colours   96.4%  400
+    disguised, in fog   0.0%  0
+    LOST THE ROLL       1.0%  4
+    found               0.2%  1
+  rolls ever made     5, 1.67 a game -- the only number `SPY.finds` can move
+  partition           sums
+sweeps refused (no move) 0
+sabotage attempted    0.00 per game
+  works wrecked       0.00
+  of those, endings   0.00
+  agents lost at them 0.00
+
+hidden agents built   5.00 per game
+  alive at the end    2.00
+  turns on enemy land 21.3
+  found by a search   0.33
+  found by a town     0.67
+  walked into         4.67 (temporary)
+  and slipped away    3.67
+disguised found by town 4.00 per game
+town rolls made       70.7 per game
+
+asked around          4.00 per game
+words in wrong ears   2.67 per game
+  towns set talking   2.33
+  caught at it        0.33
+offers made           17.00 per game
+  taken               8.67
+  of those, for later 1.00
+  refused (and named) 8.33
+  gold spent buying   1195
+
+offers for a whole town 2.33 per game
+  towns bought          1.33
+  refused (and named)   1.00
+  gold spent on towns   706
+
+games with an agent at all   3/3
+  first one appears on turn  36 (of ~240)
+games where somebody learned Someone Else's Business  3/3
+  learned on turn            35
+
+what the agent abroad did with its turns, per game:
+  read a town         12.0
+  wrecked works       0.0
+  walked              94.3
+  stood beside a town it had already read  0.3
+  could not get there 21.3
+  nowhere to go       0.0
+  **NO SABOTAGE EVER HAPPENED.** Any arm of it measures nothing.
+
+read 69% quiet 14% caught 17% (rank 0 predicts 75 / 12.5 / 12.5)
+
+Espionage happens. A sweep of it is measuring something.
+(SPY.ai true, SPY.aiWants 2, remembers 12)
+(UNSEEN.ai true, UNSEEN.aiWants 1, finds 0.2, notice 0.04)

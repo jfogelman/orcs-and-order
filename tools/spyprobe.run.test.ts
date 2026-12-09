@@ -1,11 +1,13 @@
 import { describe, it } from 'vitest';
+declare const process: { env: Record<string, string | undefined> };
 import { writeFileSync } from 'node:fs';
 import { playerUnits } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { UNSEEN, UNSEEN_TRACE, goesUnseen, resetUnseenTrace } from '../src/sim/unseen';
 import type { GameState } from '../src/model/types';
-import { playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, playGame, seedSet, TUNED_BASES } from './sweep';
+import { reportStamp } from './stamp';
 // The shipped game, not the levers as they stand. See the note in sweep.run.
 import { control } from './control';
 
@@ -54,6 +56,19 @@ interface Tally {
   offersLater: number;
   offersRefused: number;
   goldSpentBuying: number;
+  /**
+   * Section 201: which gate in `searchFrom` refused, one per `continue`.
+   * `gateCandidates` is the denominator and the rest partition it, finds
+   * included. `sweepRefused` is outside the partition: a call that never
+   * swept for want of a move.
+   */
+  gateCandidates: number;
+  gateRange: number;
+  gateKnown: number;
+  gatePlain: number;
+  gateUnseen: number;
+  gateOdds: number;
+  sweepRefused: number;
   /** Section 184: offers for a whole town, towns bought, and what that cost. */
   townOffers: number;
   townsBought: number;
@@ -92,6 +107,13 @@ function tallyOf(state: GameState): Tally {
     offersLater: SPY_TRACE.offersLater,
     offersRefused: SPY_TRACE.offersRefused,
     goldSpentBuying: SPY_TRACE.goldSpentBuying,
+    gateCandidates: SPY_TRACE.gateCandidates,
+    gateRange: SPY_TRACE.gateRange,
+    gateKnown: SPY_TRACE.gateKnown,
+    gatePlain: SPY_TRACE.gatePlain,
+    gateUnseen: SPY_TRACE.gateUnseen,
+    gateOdds: SPY_TRACE.gateOdds,
+    sweepRefused: SPY_TRACE.sweepRefused,
     townOffers: SPY_TRACE.townOffers,
     townsBought: SPY_TRACE.townsBought,
     townOffersRefused: SPY_TRACE.townOffersRefused,
@@ -118,6 +140,7 @@ describe('is espionage ever on the board', () => {
       wrecks: 0, wrecked: 0, lostAtWorks: 0, wreckedEndings: 0,
       turnRead: 0, turnWrecked: 0, turnWalked: 0, turnStuck: 0, turnNoTarget: 0, turnFresh: 0,
       asked: 0, incites: 0, incitesTook: 0, incitesCaught: 0, offers: 0, offersTaken: 0, offersLater: 0, offersRefused: 0, goldSpentBuying: 0,
+      gateCandidates: 0, gateRange: 0, gateKnown: 0, gatePlain: 0, gateUnseen: 0, gateOdds: 0, sweepRefused: 0,
       townOffers: 0, townsBought: 0, townOffersRefused: 0, goldSpentOnTowns: 0,
       filed: 0, lived: 0,
     });
@@ -130,7 +153,17 @@ describe('is espionage ever on the board', () => {
     const unseen = { ...UNSEEN_TRACE };
     for (const k of Object.keys(unseen) as (keyof typeof unseen)[]) unseen[k] = 0;
     let unseenAlive = 0;
-    const seeds = seedSet('spy probe', TUNED_BASES, 8).seeds;
+    // Section 201: a size hook, so the partition can be checked on three
+    // games before anybody pays for twenty-four. Eight a base is the real run.
+    const perBase = Number(process.env.SPYPROBE_PER_BASE ?? 8);
+    const seeds = seedSet('spy probe', TUNED_BASES, perBase).seeds;
+    // Section 201: print the house estimate, like the sweep does.
+    //
+    // This probe has never said how long it takes, so the only answer
+    // available was arithmetic from memory -- which is the one thing the
+    // estimate exists to replace. `SECONDS_PER_GAME` is recalibrated off real
+    // runs (18s, median of three 324-game sweeps) and carries its own spread.
+    console.log(`Spy probe: ${estimate(seeds.length)}.`);
     // **The standing question, chased at last.** `Kingdom units` has moved in
     // all three espionage sweeps (+1.54, +1.20, +1.86) and no single story
     // covers them. Counted per side here: agents, every unit, the purse, and
@@ -221,6 +254,42 @@ describe('is espionage ever on the board', () => {
     lines.push('');
     lines.push(`sweeps run            ${(totals.swept / n).toFixed(2)} per game`);
     lines.push(`  disguises seen thru ${(totals.found / n).toFixed(2)}`);
+    // Section 201: and why the second number is so much smaller than the
+    // first. Shares of candidates examined, because the question is where in
+    // the loop a sweep stops -- and the last gate is the only one `SPY.finds`
+    // can move. If the odds row is small, raising them changes nothing.
+    {
+      const cand = totals.gateCandidates;
+      const inRange = cand - totals.gateRange;
+      const sum =
+        totals.gateRange + totals.gateKnown + totals.gatePlain + totals.gateUnseen + totals.gateOdds + totals.found;
+      // **Two denominators, and only the second one is a diagnosis.** The
+      // loop examines every foreign unit on the map for every sweep, so
+      // `out of range` is mostly an artefact of that: dozens of units a
+      // sweep, almost all of them far away. Reported against candidates, it
+      // reads 99%+ and says nothing. The rows below it are shares of what
+      // was actually **in range**, which is the number a sweep could have
+      // done something about.
+      const pcIn = (x: number) => (inRange === 0 ? '   --' : `${((x / inRange) * 100).toFixed(1)}%`.padStart(6));
+      lines.push('');
+      lines.push(`why a sweep stops     ${cand} candidates examined (${(cand / n).toFixed(0)} a game), of which`);
+      lines.push(
+        `  out of range        ${totals.gateRange} -- an artefact of scanning every unit on the map`,
+      );
+      lines.push(`  IN RANGE            ${inRange}, ${(inRange / n).toFixed(1)} a game, and of those:`);
+      lines.push(`    already seen thru ${pcIn(totals.gateKnown)}  ${totals.gateKnown}`);
+      lines.push(`    in plain colours  ${pcIn(totals.gatePlain)}  ${totals.gatePlain}`);
+      lines.push(`    disguised, in fog ${pcIn(totals.gateUnseen)}  ${totals.gateUnseen}`);
+      lines.push(`    LOST THE ROLL     ${pcIn(totals.gateOdds)}  ${totals.gateOdds}`);
+      lines.push(`    found             ${pcIn(totals.found)}  ${totals.found}`);
+      lines.push(
+        `  rolls ever made     ${totals.gateOdds + totals.found}, ` +
+          `${((totals.gateOdds + totals.found) / n).toFixed(2)} a game ` +
+          '-- the only number `SPY.finds` can move',
+      );
+      lines.push(`  partition           ${sum === cand ? 'sums' : `DOES NOT SUM (${sum} vs ${cand})`}`);
+      lines.push(`sweeps refused (no move) ${totals.sweepRefused}`);
+    }
     lines.push(`sabotage attempted    ${(totals.wrecks / n).toFixed(2)} per game`);
     lines.push(`  works wrecked       ${(totals.wrecked / n).toFixed(2)}`);
     lines.push(`  of those, endings   ${(totals.wreckedEndings / n).toFixed(2)}`);
@@ -312,8 +381,38 @@ describe('is espionage ever on the board', () => {
       `(UNSEEN.ai ${UNSEEN.ai}, UNSEEN.aiWants ${UNSEEN.aiWants}, finds ${UNSEEN.finds}, notice ${UNSEEN.notice})`,
     );
 
+    // Section 201: stamp the commit, because this file's figures were quoted
+    // for three weeks after they stopped being true.
+    //
+    // '17,543 sweeps for 8 finds' was written here at section 184 and cited by
+    // 199 and 201 as the shipped game's rate. Twelve commits had touched
+    // `spying.ts`, `ai.ts`, `unseen.ts` and `disguise.ts` by then, and the
+    // real figure was 27,119 and 57. Nothing in `spyprobe.txt` said which game
+    // it described.
+    //
+    // The two routes to the commit, and the reasoning about which to trust,
+    // now live in `tools/stamp.ts` -- section 204 had grown a second copy of
+    // this. The paths below are the ones whose history would invalidate the
+    // figures, which is what makes the stamp's second line worth pasting.
+    lines.unshift(
+      reportStamp(`${perBase * TUNED_BASES.length} games, tuned seeds`, [
+        'src/sim/spying.ts',
+        'src/sim/unseen.ts',
+        'src/sim/disguise.ts',
+        'src/ai/ai.ts',
+      ]),
+      '',
+    );
     const report = lines.join('\n');
     console.log(report);
-    writeFileSync('tools/out/spyprobe.txt', report + '\n', 'utf8');
+    // Section 201: a smoke run must not overwrite the real one.
+    //
+    // Written after a three-game smoke clobbered the 24-game report that 199
+    // and 201 both cite for '17,543 sweeps, 8 finds' -- the evidence
+    // destroyed twice by the instrument built to check it. The full run keeps
+    // the canonical name; anything smaller is marked as what it is.
+    const out =
+      perBase === 8 ? 'tools/out/spyprobe.txt' : `tools/out/spyprobe-smoke-${perBase}.txt`;
+    writeFileSync(out, report + '\n', 'utf8');
   }, 1_800_000);
 });

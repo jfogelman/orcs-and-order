@@ -1,89 +1,101 @@
-seed         1 T 239 tried  10 | read   8 | quiet   2 | caught   0 | swept 681 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 12
-seed      7920 T 202 tried   2 | read   1 | quiet   1 | caught   0 | swept 390 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 13
-seed     15839 T 195 tried   2 | read   2 | quiet   0 | caught   0 | swept 319 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 9
-seed     23758 T 278 tried   3 | read   2 | quiet   0 | caught   1 | swept 837 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 7
-seed     31677 T 273 tried   2 | read   2 | quiet   0 | caught   0 | swept 815 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 16
-seed     39596 T 248 tried   4 | read   1 | quiet   2 | caught   1 | swept 991 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 17
-seed     47515 T 225 tried   8 | read   7 | quiet   0 | caught   1 | swept 388 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 9
-seed     55434 T 301 tried   9 | read   8 | quiet   0 | caught   1 | swept 905 found 0 | wrecks  1 (0 done, 0 endings, 1 lost) | alive 6
-seed   1000003 T 299 tried   7 | read   6 | quiet   0 | caught   1 | swept 708 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6
-seed   1007922 T 264 tried  10 | read   9 | quiet   1 | caught   0 | swept 1399 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 11
-seed   1015841 T 284 tried   8 | read   7 | quiet   1 | caught   0 | swept 950 found 0 | wrecks  1 (1 done, 0 endings, 0 lost) | alive 10
-seed   1023760 T 269 tried   1 | read   1 | quiet   0 | caught   0 | swept 1053 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 12
-seed   1031679 T 258 tried  15 | read  12 | quiet   1 | caught   2 | swept 712 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6
-seed   1039598 T 300 tried   4 | read   3 | quiet   0 | caught   1 | swept 462 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 5
-seed   1047517 T 274 tried  10 | read   6 | quiet   4 | caught   0 | swept 436 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 3
-seed   1055436 T 299 tried   8 | read   8 | quiet   0 | caught   0 | swept 545 found 0 | wrecks  1 (1 done, 1 endings, 0 lost) | alive 12
-seed   2000011 T 269 tried   4 | read   2 | quiet   1 | caught   1 | swept 782 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 11
-seed   2007930 T 210 tried   0 | read   0 | quiet   0 | caught   0 | swept 403 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 8
-seed   2015849 T 228 tried   5 | read   3 | quiet   2 | caught   0 | swept 860 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 15
-seed   2023768 T 277 tried   5 | read   3 | quiet   0 | caught   2 | swept 870 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 10
-seed   2031687 T 238 tried   9 | read   4 | quiet   1 | caught   4 | swept 587 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 9
-seed   2039606 T 259 tried  17 | read  14 | quiet   1 | caught   2 | swept 952 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 11
-seed   2047525 T 294 tried   8 | read   5 | quiet   2 | caught   1 | swept 852 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 9
-seed   2055444 T 249 tried   8 | read   8 | quiet   0 | caught   0 | swept 646 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 16
+seed         1 T 249 tried  15 | read  12 | quiet   0 | caught   3 | swept 1515 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 15
+seed      7920 T 217 tried  11 | read   9 | quiet   2 | caught   0 | swept 884 found 2 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 8
+seed     15839 T 301 tried  33 | read  26 | quiet   5 | caught   2 | swept 1500 found 5 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 8
+seed     23758 T 295 tried  15 | read   9 | quiet   3 | caught   3 | swept 1242 found 2 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 9
+seed     31677 T 263 tried  13 | read  12 | quiet   0 | caught   1 | swept 1699 found 1 | wrecks  1 (0 done, 0 endings, 1 lost) | alive 13
+seed     39596 T 249 tried   9 | read   8 | quiet   0 | caught   1 | swept 1300 found 3 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 11
+seed     47515 T 290 tried  42 | read  31 | quiet   6 | caught   5 | swept 1284 found 10 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 12
+seed     55434 T 290 tried  11 | read  10 | quiet   1 | caught   0 | swept 818 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6
+seed   1000003 T 178 tried   8 | read   5 | quiet   1 | caught   2 | swept 373 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 3
+seed   1007922 T 264 tried  20 | read  13 | quiet   6 | caught   1 | swept 1429 found 2 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 14
+seed   1015841 T 176 tried  28 | read  21 | quiet   1 | caught   6 | swept 517 found 2 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 7
+seed   1023760 T 289 tried   8 | read   7 | quiet   0 | caught   1 | swept 1245 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 10
+seed   1031679 T 263 tried  28 | read  20 | quiet   4 | caught   4 | swept 1432 found 10 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 14
+seed   1039598 T 182 tried  11 | read   9 | quiet   0 | caught   2 | swept 571 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 5
+seed   1047517 T 190 tried  12 | read   7 | quiet   2 | caught   3 | swept 635 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 9
+seed   1055436 T 231 tried  12 | read   8 | quiet   3 | caught   1 | swept 1134 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6
+seed   2000011 T 230 tried  13 | read   8 | quiet   4 | caught   1 | swept 998 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 6
+seed   2007930 T 204 tried  13 | read   9 | quiet   3 | caught   1 | swept 739 found 1 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 11
+seed   2015849 T 265 tried   8 | read   7 | quiet   0 | caught   1 | swept 1358 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 14
+seed   2023768 T 254 tried  27 | read  20 | quiet   3 | caught   4 | swept 1172 found 3 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 12
+seed   2031687 T 250 tried   7 | read   6 | quiet   0 | caught   1 | swept 1402 found 0 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 10
+seed   2039606 T 259 tried  21 | read  18 | quiet   2 | caught   1 | swept 1958 found 7 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 15
+seed   2047525 T 298 tried  14 | read  12 | quiet   1 | caught   1 | swept 925 found 4 | wrecks  1 (0 done, 0 endings, 1 lost) | alive 9
+seed   2055444 T 264 tried  30 | read  20 | quiet   5 | caught   5 | swept 989 found 2 | wrecks  0 (0 done, 0 endings, 0 lost) | alive 11
 
 games                 24
-readings attempted    6.63 per game
-  of which read       5.08
-  quiet failures      0.79
-  caught              0.75
-distinct towns filed  4.38 per game
-agents alive at end   10.13 per game
+readings attempted    17.04 per game
+  of which read       12.79
+  quiet failures      2.17
+  caught              2.08
+distinct towns filed  10.00 per game
+agents alive at end   9.92 per game
 
 per side, at the end of the game:
-  orc      agents 2.63  all units 29.0  gold 125  bought 0.21
-  human    agents 3.54  all units 45.3  gold 803  bought 0.71
-  unbound  agents 1.38  all units 32.7  gold 352  bought 0.00
-  wandering agents 1.29  all units 14.8  gold 365  bought 0.00
-  hivekin  agents 1.29  all units 13.3  gold 443  bought 0.08
+  orc      agents 2.00  all units 23.8  gold 105  bought 0.04
+  human    agents 3.33  all units 42.0  gold 625  bought 0.67
+  unbound  agents 1.75  all units 31.4  gold 376  bought 0.13
+  wandering agents 1.83  all units 18.6  gold 346  bought 0.08
+  hivekin  agents 1.00  all units 9.8  gold 411  bought 0.21
 
-sweeps run            730.96 per game
-  disguises seen thru 0.33
-sabotage attempted    0.13 per game
-  works wrecked       0.08
-  of those, endings   0.04
-  agents lost at them 0.04
+sweeps run            1129.96 per game
+  disguises seen thru 2.38
 
-hidden agents built   8.96 per game
-  alive at the end    2.71
-  turns on enemy land 19.3
-  found by a search   0.13
-  found by a town     1.17
-  walked into         10.00 (temporary)
-  and slipped away    7.79
-disguised found by town 0.83 per game
-town rolls made       38.6 per game
+why a sweep stops     2269506 candidates examined (94563 a game), of which
+  out of range        2265465 -- an artefact of scanning every unit on the map
+  IN RANGE            4041, 168.4 a game, and of those:
+    already seen thru   6.7%  271
+    in plain colours   89.6%  3619
+    disguised, in fog   0.3%  14
+    LOST THE ROLL       2.0%  80
+    found               1.4%  57
+  rolls ever made     137, 5.71 a game -- the only number `SPY.finds` can move
+  partition           sums
+sweeps refused (no move) 0
+sabotage attempted    0.08 per game
+  works wrecked       0.00
+  of those, endings   0.00
+  agents lost at them 0.08
 
-asked around          4.13 per game
-words in wrong ears   4.21 per game
-  towns set talking   2.92
-  caught at it        1.29
-offers made           14.96 per game
-  taken               7.38
-  of those, for later 1.04
-  refused (and named) 7.58
-  gold spent buying   1037
+hidden agents built   9.33 per game
+  alive at the end    2.50
+  turns on enemy land 24.5
+  found by a search   0.50
+  found by a town     1.42
+  walked into         14.33 (temporary)
+  and slipped away    11.71
+disguised found by town 3.17 per game
+town rolls made       85.0 per game
 
-offers for a whole town 1.71 per game
-  towns bought          1.13
-  refused (and named)   0.58
-  gold spent on towns   493
+asked around          4.63 per game
+words in wrong ears   3.83 per game
+  towns set talking   3.17
+  caught at it        0.67
+offers made           25.54 per game
+  taken               13.50
+  of those, for later 2.67
+  refused (and named) 12.04
+  gold spent buying   1616
+
+offers for a whole town 2.04 per game
+  towns bought          1.17
+  refused (and named)   0.88
+  gold spent on towns   536
 
 games with an agent at all   24/24
-  first one appears on turn  91 (of ~240)
+  first one appears on turn  40 (of ~240)
 games where somebody learned Someone Else's Business  24/24
-  learned on turn            89
+  learned on turn            36
 
 what the agent abroad did with its turns, per game:
-  read a town         6.6
+  read a town         17.0
   wrecked works       0.1
-  walked              78.0
-  stood beside a town it had already read  0.3
-  could not get there 55.7
+  walked              141.5
+  stood beside a town it had already read  1.1
+  could not get there 81.0
   nowhere to go       0.0
 
-read 77% quiet 12% caught 11% (rank 0 predicts 75 / 12.5 / 12.5)
+read 75% quiet 13% caught 12% (rank 0 predicts 75 / 12.5 / 12.5)
 
 Espionage happens. A sweep of it is measuring something.
 (SPY.ai true, SPY.aiWants 2, remembers 12)
