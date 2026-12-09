@@ -4,12 +4,14 @@ import {
   RISK_BANDS,
   SPY,
   SPY_ACTIONS,
+  SPY_TRACE,
   canSearch,
   exposureOdds,
   findOdds,
   riskBand,
   searchFrom,
 } from '../src/sim/spying';
+import { UNSEEN, unseenOdds } from '../src/sim/unseen';
 import { appearsTo, wearDisguise } from '../src/sim/disguise';
 import { idx } from '../src/engine/grid';
 import type { GameState, Unit } from '../src/model/types';
@@ -180,5 +182,76 @@ describe('searching the ground', () => {
     } finally {
       SPY.enabled = true;
     }
+  });
+});
+
+/**
+ * Section 203: **one rate, two ladders.**
+ *
+ * Section 201 counted the rolls this sweep reaches and read 57 wins in 137 as
+ * 41.6% "against `SPY.finds` 0.40". The rolls were a mix of two prices --
+ * `findOdds` for a disguise and `unseenOdds` for a burrow, which start at 0.40
+ * and 0.20 and cap at 0.85 and 0.60 -- so the agreement with 0.40 was partly
+ * luck, and an arm that moves one base cannot be read against a total that
+ * mixes both. These counters split the denominator before the arm runs.
+ */
+describe('which ladder priced the roll (section 203)', () => {
+  it('charges a disguise to the dressed ladder and nothing to the hidden one', () => {
+    const { state, ours } = board();
+    SPY_TRACE.rollDressed = 0;
+    SPY_TRACE.rollHidden = 0;
+    ours.moves = 1;
+    searchFrom(state, ours);
+    expect(SPY_TRACE.rollDressed, 'one hider in sight is one roll').toBe(1);
+    expect(SPY_TRACE.rollHidden).toBe(0);
+  });
+
+  it('charges a burrow to the hidden ladder and nothing to the dressed one', () => {
+    const { state, ours, theirs } = board();
+    // Leave one hider, and make it the other tier: `nobody` is not seen at
+    // all rather than seen and misread.
+    state.units.splice(state.units.indexOf(theirs), 1);
+    spawnUnit(state, 1, 'nobody', 12, 10);
+    SPY_TRACE.rollDressed = 0;
+    SPY_TRACE.rollHidden = 0;
+    ours.moves = 1;
+    searchFrom(state, ours);
+    expect(SPY_TRACE.rollHidden).toBe(1);
+    expect(SPY_TRACE.rollDressed).toBe(0);
+  });
+
+  it('counts the roll whether it is won or lost, which is what makes it a denominator', () => {
+    const { state, ours } = board();
+    SPY_TRACE.rollDressed = 0;
+    const found = SPY_TRACE.found;
+    const was = SPY.finds;
+    try {
+      // A base of zero still clamps to `findFloor`, so drop the floor too:
+      // the point is a roll that is reached and lost.
+      SPY.finds = 0;
+      const floor = SPY.findFloor;
+      SPY.findFloor = 0;
+      try {
+        ours.moves = 1;
+        searchFrom(state, ours);
+      } finally {
+        SPY.findFloor = floor;
+      }
+    } finally {
+      SPY.finds = was;
+    }
+    expect(SPY_TRACE.rollDressed, 'the roll happened').toBe(1);
+    expect(SPY_TRACE.found - found, 'and it lost').toBe(0);
+  });
+
+  it('is split because the two ladders do not start in the same place', () => {
+    // The reason for the split, asserted off the levers rather than asserted
+    // in prose: if these two ever agree, a blended rate is readable and this
+    // whole section is unnecessary.
+    const { state, ours } = board();
+    const hidden = spawnUnit(state, 1, 'nobody', 11, 10);
+    const dressed = state.units.find((u) => u.owner === 1 && u !== hidden)!;
+    expect(findOdds(ours, dressed)).not.toBeCloseTo(unseenOdds(ours, hidden), 5);
+    expect(SPY.finds).not.toBe(UNSEEN.finds);
   });
 });

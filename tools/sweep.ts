@@ -1,5 +1,5 @@
 import { AI_TUNING, PERSONALITIES, runAiTurn } from '../src/ai/ai';
-import { ATTRITION } from '../src/model/units';
+import { ATTRITION, unitType } from '../src/model/units';
 import { DRAIN, SPLIT } from '../src/sim/abilities';
 import { CALM, DISORDER, MILITIA, POSTING, RESETTLE, RUIN, SETTLER, SUPPLY } from '../src/sim/city';
 import { FORTIFY_BONUS_REF, XP } from '../src/sim/combat';
@@ -11,8 +11,8 @@ import { bribeTally } from '../src/sim/bribery';
 import { CONTACT } from '../src/sim/contact';
 import { NEGOTIATION } from '../src/model/factions';
 import { DISGUISE } from '../src/sim/disguise';
-import { SPY } from '../src/sim/spying';
-import { UNSEEN } from '../src/sim/unseen';
+import { SPY, SPY_TRACE } from '../src/sim/spying';
+import { UNSEEN, UNSEEN_TRACE } from '../src/sim/unseen';
 import { SABOTAGE } from '../src/sim/sabotage';
 import { TURNING } from '../src/sim/turning';
 import { GOSSIP } from '../src/sim/gossip';
@@ -421,6 +421,82 @@ export interface Outcome {
    */
   townsBought: PerSide;
   townsLost: PerSide;
+  /**
+   * Detection, this game. Section 203.
+   *
+   * Eight numbers rather than one because the question is a chain, and a
+   * single `finds` column can only answer the first link of it: the sweep is
+   * run (`spySweeps`), a roll is reached and priced by one of two ladders
+   * (`spyRollsDressed`, `spyRollsHidden`), some of those are won
+   * (`spyFinds`, of which `spyFindsHidden` were against the hidden tier), and
+   * then the thing the section is actually about -- whether an agent that has
+   * been seen through goes on doing its work (`spyReads`, `spyWrecked`) or
+   * stops (`spyLost`).
+   *
+   * **Not per side**, and they cannot be: `SPY_TRACE` counts the simulation,
+   * not the seats. The per-side half of this reading is `agents` below and the
+   * win column.
+   */
+  spySweeps: number;
+  spyRollsDressed: number;
+  spyRollsHidden: number;
+  spyFinds: number;
+  spyFindsHidden: number;
+  /** Reads taken, works wrecked, and agents lost in the act, across the game. */
+  spyReads: number;
+  spyWrecked: number;
+  spyLost: number;
+  /**
+   * Spy units alive at the end, per side.
+   *
+   * The one column that can say an agent *died* of being found. Section 201
+   * established what a find is worth on paper -- `appearsTo` stops lying to
+   * the finder, so `nearestEnemyTarget` starts scoring that unit as an enemy
+   * -- and nothing has ever measured whether the AI then kills it.
+   */
+  agents: PerSide;
+  /**
+   * Spy units that left the board during the game, per side.
+   *
+   * **The column the mechanism actually needs.** `spyLost` above counts the
+   * two ways the *rules* take an agent -- caught reading a town, taken at a
+   * works -- and neither of them is section 203's route. A found agent dies in
+   * an ordinary fight, because `appearsTo` has stopped lying to the finder
+   * and `nearestEnemyTarget` now scores it as an enemy, and no counter in the
+   * simulation knows that fight was about a spy.
+   *
+   * Counted here by watching the board rather than by instrumenting
+   * `destroyUnit`, which lives in `combat.ts`: `spying.ts` already imports
+   * `awardXp` from it, so a counter there would make the two files a cycle.
+   *
+   * "Left the board" and not "was killed": an agent that is turned leaves this
+   * way too, and from the losing side's books that is the same entry.
+   */
+  agentsLost: PerSide;
+  /**
+   * Turns summed over the finds made in them, so the arm can report **when** a
+   * find happens and not only how many there were.
+   *
+   * The smoke asked for this. Section 201 priced the ceiling as "5.71 rolls a
+   * game would yield 4.9 finds instead of 2.4", which assumes the rolls stay
+   * at 5.71 -- and the prediction written beside it says they should *fall*,
+   * because an uncovered unit is skipped by the already-seen gate ever after.
+   * Both cannot be true, and the 12-game smoke came back with rolls down and
+   * finds down with them.
+   *
+   * There is a reason to expect that rather than noise: a find is per viewer
+   * per unit and permanent, so the stock of findable pairs is **bounded** by
+   * how many agents are on the board, which the odds do not change. Better
+   * odds may therefore buy the same finds *sooner* rather than more of them --
+   * and sooner is worth something, since an agent found on turn 90 has 200
+   * turns left to be useless in. Without this column that result reads as "the
+   * lever does nothing", which is a different and wrong conclusion.
+   *
+   * A sum rather than a mean per game: the arm's figure is total turns over
+   * total finds, so a game with no find contributes nothing to either and
+   * there is no division to do here and no empty game to special-case.
+   */
+  spyFindTurns: number;
 }
 
 function deepestGroup(types: string[]): number {
@@ -488,6 +564,34 @@ export function mapSignature(state: GameState): string {
 }
 
 /**
+ * The detection counters, read as a **delta across one game** rather than as
+ * a total. Section 203.
+ *
+ * `SPY_TRACE` and `UNSEEN_TRACE` are module globals that nothing in the
+ * simulation resets, and `playGame` is shared with both probes, which zero
+ * them themselves per game. Zeroing them here would be action at a distance
+ * inside a function three tools call; a difference is right whoever else is
+ * counting, and costs a dozen reads a game.
+ */
+const spyCounts = () => ({
+  spySweeps: SPY_TRACE.swept,
+  spyRollsDressed: SPY_TRACE.rollDressed,
+  spyRollsHidden: SPY_TRACE.rollHidden,
+  spyFinds: SPY_TRACE.found,
+  spyFindsHidden: UNSEEN_TRACE.foundBySearch,
+  spyReads: SPY_TRACE.read,
+  spyWrecked: SPY_TRACE.wrecked,
+  spyLost: SPY_TRACE.caught + SPY_TRACE.lostAtWorks,
+});
+
+type SpyCounts = ReturnType<typeof spyCounts>;
+
+const spySince = (before: SpyCounts): SpyCounts =>
+  Object.fromEntries(
+    Object.entries(spyCounts()).map(([k, v]) => [k, v - before[k as keyof SpyCounts]]),
+  ) as SpyCounts;
+
+/**
  * One whole game, both sides played by the AI.
  *
  * The single runner. It was private to the balance regression, so every sweep
@@ -515,6 +619,7 @@ export function playGame(
     playerFaction: NEW_GAME.playerFaction,
   });
   const map = mapSignature(state);
+  const spyBefore = spyCounts();
   state.players[0].controller = 'ai';
   beginPlayerTurn(state, 0);
 
@@ -558,6 +663,35 @@ export function playGame(
     }
     anchor = state.log[state.log.length - 1] ?? anchor;
   };
+  /**
+   * Agents that have gone since the last half-turn, by the side that had them.
+   *
+   * Same shape as `sweepOwners` below and for the same reason: read off the
+   * board as it happens, because nothing in the log survives a 300-turn game
+   * and nothing in the rules counts this at all.
+   */
+  const agentsLost: PerSide = {};
+  const agentsAbout = new Map<number, FactionId>();
+  /** Finds already attributed to a turn, so each one is counted once. */
+  let findsSeen = SPY_TRACE.found;
+  let findTurns = 0;
+  const sweepAgents = () => {
+    findTurns += (SPY_TRACE.found - findsSeen) * state.turn;
+    findsSeen = SPY_TRACE.found;
+    const now = new Set<number>();
+    for (const u of state.units) {
+      if (!unitType(u.type).spy) continue;
+      now.add(u.id);
+      const side = state.players[u.owner];
+      if (side && !side.barbarian) agentsAbout.set(u.id, side.faction);
+    }
+    for (const [id, faction] of agentsAbout) {
+      if (now.has(id)) continue;
+      agentsLost[faction] = (agentsLost[faction] ?? 0) + 1;
+      agentsAbout.delete(id);
+    }
+  };
+
   const sweepOwners = () => {
     for (const c of state.cities) {
       const was = owners.get(c.id);
@@ -572,6 +706,7 @@ export function playGame(
     endPlayerTurn(state);
     countCombat();
     sweepOwners();
+    sweepAgents();
     watch?.(state);
   }
   const per = (p: number) => playerUnits(state, p).map((u) => u.type);
@@ -614,6 +749,11 @@ export function playGame(
     tributeTook: each((id) => (tributeTally(state, id).takes > 0 ? 1 : 0)),
     townsBought: each((id) => bribeTally(state, id).bought),
     townsLost: each((id) => bribeTally(state, id).lost),
+    ...spySince(spyBefore),
+    spyFindTurns: findTurns,
+    agents: each((id) => playerUnits(state, id).filter((u) => unitType(u.type).spy).length),
+    // A side that was in the game and never lost one gets a zero, not a gap.
+    agentsLost: { ...each(() => 0), ...agentsLost },
   };
 }
 
@@ -894,6 +1034,25 @@ export interface Summary {
   /** Mean towns bought, and mean towns bought from this side. Section 184. */
   townsBought: PerSide;
   townsLost: PerSide;
+  /** Mean detection figures a game. Section 203, and see `Outcome` for each. */
+  spySweeps: number;
+  spyRollsDressed: number;
+  spyRollsHidden: number;
+  spyFinds: number;
+  spyFindsHidden: number;
+  spyReads: number;
+  spyWrecked: number;
+  spyLost: number;
+  /**
+   * The mean turn a find was made on, over every find in the arm.
+   *
+   * Zero where the arm made none, which is not a turn and cannot be mistaken
+   * for one: turn zero does not exist in a played game.
+   */
+  spyFindTurn: number;
+  /** Mean spy units alive at the end, and mean lost over a game, per side. */
+  agents: PerSide;
+  agentsLost: PerSide;
   /**
    * Every side that appeared in this arm, in table order.
    *
@@ -986,6 +1145,22 @@ export function summarise(results: ArmResult[]): Summary[] {
     tributeTook: meanPerSide(r.outcomes, (o) => o.tributeTook),
     townsBought: meanPerSide(r.outcomes, (o) => o.townsBought),
     townsLost: meanPerSide(r.outcomes, (o) => o.townsLost),
+    spySweeps: mean(r.outcomes.map((o) => o.spySweeps)),
+    spyRollsDressed: mean(r.outcomes.map((o) => o.spyRollsDressed)),
+    spyRollsHidden: mean(r.outcomes.map((o) => o.spyRollsHidden)),
+    spyFinds: mean(r.outcomes.map((o) => o.spyFinds)),
+    spyFindsHidden: mean(r.outcomes.map((o) => o.spyFindsHidden)),
+    spyReads: mean(r.outcomes.map((o) => o.spyReads)),
+    spyWrecked: mean(r.outcomes.map((o) => o.spyWrecked)),
+    spyLost: mean(r.outcomes.map((o) => o.spyLost)),
+    // Pooled over the arm rather than averaged over per-game means, so a game
+    // with one late find does not outweigh a game with nine early ones.
+    spyFindTurn: (() => {
+      const finds = r.outcomes.reduce((t, o) => t + o.spyFinds, 0);
+      return finds === 0 ? 0 : r.outcomes.reduce((t, o) => t + o.spyFindTurns, 0) / finds;
+    })(),
+    agents: meanPerSide(r.outcomes, (o) => o.agents),
+    agentsLost: meanPerSide(r.outcomes, (o) => o.agentsLost),
     /** Every side that appeared in this arm, in a stable order. */
     sides: FACTION_IDS.filter((f) => r.outcomes.some((o) => o.sides.includes(f))),
   }));
@@ -1035,6 +1210,38 @@ export function report(results: ArmResult[]): string {
       VICTORY_KINDS.map((k) => r.routes[k] ?? 0).join('/'),
   );
 
+  // ---- detection, which is counted for the simulation and not per side ---
+  //
+  // **Its own short table rather than more columns on the row above.** The
+  // game row already carries nine fields and the nine victory kinds, and this
+  // is a chain of eight numbers that only mean anything read in order.
+  //
+  // Section 183's lesson is the opposite one -- put the column where the
+  // reading needs it -- and it is obeyed where it applies: the per-side half
+  // of section 203's reading is `agents`, which sits in the side block beside
+  // `wins` and `units` for exactly that reason.
+  const spyHead =
+    `${'detection'.padEnd(18)}${'set'.padEnd(10)}${pad('sweeps', 8)}${pad('dressed', 9)}${pad('hidden', 8)}` +
+    `${pad('finds', 7)}${pad('fHidden', 9)}${pad('when', 7)}${pad('reads', 7)}${pad('wrecked', 9)}${pad('lost', 7)}`;
+  const spyBody = rows.map(
+    (r) =>
+      r.arm.padEnd(18) +
+      r.set.padEnd(10) +
+      pad(r.spySweeps.toFixed(0), 8) +
+      // Rolls reached, by the ladder that priced each one: a disguised agent
+      // off `SPY.finds`, a hidden one off `UNSEEN.finds`. Section 201 read
+      // one rate against one of those two bases and the rolls were a mix.
+      pad(r.spyRollsDressed.toFixed(2), 9) +
+      pad(r.spyRollsHidden.toFixed(2), 8) +
+      pad(r.spyFinds.toFixed(2), 7) +
+      pad(r.spyFindsHidden.toFixed(2), 9) +
+      // The mean turn a find landed on. Zero means the arm found nobody.
+      pad(r.spyFindTurn.toFixed(0), 7) +
+      pad(r.spyReads.toFixed(2), 7) +
+      pad(r.spyWrecked.toFixed(2), 9) +
+      pad(r.spyLost.toFixed(2), 7),
+  );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1052,7 +1259,7 @@ export function report(results: ArmResult[]): string {
       `${label(f).padEnd(18)}${'set'.padEnd(10)}${pad('wins', 6)}${pad('cities', 8)}${pad('pop', 8)}` +
       `${pad('gone', 6)}${pad('units', 8)}${pad('techs', 8)}${pad('sacked', 8)}${pad('joined', 8)}${pad('routes', 8)}${pad('routeG', 8)}` +
       `${pad('gold', 8)}${pad('paid', 7)}${pad('got', 7)}${pad('billed', 8)}${pad('took', 7)}` +
-      `${pad('bought', 8)}${pad('sold', 7)}`;
+      `${pad('bought', 8)}${pad('sold', 7)}${pad('agents', 8)}${pad('aGone', 7)}`;
     const lines = rows.map(
       (r) =>
         r.arm.padEnd(18) +
@@ -1076,12 +1283,30 @@ export function report(results: ArmResult[]): string {
         // figure, which is the whole reason the floor arm is worth machine
         // time. Beside the gold it was paid for, deliberately.
         pad(cell(r.townsBought, f, 2), 8) +
-        pad(cell(r.townsLost, f, 2), 7),
+        pad(cell(r.townsLost, f, 2), 7) +
+        // Section 203, and next to `units` on purpose: a side whose agents
+        // are being killed for being seen through loses them out of a column
+        // that is otherwise all soldiers.
+        pad(cell(r.agents, f, 2), 8) +
+        // `aGone` rather than `lost`: the detection table above already has a
+        // `lost` column and it counts a different thing -- agents taken by the
+        // rules rather than agents killed for having been seen through.
+        pad(cell(r.agentsLost, f, 2), 7),
     );
     return [subhead, '-'.repeat(subhead.length), ...lines].join('\n');
   });
 
-  return [head, '-'.repeat(head.length), ...body, '', ...blocks.flatMap((b) => [b, ''])]
+  return [
+    head,
+    '-'.repeat(head.length),
+    ...body,
+    '',
+    spyHead,
+    '-'.repeat(spyHead.length),
+    ...spyBody,
+    '',
+    ...blocks.flatMap((b) => [b, '']),
+  ]
     .join('\n')
     .trimEnd();
 }
@@ -1124,6 +1349,28 @@ export function rawRows(results: ArmResult[]): string {
     ['TributeTook', (o) => o.tributeTook],
     ['TownsBought', (o) => o.townsBought],
     ['TownsLost', (o) => o.townsLost],
+    ['Agents', (o) => o.agents],
+    ['AgentsGone', (o) => o.agentsLost],
+  ];
+  // Section 203. Not per side -- see `Outcome` -- so they go in the fixed part
+  // of the row rather than in the per-faction block.
+  const global: Array<[string, (o: Outcome) => number]> = [
+    ['sweeps', (o) => o.spySweeps],
+    ['rollsDressed', (o) => o.spyRollsDressed],
+    ['rollsHidden', (o) => o.spyRollsHidden],
+    ['finds', (o) => o.spyFinds],
+    ['findsHidden', (o) => o.spyFindsHidden],
+    ['findTurns', (o) => o.spyFindTurns],
+    ['reads', (o) => o.spyReads],
+    ['wrecked', (o) => o.spyWrecked],
+    // Named for the field it carries, not for the thing a reader might want.
+    // It went out of this function once as `agentsLost`, which is the name of
+    // the *per-side* field two lines up in the block above -- and the first
+    // thing anybody did with the file was pair the wrong column and read the
+    // rules' two routes (caught, lost at the works) as the board watcher's
+    // count of agents that left the map. The summary table calls this `lost`
+    // and the per-side one `aGone`; these two must not nearly-rhyme.
+    ['spyLost', (o) => o.spyLost],
   ];
   const cols = [
     'arm',
@@ -1136,6 +1383,7 @@ export function rawRows(results: ArmResult[]): string {
     'victory',
     'map',
     'roadTiles',
+    ...global.map(([name]) => name),
     ...sides.flatMap((f) => measures.map(([name]) => `${f}${name}`)),
   ];
   const lines = results.flatMap((r) =>
@@ -1153,6 +1401,7 @@ export function rawRows(results: ArmResult[]): string {
         o.victory ?? '-',
         o.map,
         o.roadTiles,
+        ...global.map(([, pick]) => pick(o)),
         ...sides.flatMap((f) => measures.map(([, pick]) => pick(o)[f] ?? '-')),
       ].join('\t'),
     ),
