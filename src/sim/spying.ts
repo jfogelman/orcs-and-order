@@ -477,6 +477,23 @@ export const SPY_TRACE = {
   /** Sweeps run, and disguises seen through. Slice 4. */
   swept: 0,
   found: 0,
+  /**
+   * Section 203: the roll in `searchFrom`, split by which ladder priced it.
+   *
+   * Section 201 counted 137 rolls over 24 games, 57 of them won, and read
+   * 41.6% against `SPY.finds` 0.40. **That was one number over two ladders.**
+   * A disguised agent is priced by `findOdds` off `SPY.finds` (0.40, cap
+   * 0.85); a hidden one by `unseenOdds` off `UNSEEN.finds` (0.20, cap 0.60).
+   * A blend of the two landing near either base is luck, and an arm that
+   * moves one of them cannot be read against a total that mixes both.
+   *
+   * Only the rolls are split here. The finds already are: `found` is the
+   * total and `UNSEEN_TRACE.foundBySearch` is the hidden half of it, so the
+   * dressed half is the difference and a third counter would be a fourth
+   * place for the same fact to go stale.
+   */
+  rollDressed: 0,
+  rollHidden: 0,
   /** Sabotage: tried, works wrecked, agents taken at them. Slice 5. */
   wrecks: 0,
   wrecked: 0,
@@ -792,6 +809,8 @@ export function searchFrom(state: GameState, unit: Unit): SearchOutcome {
       if (!lit?.[idx(other.x, other.y, state.width)]) continue;
     } else if (!seenBy(state, other, unit.owner)) continue;
     const odds = unseenHere ? unseenOdds(unit, other) : findOdds(unit, other);
+    if (unseenHere) SPY_TRACE.rollHidden++;
+    else SPY_TRACE.rollDressed++;
     if (!withRng(state, (rng) => rng.chance(odds))) continue;
     uncover(other, unit.owner);
     // Section 204, and only when a probe is watching: this is the one find
