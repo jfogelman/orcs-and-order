@@ -20568,6 +20568,17 @@ Two things it does not fix, both worth knowing:
   and nine reports that need re-running to carry a stamp want their own diff
   and their own ask.
 
+  > **Done, and it answered something.** All nine re-run and stamped, 162
+  > games. **Six come back bit-identical** -- the two plain arms, the two
+  > `reachable` and the two `comeshome` -- so everything 196 through 199 cites
+  > from them still stands. **Three were a game or more behind**: the two
+  > `researching` arms were last written at 194 and `agents-at10` at 195, all
+  > three predating 195's pair at position five, 196's census and 198's split
+  > of `turnStuck`. They came back with three sections they never had and with
+  > moved want-table rows. Nothing in them contradicts what was argued -- they
+  > were measuring an older game, which is the condition no reader could have
+  > detected from the files and which is now on the first line of each.
+
 ## 202. The dialog a keyboard player could walk out of
 
 First of the interface work §200's sibling discussion turned up. Not a

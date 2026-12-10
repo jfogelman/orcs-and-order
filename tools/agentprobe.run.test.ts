@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { reportStamp } from './stamp';
 import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
@@ -142,6 +143,15 @@ describe('agents', () => {
     const which = held ? 'held-out' : 'tuned';
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+
+    // The house estimate on line one, as `spyprobe` prints it. Quoted rather
+    // than computed: nine runs of this probe is the kind of bill that should
+    // be read off the harness and never off arithmetic.
+    console.log(
+      `${estimate(seeds.length)} -- agents, ${which}${researching ? ', researching' : ''}${
+        listAt === null ? '' : `, listAt ${listAt}`
+      }${reachable && !comesHome ? ', reachable' : ''}${comesHome ? ', comesHome' : ''}`,
+    );
 
     const rows: Side[] = [];
     /**
@@ -321,6 +331,22 @@ describe('agents', () => {
         (listAt === null ? '' : `, **with \`SPY.aiListAt\` at ${listAt}**`) +
         (reachable && !comesHome ? ', **with `SPY.reachableWants` on**' : '') +
         (comesHome ? ', **with `SPY.reachableWants` and `SPY.comesHome` on**' : ''),
+    );
+    out.push('');
+    // Section 201's stamp, arriving here at last. Everything sections 196
+    // through 199 argued came out of these nine reports, and not one of them
+    // said which game it described -- which is how 199 came to quote a rate
+    // that was seven-fold wrong, for three weeks. The paths are what would
+    // invalidate the figures below: the rules this probe sets levers on, the
+    // AI that spends the agent's turns, and the harness that makes the maps.
+    out.push(
+      reportStamp(`${seeds.length} games, ${which} seeds`, [
+        'src/sim/spying.ts',
+        'src/ai/ai.ts',
+        'src/ai/wants.ts',
+        'src/sim/unseen.ts',
+        'tools/sweep.ts',
+      ]),
     );
     out.push('');
     out.push(
@@ -545,15 +571,19 @@ describe('agents', () => {
 
     const report = out.join('\n');
     console.log(report);
-    writeFileSync(
-      `tools/out/agents${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${
-        researching ? '-researching' : ''
-      }${listAt === null ? '' : `-at${listAt}`}${reachable && !comesHome ? '-reachable' : ''}${
-        comesHome ? '-comeshome' : ''
-      }.md`,
-      `${report}\n`,
-      'utf8',
-    );
+    // A smoke run must not overwrite the real one. `spyprobe` got this guard
+    // at section 201, after a three-game smoke clobbered the 24-game report
+    // that two sections were citing. This probe never got it, and a
+    // `PROBE_PER_BASE=1` smoke run while the stamp above was being added
+    // promptly overwrote the canonical 18-game `agents.md` with three games.
+    // It came back out of git, which is the only reason that was cheap.
+    const arm =
+      `${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}` +
+      `${researching ? '-researching' : ''}` +
+      `${listAt === null ? '' : `-at${listAt}`}` +
+      `${reachable && !comesHome ? '-reachable' : ''}${comesHome ? '-comeshome' : ''}`;
+    const name = perBase === 6 ? `agents${arm}` : `agents${arm}-smoke-${perBase}`;
+    writeFileSync(`tools/out/${name}.md`, `${report}\n`, 'utf8');
     WANT_TRACE.on = false;
   });
 });
