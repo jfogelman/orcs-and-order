@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { PRODUCTION_TRACE } from '../src/ai/ai';
@@ -161,7 +162,7 @@ describe('builds', () => {
     block('games the side was eliminated', (g) => g.eliminated);
 
     const report = out.join('\n');
-    writeFileSync(`tools/out/builds${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/${reportName(`builds${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, perBase, 6)}`, `${report}\n`, 'utf8');
     console.log(report);
   });
 });

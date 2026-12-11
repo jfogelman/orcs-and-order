@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { HIVEKIN } from '../src/sim/hivekin';
@@ -292,7 +293,7 @@ describe('neighbours', () => {
     out.push('');
 
     const report = out.join('\n');
-    writeFileSync(`tools/out/neighbours${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${counting ? '-counting' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/${reportName(`neighbours${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${counting ? '-counting' : ''}.md`, perBase, 6)}`, `${report}\n`, 'utf8');
     console.log(report);
   });
 });

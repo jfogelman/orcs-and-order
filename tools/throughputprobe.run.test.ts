@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { AI_TUNING, PRODUCTION_TRACE, ROAD_TRACE } from '../src/ai/ai';
@@ -612,7 +613,7 @@ describe('throughput', () => {
     ].join('\n');
 
     writeFileSync(
-      `tools/out/throughput${held ? '-held-out' : ''}${arm}.md`,
+      `tools/out/${reportName(`throughput${held ? '-held-out' : ''}${arm}.md`, perBase, 6)}`,
       `${report}\n`,
       'utf8',
     );

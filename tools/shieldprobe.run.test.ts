@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { SETTLER, cityYield, freeSupport, productionCostIn, unitUpkeep } from '../src/sim/city';
@@ -315,7 +316,7 @@ describe('shields', () => {
     out.push('');
 
     const report = out.join('\n');
-    writeFileSync(`tools/out/shields${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/${reportName(`shields${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, perBase, 6)}`, `${report}\n`, 'utf8');
     console.log(report);
   });
 });
