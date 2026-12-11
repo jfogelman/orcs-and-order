@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { MOODS, peek, standing } from '../src/sim/diplomacy';
@@ -199,7 +200,7 @@ describe('standing', () => {
     ].join('\n');
 
     writeFileSync(
-      held ? 'tools/out/standing-held-out.md' : 'tools/out/standing.md',
+      `tools/out/${reportName(held ? 'standing-held-out.md' : 'standing.md', perBase, 6)}`,
       `${report}\n`,
       'utf8',
     );

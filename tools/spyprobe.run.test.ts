@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 declare const process: { env: Record<string, string | undefined> };
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { playerUnits } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
@@ -411,8 +412,7 @@ describe('is espionage ever on the board', () => {
     // and 201 both cite for '17,543 sweeps, 8 finds' -- the evidence
     // destroyed twice by the instrument built to check it. The full run keeps
     // the canonical name; anything smaller is marked as what it is.
-    const out =
-      perBase === 8 ? 'tools/out/spyprobe.txt' : `tools/out/spyprobe-smoke-${perBase}.txt`;
+    const out = `tools/out/${reportName('spyprobe.txt', perBase, 8)}`;
     writeFileSync(out, report + '\n', 'utf8');
   }, 1_800_000);
 });

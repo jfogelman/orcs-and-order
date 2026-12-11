@@ -21379,3 +21379,67 @@ rule, so nothing here is evidence that raising coverage would move an outcome.
 203 is the cautionary tale: a mechanism that provably works, provably bought
 nothing. Whatever coverage lever is chosen gets a sweep, and the null is the
 likely answer there too until something moves 40 departures a game.
+
+## 205. The smoke guard, in one place instead of the probe it last bit
+
+Not a rule and not a measurement, so no Orcpedia entry and nothing a player
+can see. This is the instrument shelf.
+
+**The accident, three times.** A probe writes one canonical report at its
+default size. You run it small to check an edit, it writes to the same
+filename, and the eighteen-game measurement that two or three sections are
+citing is gone. The file still looks like a report. Nothing fails. The only
+way to notice is to read it.
+
+201 hit it on `spyprobe.txt` -- a three-game smoke over the 24-game run that
+199 and 201 both quoted -- and wrote a guard. An hour later the same accident
+took `agents.md`, because the guard had been written into one probe instead of
+into one place. And `detectionprobe`, built the next day while that was being
+written up, never got one either.
+
+So: **`tools/reportName`**, and every probe that can suffer it now calls it.
+
+### Who needs one, and who does not
+
+A guard is worth something only where a cheap run is *possible* and the
+filename is *fixed*. Both halves matter, and saying so is the point of this
+entry -- a guard added where it cannot fire is dead code wearing the costume
+of a safeguard.
+
+| | probes | why |
+|---|---|---|
+| **guarded** | 10 | an env knob sets the size, one fixed filename |
+| refactored onto the helper | 2 | `spyprobe`, `agentprobe` -- had their own |
+| size hard-coded | 6 | `seedSet(..., 4)`; no cheap run exists to make |
+| timestamped filename | 5 | the sweep, `composition`, `founding`, `garrison`, `growth` -- cannot collide with their own past |
+| play no games | 2 | `palace-layout`, `tech-tree` |
+| fixed loop | 1 | `lateseed` |
+
+The ten: `buildchoice`, `cityloss`, `neighbour`, `room`, `settler`, `shield`,
+`standing`, `throughput`, `detection`, and `poses`.
+
+`poses` is the one worth a second look. It writes a *fixed* name into
+`sweep-results/`, which is gitignored -- so unlike the tracked reports there
+is no `git checkout` to undo the damage with. The two accidents above were
+survivable precisely because `tools/out/` is tracked. That makes a guard worth
+more there, not less.
+
+### The case the tests care about
+
+`NaN`. `Number(process.env.PROBE_PER_BASE)` is `NaN` for a typo, `NaN === 6`
+is false, and the probe runs anyway at whatever `seedSet` makes of the size.
+The dangerous reading is to treat an unintelligible size as the canonical run;
+it writes `-smoke-unknown` instead. There is a property test over the sizes a
+person would plausibly type, asserting that none of them but the canonical one
+can produce the canonical filename.
+
+Checked the way these should be: a real `PROBE_PER_BASE=1` run of `roomprobe`
+wrote `room-smoke-1.md` and left `room.md` byte-identical by checksum.
+
+### Not done
+
+**Six probes cannot be smoked at all**, because their size is a literal in the
+source. Giving them a `PROBE_PER_BASE` would make them cheap to check *and*
+guarded, which is a small feature rather than a safeguard, and it is not what
+this diff is. If a section ever needs one of them re-run at a different size,
+that is the moment.

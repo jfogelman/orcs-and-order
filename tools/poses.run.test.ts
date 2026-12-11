@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { GameState } from '../src/model/types';
@@ -212,7 +213,7 @@ describe('how often each weakened pose lands', () => {
       const text = lines.join('\n');
       console.log(text);
       if (!existsSync(OUT)) mkdirSync(OUT, { recursive: true });
-      writeFileSync(join(OUT, 'poses.txt'), `${text}\n`, 'utf8');
+      writeFileSync(join(OUT, reportName('poses.txt', PER_BASE, 18)), `${text}\n`, 'utf8');
     },
     Math.max(600_000, PER_BASE * 3 * 2 * 25_000),
   );
