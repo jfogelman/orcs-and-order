@@ -1937,6 +1937,27 @@ function bestAtHome(state: GameState, unit: Unit, radius = 8): number {
  * also the riskier of the two if anything touches it, and that is the trade the
  * player is offered, so the AI should be taking it too.
  */
+/**
+ * Which of a side's agents are abroad this turn, most eligible first.
+ *
+ * Exported so the rule can be tested as a rule. Inferring it from what the
+ * units then did -- who walked home, who swept -- is how you get a test that
+ * passes because it asserts its own fixture back at itself.
+ *
+ * The order is sections 136 and 138's, unchanged: hidden agents before
+ * visible ones, and within each by seniority, which here is id order. Section
+ * 206 takes the first `SPY.abroad` of them instead of only the first.
+ */
+export function agentsAbroad(state: GameState, owner: number): Unit[] {
+  const ours = playerUnits(state, owner).filter((u) => unitType(u.type).spy);
+  const bySeniority = (a: Unit, b: Unit) => a.id - b.id;
+  const order = [
+    ...ours.filter((u) => goesUnseen(u)).sort(bySeniority),
+    ...ours.filter((u) => !goesUnseen(u)).sort(bySeniority),
+  ];
+  return order.slice(0, Math.max(1, SPY.abroad));
+}
+
 function actSpy(state: GameState, unit: Unit): void {
   if (!SPY.enabled) return;
 
@@ -1958,11 +1979,16 @@ function actSpy(state: GameState, unit: Unit): void {
   // one. The whole price of a hidden agent is paid for the walk in -- keeping
   // it at home to sweep our own fields would be spending fifty-five shields
   // on the one job a thirty-shield Skulker does equally well.
-  const ours = playerUnits(state, unit.owner).filter((u) => unitType(u.type).spy);
-  const senior = (pool: Unit[]) => pool.reduce((first, u) => (u.id < first.id ? u : first), pool[0]);
-  const ghosts = ours.filter((u) => goesUnseen(u));
-  const abroad = (ghosts.length > 0 ? senior(ghosts) : senior(ours)) ?? unit;
-  if (unit.id !== abroad.id) {
+  //
+  // Section 206: *how many* go abroad is `SPY.abroad`, and the order is the
+  // one above rather than a new one -- hidden agents first, then by seniority.
+  // At 1 that picks exactly the agent the two paragraphs above describe, so
+  // the shipped game is unchanged and a side holding one agent behaves the
+  // same at every setting.
+  const abroad = agentsAbroad(state, unit.owner);
+  // An empty roster cannot happen -- `unit` is one of `ours` -- but if it ever
+  // did, the old code sent `unit` itself rather than standing it down.
+  if (abroad.length > 0 && !abroad.some((a) => a.id === unit.id)) {
     watchOurOwnGround(state, unit);
     return;
   }

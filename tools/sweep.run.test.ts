@@ -4,7 +4,7 @@ import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
 import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
 import { SPY } from '../src/sim/spying';
-import { UNSEEN } from '../src/sim/unseen';
+
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
 
@@ -1000,15 +1000,16 @@ const buildArms = (): Arm[] => {
   // is a new baseline and the only honest thing to do is say so.
   return [
     research('as shipped', () => {}),
-    research('at the ceiling', () => {
-      SPY.finds = SPY.findCap;
-      UNSEEN.finds = UNSEEN.findCap;
+    research('two abroad', () => {
+      SPY.abroad = 2;
+    }),
+    research('three abroad', () => {
+      SPY.abroad = 3;
     }),
   ];
 };
 
 const ARMS: Arm[] = buildArms();
-
 
 /**
  * Eighteen seeds a base is the full run. Set SWEEP_PER_BASE=1 to check the

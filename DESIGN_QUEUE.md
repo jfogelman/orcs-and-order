@@ -21526,3 +21526,114 @@ source. Giving them a `PROBE_PER_BASE` would make them cheap to check *and*
 guarded, which is a small feature rather than a safeguard, and it is not what
 this diff is. If a section ever needs one of them re-run at a different size,
 that is the moment.
+
+## 206. How many agents go abroad, which is the coverage question 204 left
+
+Jeremy's call, taken 2026-12-12: of the three coverage levers -- more agents
+abroad, agents sooner (`aiListAt`), wider sweeps (`sight`) -- **more agents
+abroad** goes first.
+
+### Why this and not a rule change
+
+203 took the detection odds to their caps and bought nothing. 204 found the
+reason and it was not the mechanism: being found is lethal (death rate five to
+sevenfold, 91-99% die, median two to three turns to the first attack), and a
+search simply **reaches one agent in twenty**.
+
+That re-reads an older decision. **199's `comesHome` was declined** on 1,480
+reclaimed turns, 482 of them real sweeps, and **zero agents caught** -- which
+is what 482 sweeps at that reach should catch. It was not a bad idea priced
+wrong; it was a good idea priced against a mechanism with almost no reach. So
+`SPY.reachableWants` and `SPY.comesHome` both ship `false` today, both measured,
+both waiting on the same number.
+
+And the shipped game wastes a great deal on the other side of it: the stamped
+`tools/out/agents.md` has **1,832 turns, 34% of the agent's whole life, 101.8
+a game, spent walking toward towns it cannot reach**.
+
+### There is material for the lever, which was checked before it was built
+
+| side | built | peak held | at end | ever abroad | first abroad |
+|---|---|---|---|---|---|
+| orc | 13.4 | 4.1 | 2.2 | 100% | turn 51.7 |
+| human | 13.2 | 4.6 | 2.9 | 100% | 73.2 |
+| unbound | 6.6 | 2.9 | 1.9 | 61% | 111.9 |
+| wandering | 7.2 | 2.9 | 2.1 | 50% | 112.7 |
+| hivekin | 6.8 | 2.2 | 1.1 | 56% | 104.0 |
+
+Sides hold two to four and a half agents and send **one**. The rest are built,
+paid for, and watching our own fields. `check-it-exists-before-fixing-it`:
+this was read off the report before the lever was written, because a lever
+that cannot bite is the usual way to spend a sweep on nothing.
+
+### The lever
+
+`SPY.abroad`, default **1**. The selection is 136's and 138's, unchanged --
+hidden agents before visible ones, each by seniority -- and 206 takes the
+first N of that same order rather than only the first. So a side holding one
+agent behaves identically at every setting, and at 1 the chosen agent is the
+same one, agent for agent.
+
+It is pulled out as `agentsAbroad(state, owner)` and tested as a rule.
+Inferring it from what the units did afterwards is how you get a test that
+asserts its own fixture back at itself -- the first draft of these tests did
+exactly that, and "passed".
+
+`fixtures/` is byte-identical, which is the claim that the default changes no
+game. The nine tests were checked against the old one-agent rule and three of
+them fail on it.
+
+### The arms
+
+A ladder, because 125 found a lever that was a cliff rather than a slope and
+two points cannot tell the difference:
+
+| arm | `SPY.abroad` |
+|---|---|
+| `as shipped` | 1 |
+| `two abroad` | 2 |
+| `three abroad` | 3 |
+
+**And this one has a canary, which 203 did not.** `as shipped` is the game
+`main` shipped, and nothing has touched the simulation since 203's sweep --
+201, 203, 204 added counters only and `fixtures/` is unchanged across all of
+them. So arm 1 must reproduce 203's arm 1 from
+`sweep-results/2026-12-08T03-56-46-028Z.txt` **bit for bit**. If it does not,
+something changed that nobody intended and the rest of the run is unreadable.
+
+### What would count, in order
+
+1. **Reach, first and before anything else means anything.** Finds a game, and
+   the share of agents ever found. 204 measured one in twenty; two abroad
+   should put it nearer one in ten. **If reach does not move, the lever does
+   not work** and every column below is noise about a change that did not
+   happen.
+2. **Agents lost.** Being found is lethal, so more agents abroad must cost
+   more agents. If reach rises and losses do not, one of the two numbers is
+   wrong.
+3. **Towns read**, which is the agent's actual job and the column 203 moved
+   least.
+4. **The two sinks** -- towns bought, soldiers turned. An agent abroad with
+   `everyone-has-a-price` is the only thing that spends the hoard, so more of
+   them abroad is the most direct test of 154's item 1 yet run.
+5. **Wins, last**, and read against the risk below rather than as a result.
+
+### The risk, written down first
+
+**It arms whoever already fields the most agents.** The Horde and the Kingdom
+build 13 apiece and are abroad in 100% of games from turn 50-70; the three
+latecomers build 6-7 and reach the board in half of them, around turn 105-112.
+Two abroad roughly doubles the leaders' reach and gives the latecomers much
+less, because they have less to send. If wins move, the Horde or the Kingdom
+rising is the likely direction and that is a reason to leave the lever alone
+rather than a success.
+
+**And there is a second, sharper asymmetry: who is left watching home.** At
+`abroad: 2`, a side with a peak of 2.2 agents has *nobody* on our own ground
+for much of the game, while a side with 4.6 still keeps a watcher. The lever
+buys offence by spending defence, and it spends the small sides' defence
+first. The Hive at 2.2 held and 1.1 at the end is the one to watch; `aGone`
+and towns read *against us* are where it would show.
+
+A fall in the latecomers' towns-read or a rise in their losses, with the big
+two unmoved, is this risk landing -- and it would not show in `wins` at all.

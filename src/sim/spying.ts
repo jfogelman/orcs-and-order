@@ -219,6 +219,33 @@ export const SPY = {
    * behind sabotage rather than another position on this list.
    */
   aiListAt: 5 as number | null,
+  /**
+   * How many agents a side sends abroad at once. Section 206.
+   *
+   * **One, since section 136, and the reason was a different bug.** The first
+   * version sent every agent out and swept only when there was no town worth
+   * reading anywhere -- and an unread town is infinitely stale, so there was
+   * always an errand and the sweep was never reached. `0.00 sweeps a game`
+   * over twenty-four games. Keeping one abroad and the rest at home fixed
+   * that, and the number was never the point of the fix.
+   *
+   * What makes it a question now is 204: a search reaches **one agent in
+   * twenty**, and it is reach, not the catch rate, that makes counter-
+   * espionage inert -- being found is lethal, death rate five to sevenfold.
+   * 199's `comesHome` was declined on 482 sweeps catching nobody, which is
+   * what 482 sweeps at that reach should catch.
+   *
+   * And there is material for it. The stamped `tools/out/agents.md` has sides
+   * holding **2.2 to 4.6 agents at peak** and 1.1 to 2.9 at the end, with
+   * exactly one of them abroad. The rest are already built, already paid for,
+   * and watching our own fields.
+   *
+   * At 1 the selection is the one 136 and 138 describe, agent for agent: the
+   * most senior hidden agent if any is hidden, else the most senior. Above 1
+   * it takes that same order and sends the first N, so a side with one agent
+   * behaves identically at any setting.
+   */
+  abroad: 1,
   /** How near one of our own towns counts as "at home", for the watcher. */
   homeReach: 2,
   /**
