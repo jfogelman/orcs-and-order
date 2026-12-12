@@ -7,7 +7,7 @@ import { arrivalTurnFor, latecomers } from '../src/sim/arrivals';
 import { playerCities, playerUnits, spawnUnit } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import type { GameState } from '../src/model/types';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 
 declare const process: { env: Record<string, string | undefined> };
 import { control } from './control';
@@ -109,6 +109,7 @@ describe('probe', () => {
     // section 157's 5-of-18 and anything measured since remain comparable.
     const held = process.env.PROBE_SEEDS === 'held-out';
     const seeds = seedSet('wanderers', held ? HELD_OUT_BASES : TUNED_BASES, 6).seeds;
+    console.log(estimate(seeds.length));
     const rows: Row[] = [];
 
     for (const seed of seeds) {

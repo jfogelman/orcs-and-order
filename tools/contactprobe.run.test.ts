@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import { HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
 import { control } from './control';
 import { CONTACT, MEETINGS } from '../src/sim/contact';
 import type { GameState } from '../src/model/types';
@@ -30,6 +30,11 @@ const PER_BASE = Number(process.env.SWEEP_PER_BASE ?? 3);
  */
 describe('first contact', () => {
   it('counts what a meeting tells anybody', () => {
+    // Both seed sets, derived from the arrays rather than assuming three bases
+    // each -- and doubled, because this probe walks the seeds twice: once with
+    // `CONTACT.enabled` and once without. Counting one pass would have billed
+    // half of a run somebody then waited through.
+    console.log(estimate((TUNED_BASES.length + HELD_OUT_BASES.length) * PER_BASE * 2));
     for (const [name, bases] of [
       ['tuned', TUNED_BASES],
       ['held-out', HELD_OUT_BASES],

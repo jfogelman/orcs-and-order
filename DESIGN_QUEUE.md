@@ -21436,6 +21436,68 @@ can produce the canonical filename.
 Checked the way these should be: a real `PROBE_PER_BASE=1` run of `roomprobe`
 wrote `room-smoke-1.md` and left `room.md` byte-identical by checksum.
 
+### The other half: one estimate, from one constant
+
+The same pass, because it is the same failure. `ask-before-cpu-heavy-runs`
+says a run is quoted from the harness's own printed estimate and never from
+arithmetic. **Four of the twenty-eight game-running probes printed one.** The
+rest printed nothing, so there was nothing to quote.
+
+Worse than nothing, in five of them. `composition`, `founding`, `garrison`,
+`growth` and `poses` each carried their *own* estimate, hand-rolled, with
+**four different per-game constants -- 7, 7, 15, 8 and 7.5 seconds** -- against
+the harness's `SECONDS_PER_GAME` of 18. Three of them under-bill by about two
+and a half times. They are gone; all five call `estimate` now.
+
+**Twenty-eight of twenty-eight print it.** `lateseed` is the one that does
+not, and cannot: it scans seeds from 1 upward until six of them run long, so
+the count is not knowable before the run. A ceiling of 300 games would be an
+alarming number that almost never happens, which is worse information than
+none.
+
+#### Two of them were not one game per seed, and reading the loops is what found it
+
+The naive insertion is `estimate(seeds.length)`, and for thirteen probes that
+is right. For six it is not, and the error is invisible in the output -- a
+probe that bills half of what it costs still prints a number that looks like
+an estimate.
+
+| probe | games | why |
+|---|---|---|
+| `escort` | `seeds x BUDGETS` | one game per seed per budget |
+| `terraform` | `seeds x 2` | every seed with the rule off and on |
+| `contact`, `hivetalk`, `ruin` | both sets x `PER_BASE` | they loop the two seed sets themselves |
+| `hiveseat` | that `x 3` | every seed under all three seat arms |
+
+**`contactprobe` walks its seeds twice** -- a second pass with
+`CONTACT.enabled` off -- which halves the bill if you count one. Caught by
+checking every probe with more than one `playGame` call site, not by reading
+it. **`hiveprobe` has two `it` blocks**, and the second is the expensive one:
+both seed sets, each seed replayed with `BURROW.ai` off and on, four times the
+first test's twelve games. It gets its own line, because one line for the file
+would be wrong twice.
+
+Every `continue` inside a seed loop was checked too. All of them are in the
+per-turn watcher callbacks, skipping cities and events rather than games.
+
+#### What is owed
+
+**None of this is confirmed against a live run.** The arithmetic is read off
+the loops, and reading the loops is exactly what caught the two errors above,
+but a printed figure is cheap to believe and the figures have not been watched
+against the games actually played. The confirmation is one short run of a
+two-set probe -- `SWEEP_PER_BASE=1` on `ruinprobe` is six games -- and it
+wants a yes.
+
+And the house 18 seconds is a *convention*, not a per-probe truth. The sweep's
+own note records 15.7s a game over 216; `agentprobe`'s 162-game run came in at
+25.2s, outside the estimate's own 0.6-1.3 band. One constant cannot be right
+for twenty-eight probes with different turn limits and instrumentation. It is
+right that there is one, and the five hand-rolled constants were not better
+for being specific -- they were guesses from whenever those probes were
+written, drifting unchecked. If a probe ever earns a measured per-game cost,
+`estimate` should take it as an argument rather than growing a second copy.
+
 ### Not done
 
 **Six probes cannot be smoked at all**, because their size is a literal in the

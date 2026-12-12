@@ -12,7 +12,7 @@ import { beakersPerTurn } from '../src/sim/turn';
 import { idx } from '../src/engine/grid';
 import { distance } from '../src/engine/grid';
 import type { GameState, LogEntry } from '../src/model/types';
-import { HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
 // **Call this before measuring anything.** `playGame` reads the levers as they
 // stand, and the levers as they stand are not the game the sweeps measure --
 // `RUINS.aiOdds` alone ships at 0.4 against the sweeps' 0.25. A probe that
@@ -367,6 +367,7 @@ describe('what the hive does with its army', () => {
     // The sweep's own tuned set, so this explains the games that were measured
     // rather than a different population of games.
     const seeds = seedSet('probe', TUNED_BASES, 4).seeds;
+    console.log(estimate(seeds.length));
     // The Hive's bar, as shipped, is 0.5 -- twice the Horde's -- and the best
     // odds on offer when something is standing next to it average 0.44. So it
     // declines nearly everything. These are the bars worth asking about: the
@@ -521,6 +522,11 @@ describe('whether the Hive actually uses the ground', () => {
       ...seedSet('tuned', TUNED_BASES, 4).seeds,
       ...seedSet('held-out', HELD_OUT_BASES, 4).seeds,
     ];
+    // The second test in this file, and the expensive one: both seed sets, and
+    // every seed replayed with `BURROW.ai` off and on. Its own estimate
+    // because it is its own `it` -- the first one bills 12 games and this
+    // bills four times that, so one line for the file would be wrong twice.
+    console.log(estimate(seeds.length * 2));
     const out: string[] = [
       'digging  burrowers at end  went under  stayed under  came up swinging  hive units  wins',
       '-------------------------------------------------------------------------------------',

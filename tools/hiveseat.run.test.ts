@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import { HELD_OUT_BASES, NEW_GAME, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, TUNED_BASES, playGame, seedSet } from './sweep';
 import { control } from './control';
 import { FACTIONS } from '../src/model/factions';
 import { HIVEKIN } from '../src/sim/hivekin';
@@ -51,6 +51,8 @@ describe('a Hive that starts on the map', () => {
     // other measurement is disturbed by the question being asked.
     const was = FACTIONS.hivekin.startsOnMap;
     try {
+      // Both seed sets, and every seed replayed under all three seat arms.
+      console.log(estimate((TUNED_BASES.length + HELD_OUT_BASES.length) * PER_BASE * 3));
       for (const [name, bases] of [
         ['tuned', TUNED_BASES],
         ['held-out', HELD_OUT_BASES],

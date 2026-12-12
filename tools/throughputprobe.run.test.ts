@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { reportName } from './reportname';
-import { HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { AI_TUNING, PRODUCTION_TRACE, ROAD_TRACE } from '../src/ai/ai';
 import {
@@ -280,6 +280,7 @@ describe('throughput', () => {
       `${AI_TUNING.roadBudgetByWork ? ', budget counts diggers (section 177)' : ''}`;
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+    console.log(estimate(seeds.length));
 
     const by: Record<string, Tally> = {};
     const of = (f: string): Tally => (by[f] ??= blank());

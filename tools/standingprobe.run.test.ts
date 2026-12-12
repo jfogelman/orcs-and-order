@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { reportName } from './reportname';
-import { HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { MOODS, peek, standing } from '../src/sim/diplomacy';
 import { DIPLOMACY_AI } from '../src/ai/diplomacy';
@@ -66,6 +66,7 @@ describe('standing', () => {
     const which = held ? 'held-out' : 'tuned';
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+    console.log(estimate(seeds.length));
 
     /** Pair-turns in each band, which is where the pairs spend their lives. */
     const bandTurns: Record<string, number> = {};

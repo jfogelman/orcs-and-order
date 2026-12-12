@@ -2,11 +2,13 @@ import { it } from 'vitest';
 import type { GameState } from '../src/model/types';
 import { unitType } from '../src/model/units';
 import { TERRAFORM } from '../src/sim/terraform';
-import { playGame } from './sweep';
+import { estimate, playGame } from './sweep';
 
 // Scratch: why terraforming costs the Horde. Per side, with it off and on.
 it('probes terraforming by side', { timeout: 900_000 }, () => {
   const seeds = [20, 21, 22, 23, 24, 25, 26, 27];
+  // Each seed is played twice, with the rule off and on.
+  console.log(estimate(seeds.length * 2));
   const out: string[] = [];
   for (const on of [false, true]) {
     TERRAFORM.enabled = on;

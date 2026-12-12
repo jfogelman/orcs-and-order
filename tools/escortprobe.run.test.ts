@@ -5,7 +5,7 @@ import { playerCities, playerUnits } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import { FACTIONS } from '../src/model/factions';
 import type { GameState } from '../src/model/types';
-import { playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 
 /**
@@ -67,6 +67,8 @@ function hiveOf(state: GameState) {
 describe('probe', () => {
   it('asks what the escort budget did to the Wandering Folk', () => {
     const seeds = seedSet('escort', TUNED_BASES, 6).seeds;
+    // One game per seed per budget, so the bill is the product.
+    console.log(estimate(seeds.length * BUDGETS.length));
     const rows: Row[] = [];
 
     for (const shields of BUDGETS) {

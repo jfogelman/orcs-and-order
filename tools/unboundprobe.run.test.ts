@@ -7,7 +7,7 @@ import { endingFor, endingWorks } from '../src/sim/endings';
 import type { GameState } from '../src/model/types';
 
 declare const process: { env: Record<string, string | undefined> };
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 // **Call this before measuring anything.** `playGame` reads the levers as they
 // stand, and the levers as they stand are not the game the sweeps measure. A
 // probe that skips it is answering a question about a different game -- see
@@ -188,6 +188,7 @@ describe('what the Unbound actually do', () => {
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'unbound';
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, 4).seeds;
+    console.log(estimate(seeds.length));
     const lines: string[] = [];
 
     try {

@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { reportName } from './reportname';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { SETTLER, cityYield, freeSupport, productionCostIn, unitUpkeep } from '../src/sim/city';
 import { foodToGrow } from '../src/sim/city';
@@ -108,6 +108,7 @@ describe('shields', () => {
     const which = held ? 'held-out' : 'tuned';
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+    console.log(estimate(seeds.length));
 
     const rows: Sample[] = [];
     const peaks: Peak[] = [];

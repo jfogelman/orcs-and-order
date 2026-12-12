@@ -10,7 +10,7 @@ import {
   isRuined,
 } from '../src/sim/city';
 import { playerCities } from '../src/sim/gamestate';
-import { HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
 
 /**
  * Why Horde cities stay small.
@@ -181,7 +181,10 @@ describe('why cities stay small', () => {
         seedSet('held-out', HELD_OUT_BASES, PER_BASE),
       ];
       const games = sets.reduce((n, s) => n + s.seeds.length, 0);
-      console.log(`Instrumenting ${games} games, about ${Math.round((games * 8) / 60)} minutes.`);
+      // The house estimate, not this probe's own arithmetic. It used to say eight
+      // seconds a game against the harness's `SECONDS_PER_GAME` of 18, which is
+      // the kind of second opinion that gets quoted when asking for an hour of CPU.
+      console.log(estimate(games));
 
       const out: string[] = [];
       for (const set of sets) {

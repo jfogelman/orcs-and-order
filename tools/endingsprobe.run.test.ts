@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { endingFor, endingWorks, workStanding } from '../src/sim/endings';
 import { TECHS } from '../src/model/techs';
@@ -44,6 +44,7 @@ describe('endings', () => {
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, 3).seeds;
+    console.log(estimate(seeds.length));
 
     let games = 0;
     const howItEnded: Record<string, number> = {};

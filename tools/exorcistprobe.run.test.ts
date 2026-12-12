@@ -5,7 +5,7 @@ import { EXORCISTS, isExorcist } from '../src/sim/exorcism';
 import { PHYSICAL, dispersingSide } from '../src/sim/dispersal';
 import { unitType } from '../src/model/units';
 import type { GameState } from '../src/model/types';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 // **Call this before measuring anything.** See the note at the top of
 // `control.ts`: `playGame` reads the levers as they stand, and the levers as
 // they stand are not the game the sweeps measure.
@@ -114,6 +114,7 @@ describe('the hard counter', () => {
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'unbound';
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, 4).seeds;
+    console.log(estimate(seeds.length));
 
     const rows: Record<string, Row> = {};
     for (const id of Object.keys(EXORCISTS)) rows[id] = blankRow();
