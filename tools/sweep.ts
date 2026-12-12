@@ -850,11 +850,40 @@ export interface SweepOptions {
  */
 export const SECONDS_PER_GAME = 18;
 
+/** Below this, a run is dominated by warm-up. See `SMOKE_SECONDS`. */
+const SMOKE_BELOW = 30;
+
+/**
+ * What a short run actually costs per game, measured twice.
+ *
+ * Section 179b: the sweep's `SWEEP_PER_BASE=1` smoke, 18 games, came in at
+ * **39.2s a game** against the 18.0s the same code averaged over 324. Section
+ * 205: a six-game `ruinprobe` smoke came in at **39.5s**. Two different
+ * probes, two run sizes, the same figure -- a short run pays all of the
+ * warm-up and none of the amortisation.
+ *
+ * So the estimate below would have told you "about 2 minutes (1-2)" for a run
+ * that took 4, which is outside its own band and is the kind of quote that
+ * gets somebody to start a run they would not have started.
+ *
+ * Not modelled as a warm-up constant plus a per-game rate: fitting the sweep's
+ * two points gives a 403s fixed cost, which then predicts 8 minutes for the
+ * `ruinprobe` smoke that took 4. Different probes have different game lengths
+ * and the two observations are not commensurable. A heuristic that says "this
+ * one is short, expect roughly double" is what the data supports.
+ */
+const SMOKE_SECONDS = 39;
+
 export function estimate(games: number): string {
   const mins = (games * SECONDS_PER_GAME) / 60;
-  return (
+  const main =
     `${games} games, about ${mins.toFixed(0)} minutes ` +
-    `(${(mins * 0.6).toFixed(0)}-${(mins * 1.3).toFixed(0)}, depending on how many run to the turn limit)`
+    `(${(mins * 0.6).toFixed(0)}-${(mins * 1.3).toFixed(0)}, depending on how many run to the turn limit)`;
+  if (games >= SMOKE_BELOW || games <= 0) return main;
+  const warm = (games * SMOKE_SECONDS) / 60;
+  return (
+    `${main} -- but a run this short pays all of the warm-up, measured at ` +
+    `${SMOKE_SECONDS}s a game twice, so budget nearer ${warm.toFixed(0)} minutes`
   );
 }
 

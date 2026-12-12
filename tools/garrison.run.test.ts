@@ -7,7 +7,7 @@ import { playerCities, playerUnits } from '../src/sim/gamestate';
 import { garrisonSize } from '../src/sim/city';
 import { distance } from '../src/engine/grid';
 import { RAIDER_TIERS } from '../src/sim/wilds';
-import { HELD_OUT_BASES, NEW_GAME, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, NEW_GAME, TUNED_BASES, playGame, seedSet } from './sweep';
 
 /**
  * Where each side's army actually stands, and what it costs them.
@@ -205,7 +205,10 @@ describe('garrisons', () => {
         ['summons on', true],
       ];
       const games = sets.reduce((n, s) => n + s.seeds.length, 0) * arms.length;
-      console.log(`Instrumenting ${games} games, about ${Math.round((games * 15) / 60)} minutes.`);
+      // The house estimate, not this probe's own arithmetic. It used to say fifteen
+      // seconds a game against the harness's `SECONDS_PER_GAME` of 18, which is
+      // the kind of second opinion that gets quoted when asking for an hour of CPU.
+      console.log(estimate(games));
 
       const out: string[] = [];
       for (const [name, summons] of arms) {

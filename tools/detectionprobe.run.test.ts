@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { HELD_OUT_BASES, NEW_GAME, estimate, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { reportStamp } from './stamp';
@@ -395,7 +396,7 @@ describe('found agents', () => {
     console.log(`\n${report}\n`);
     if (!existsSync('tools/out')) mkdirSync('tools/out', { recursive: true });
     writeFileSync(
-      `tools/out/found-agents${held ? '-held-out' : ''}${ceiling ? '-ceiling' : ''}.md`,
+      `tools/out/${reportName(`found-agents${held ? '-held-out' : ''}${ceiling ? '-ceiling' : ''}.md`, perBase, 6)}`,
       `${report}\n`,
       'utf8',
     );

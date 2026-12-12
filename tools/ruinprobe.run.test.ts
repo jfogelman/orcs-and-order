@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import { playGame, seedSet, HELD_OUT_BASES, TUNED_BASES } from './sweep';
+import { estimate, playGame, seedSet, HELD_OUT_BASES, TUNED_BASES } from './sweep';
 import type { GameState } from '../src/model/types';
 import { isWarden } from '../src/sim/ruins';
 import { distance } from '../src/engine/grid';
@@ -17,6 +17,8 @@ const PER_BASE = Number(process.env.SWEEP_PER_BASE ?? 3);
  */
 describe('ruins', () => {
   it('counts who pays', () => {
+    // Both seed sets, derived from the arrays rather than assuming three bases each.
+    console.log(estimate((TUNED_BASES.length + HELD_OUT_BASES.length) * PER_BASE));
     for (const [name, bases] of [['tuned', TUNED_BASES], ['held-out', HELD_OUT_BASES]] as const) {
       const set = seedSet(name, bases, PER_BASE);
       const woke = [0, 0];

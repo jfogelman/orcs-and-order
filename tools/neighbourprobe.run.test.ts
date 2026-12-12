@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { reportName } from './reportname';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { HIVEKIN } from '../src/sim/hivekin';
 import type { GameState } from '../src/model/types';
@@ -90,6 +91,7 @@ describe('neighbours', () => {
     const which = held ? 'held-out' : 'tuned';
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+    console.log(estimate(seeds.length));
 
     const rows: Arrival[] = [];
 
@@ -292,7 +294,7 @@ describe('neighbours', () => {
     out.push('');
 
     const report = out.join('\n');
-    writeFileSync(`tools/out/neighbours${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${counting ? '-counting' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/${reportName(`neighbours${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}${counting ? '-counting' : ''}.md`, perBase, 6)}`, `${report}\n`, 'utf8');
     console.log(report);
   });
 });

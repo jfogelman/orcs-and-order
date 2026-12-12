@@ -6,7 +6,7 @@ import type { GameState } from '../src/model/types';
 import { unitType } from '../src/model/units';
 import { PERSONALITIES } from '../src/ai/ai';
 import { playerCities, playerUnits } from '../src/sim/gamestate';
-import { HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
 
 /**
  * Why the Horde ends games with five cities and the Kingdom with eight.
@@ -168,7 +168,10 @@ describe('the founding gap', () => {
         seedSet('held-out', HELD_OUT_BASES, PER_BASE),
       ];
       const games = sets.reduce((n, s) => n + s.seeds.length, 0);
-      console.log(`Instrumenting ${games} games, about ${Math.round((games * 7) / 60)} minutes.`);
+      // The house estimate, not this probe's own arithmetic. It used to say seven
+      // seconds a game against the harness's `SECONDS_PER_GAME` of 18, which is
+      // the kind of second opinion that gets quoted when asking for an hour of CPU.
+      console.log(estimate(games));
 
       const out: string[] = [];
       for (const set of sets) {

@@ -21379,3 +21379,150 @@ rule, so nothing here is evidence that raising coverage would move an outcome.
 203 is the cautionary tale: a mechanism that provably works, provably bought
 nothing. Whatever coverage lever is chosen gets a sweep, and the null is the
 likely answer there too until something moves 40 departures a game.
+
+## 205. The smoke guard, in one place instead of the probe it last bit
+
+Not a rule and not a measurement, so no Orcpedia entry and nothing a player
+can see. This is the instrument shelf.
+
+**The accident, three times.** A probe writes one canonical report at its
+default size. You run it small to check an edit, it writes to the same
+filename, and the eighteen-game measurement that two or three sections are
+citing is gone. The file still looks like a report. Nothing fails. The only
+way to notice is to read it.
+
+201 hit it on `spyprobe.txt` -- a three-game smoke over the 24-game run that
+199 and 201 both quoted -- and wrote a guard. An hour later the same accident
+took `agents.md`, because the guard had been written into one probe instead of
+into one place. And `detectionprobe`, built the next day while that was being
+written up, never got one either.
+
+So: **`tools/reportName`**, and every probe that can suffer it now calls it.
+
+### Who needs one, and who does not
+
+A guard is worth something only where a cheap run is *possible* and the
+filename is *fixed*. Both halves matter, and saying so is the point of this
+entry -- a guard added where it cannot fire is dead code wearing the costume
+of a safeguard.
+
+| | probes | why |
+|---|---|---|
+| **guarded** | 10 | an env knob sets the size, one fixed filename |
+| refactored onto the helper | 2 | `spyprobe`, `agentprobe` -- had their own |
+| size hard-coded | 6 | `seedSet(..., 4)`; no cheap run exists to make |
+| timestamped filename | 5 | the sweep, `composition`, `founding`, `garrison`, `growth` -- cannot collide with their own past |
+| play no games | 2 | `palace-layout`, `tech-tree` |
+| fixed loop | 1 | `lateseed` |
+
+The ten: `buildchoice`, `cityloss`, `neighbour`, `room`, `settler`, `shield`,
+`standing`, `throughput`, `detection`, and `poses`.
+
+`poses` is the one worth a second look. It writes a *fixed* name into
+`sweep-results/`, which is gitignored -- so unlike the tracked reports there
+is no `git checkout` to undo the damage with. The two accidents above were
+survivable precisely because `tools/out/` is tracked. That makes a guard worth
+more there, not less.
+
+### The case the tests care about
+
+`NaN`. `Number(process.env.PROBE_PER_BASE)` is `NaN` for a typo, `NaN === 6`
+is false, and the probe runs anyway at whatever `seedSet` makes of the size.
+The dangerous reading is to treat an unintelligible size as the canonical run;
+it writes `-smoke-unknown` instead. There is a property test over the sizes a
+person would plausibly type, asserting that none of them but the canonical one
+can produce the canonical filename.
+
+Checked the way these should be: a real `PROBE_PER_BASE=1` run of `roomprobe`
+wrote `room-smoke-1.md` and left `room.md` byte-identical by checksum.
+
+### The other half: one estimate, from one constant
+
+The same pass, because it is the same failure. `ask-before-cpu-heavy-runs`
+says a run is quoted from the harness's own printed estimate and never from
+arithmetic. **Four of the twenty-eight game-running probes printed one.** The
+rest printed nothing, so there was nothing to quote.
+
+Worse than nothing, in five of them. `composition`, `founding`, `garrison`,
+`growth` and `poses` each carried their *own* estimate, hand-rolled, with
+**four different per-game constants -- 7, 7, 15, 8 and 7.5 seconds** -- against
+the harness's `SECONDS_PER_GAME` of 18. Three of them under-bill by about two
+and a half times. They are gone; all five call `estimate` now.
+
+**Twenty-eight of twenty-eight print it.** `lateseed` is the one that does
+not, and cannot: it scans seeds from 1 upward until six of them run long, so
+the count is not knowable before the run. A ceiling of 300 games would be an
+alarming number that almost never happens, which is worse information than
+none.
+
+#### Two of them were not one game per seed, and reading the loops is what found it
+
+The naive insertion is `estimate(seeds.length)`, and for thirteen probes that
+is right. For six it is not, and the error is invisible in the output -- a
+probe that bills half of what it costs still prints a number that looks like
+an estimate.
+
+| probe | games | why |
+|---|---|---|
+| `escort` | `seeds x BUDGETS` | one game per seed per budget |
+| `terraform` | `seeds x 2` | every seed with the rule off and on |
+| `contact`, `hivetalk`, `ruin` | both sets x `PER_BASE` | they loop the two seed sets themselves |
+| `hiveseat` | that `x 3` | every seed under all three seat arms |
+
+**`contactprobe` walks its seeds twice** -- a second pass with
+`CONTACT.enabled` off -- which halves the bill if you count one. Caught by
+checking every probe with more than one `playGame` call site, not by reading
+it. **`hiveprobe` has two `it` blocks**, and the second is the expensive one:
+both seed sets, each seed replayed with `BURROW.ai` off and on, four times the
+first test's twelve games. It gets its own line, because one line for the file
+would be wrong twice.
+
+Every `continue` inside a seed loop was checked too. All of them are in the
+per-turn watcher callbacks, skipping cities and events rather than games.
+
+#### Confirmed, and it found something else
+
+`SWEEP_PER_BASE=1` on `ruinprobe`. It writes no file, so the run risked
+nothing.
+
+**The count is right.** It billed six games, and the probe's own output proves
+six independently: every average it prints is a third -- `H2.67` is 8/3,
+`15.67` is 47/3, `5.33` is 16/3 -- so each seed set ran exactly three. The
+two-set expression the four probes share is sound.
+
+**The clock is not.** It printed *about 2 minutes (1-2)* and took **3.95** --
+39.5s a game against the house 18, and outside the estimate's own band.
+
+That number has been measured before and nobody put the two together. 179b
+recorded the sweep's own `SWEEP_PER_BASE=1` smoke at **39.2s a game** against
+the 18.0s the same code averaged over 324 games, and concluded that the
+*timeout floor* could not be a per-game figure. The same is true of the
+estimate, and it is the estimate that decides whether a run gets started.
+
+So `estimate` now says so below thirty games: the house figure, then *"but a
+run this short pays all of the warm-up, measured at 39s a game twice, so
+budget nearer 4 minutes"*. Which is what it took.
+
+**Deliberately not modelled** as a fixed warm-up plus a per-game rate. Fitting
+the sweep's two points gives a 403s fixed cost, which then predicts eight
+minutes for the `ruinprobe` smoke that took four. Different probes have
+different game lengths and the two observations are not commensurable. "This
+one is short, expect roughly double" is what two data points support; a
+formula would be a third implementation pretending to knowledge.
+
+And the house 18 seconds is a *convention*, not a per-probe truth. The sweep's
+own note records 15.7s a game over 216; `agentprobe`'s 162-game run came in at
+25.2s, outside the estimate's own 0.6-1.3 band. One constant cannot be right
+for twenty-eight probes with different turn limits and instrumentation. It is
+right that there is one, and the five hand-rolled constants were not better
+for being specific -- they were guesses from whenever those probes were
+written, drifting unchecked. If a probe ever earns a measured per-game cost,
+`estimate` should take it as an argument rather than growing a second copy.
+
+### Not done
+
+**Six probes cannot be smoked at all**, because their size is a literal in the
+source. Giving them a `PROBE_PER_BASE` would make them cheap to check *and*
+guarded, which is a small feature rather than a safeguard, and it is not what
+this diff is. If a section ever needs one of them re-run at a different size,
+that is the moment.

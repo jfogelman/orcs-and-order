@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { reportStamp } from './stamp';
 import { control } from './control';
@@ -582,8 +583,8 @@ describe('agents', () => {
       `${researching ? '-researching' : ''}` +
       `${listAt === null ? '' : `-at${listAt}`}` +
       `${reachable && !comesHome ? '-reachable' : ''}${comesHome ? '-comeshome' : ''}`;
-    const name = perBase === 6 ? `agents${arm}` : `agents${arm}-smoke-${perBase}`;
-    writeFileSync(`tools/out/${name}.md`, `${report}\n`, 'utf8');
+    const name = reportName(`agents${arm}.md`, perBase, 6);
+    writeFileSync(`tools/out/${name}`, `${report}\n`, 'utf8');
     WANT_TRACE.on = false;
   });
 });

@@ -289,6 +289,42 @@ describe('the sweep harness', () => {
     expect(estimate(54)).toMatch(/54 games/);
   });
 
+  describe('the estimate, which is the figure a run gets authorised on', () => {
+    it('gives the house rate and its band for a full run', () => {
+      const s = estimate(216);
+      expect(s).toMatch(/216 games/);
+      expect(s).toMatch(/about 65 minutes/);
+      expect(s, 'a full run is not warned about').not.toMatch(/warm-up/);
+    });
+
+    it('warns that a short run pays the warm-up, and budgets nearer double', () => {
+      // Section 205. The six-game `ruinprobe` smoke that prompted this was
+      // billed at "about 2 minutes (1-2)" and took 4 -- outside the band.
+      // 179b had already measured the same 39s a game on an 18-game sweep
+      // smoke, and nothing was looking at the two figures together.
+      const s = estimate(6);
+      expect(s, 'the house figure is still there').toMatch(/about 2 minutes/);
+      expect(s).toMatch(/warm-up/);
+      expect(s, '6 x 39s is 3.9 minutes, which is what it actually took').toMatch(
+        /nearer 4 minutes/,
+      );
+    });
+
+    it('warns on an 18-game smoke too, which is where the 39s was first seen', () => {
+      expect(estimate(18)).toMatch(/nearer 12 minutes/);
+    });
+
+    it('does not warn at the threshold, so one run is described one way', () => {
+      expect(estimate(30)).not.toMatch(/warm-up/);
+      expect(estimate(29)).toMatch(/warm-up/);
+    });
+
+    it('says nothing strange about zero games', () => {
+      expect(estimate(0)).toMatch(/0 games/);
+      expect(estimate(0)).not.toMatch(/warm-up/);
+    });
+  });
+
   it('never pools the two seed sets into one number', () => {
     const results = runSweep({
       arms: [

@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { reportName } from './reportname';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { playerCities } from '../src/sim/gamestate';
 import { arrivalTurnFor, latecomers } from '../src/sim/arrivals';
@@ -129,6 +130,7 @@ describe('cityloss', () => {
     const which = held ? 'held-out' : 'tuned';
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+    console.log(estimate(seeds.length));
 
     const by: Record<string, Tally> = {};
     const of = (f: string): Tally => (by[f] ??= blank());
@@ -444,7 +446,7 @@ describe('cityloss', () => {
       }),
     ].join('\n');
 
-    writeFileSync(`tools/out/cityloss${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/${reportName(`cityloss${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, perBase, 6)}`, `${report}\n`, 'utf8');
     console.log('\n' + report + '\n');
   }, 1_800_000);
 });

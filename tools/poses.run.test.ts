@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { reportName } from './reportname';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { GameState } from '../src/model/types';
 import { unitType } from '../src/model/units';
 import { HURT_LEVELS } from '../src/render/mapRenderer';
-import { HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
 
 /**
  * How often each weakened pose is actually seen.
@@ -187,9 +188,9 @@ describe('how often each weakened pose lands', () => {
         seedSet('held-out', HELD_OUT_BASES, PER_BASE),
       ];
       const games = sets.reduce((n, s) => n + s.seeds.length, 0);
-      console.log(
-        `\n${games} games at roughly 7-8s each: about ${Math.round((games * 7.5) / 60)} minutes.\n`,
-      );
+      // The house estimate, not this probe's own arithmetic. It used to claim
+      // "roughly 7-8s each" against the harness's `SECONDS_PER_GAME` of 18.
+      console.log(estimate(games));
 
       const lines: string[] = [
         `HURT_LEVELS as shipped: upright below ${HURT_LEVELS.hurt}, kneeling below ${HURT_LEVELS.dying}`,
@@ -212,7 +213,7 @@ describe('how often each weakened pose lands', () => {
       const text = lines.join('\n');
       console.log(text);
       if (!existsSync(OUT)) mkdirSync(OUT, { recursive: true });
-      writeFileSync(join(OUT, 'poses.txt'), `${text}\n`, 'utf8');
+      writeFileSync(join(OUT, reportName('poses.txt', PER_BASE, 18)), `${text}\n`, 'utf8');
     },
     Math.max(600_000, PER_BASE * 3 * 2 * 25_000),
   );

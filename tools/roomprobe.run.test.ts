@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
+import { reportName } from './reportname';
+import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
 import { control } from './control';
 import { MIN_CITY_SPACING } from '../src/sim/city';
 import { TERRAIN } from '../src/model/terrain';
@@ -117,6 +118,7 @@ describe('room', () => {
     const which = held ? 'held-out' : 'tuned';
     const perBase = Number(process.env.PROBE_PER_BASE ?? 6);
     const seeds = seedSet(which, held ? HELD_OUT_BASES : TUNED_BASES, perBase).seeds;
+    console.log(estimate(seeds.length));
 
     const rows: Arrival[] = [];
     let games = 0;
@@ -238,7 +240,7 @@ describe('room', () => {
     out.push('');
 
     const report = out.join('\n');
-    writeFileSync(`tools/out/room${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, `${report}\n`, 'utf8');
+    writeFileSync(`tools/out/${reportName(`room${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}.md`, perBase, 6)}`, `${report}\n`, 'utf8');
     console.log(report);
   });
 });

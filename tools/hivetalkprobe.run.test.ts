@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import { HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
+import { estimate, HELD_OUT_BASES, TUNED_BASES, playGame, seedSet } from './sweep';
 import { control } from './control';
 import { DIPLOMACY_AI, wantPeace } from '../src/ai/diplomacy';
 import { PEACE, atWarLately, pairKey, talksWith } from '../src/sim/diplomacy';
@@ -28,6 +28,8 @@ const PER_BASE = Number(process.env.SWEEP_PER_BASE ?? 3);
  */
 describe('the Hive at the table', () => {
   it('counts how far down the chain it gets', () => {
+    // Both seed sets, derived from the arrays rather than assuming three bases each.
+    console.log(estimate((TUNED_BASES.length + HELD_OUT_BASES.length) * PER_BASE));
     for (const [name, bases] of [
       ['tuned', TUNED_BASES],
       ['held-out', HELD_OUT_BASES],
