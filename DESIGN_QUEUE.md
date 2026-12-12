@@ -21480,14 +21480,35 @@ would be wrong twice.
 Every `continue` inside a seed loop was checked too. All of them are in the
 per-turn watcher callbacks, skipping cities and events rather than games.
 
-#### What is owed
+#### Confirmed, and it found something else
 
-**None of this is confirmed against a live run.** The arithmetic is read off
-the loops, and reading the loops is exactly what caught the two errors above,
-but a printed figure is cheap to believe and the figures have not been watched
-against the games actually played. The confirmation is one short run of a
-two-set probe -- `SWEEP_PER_BASE=1` on `ruinprobe` is six games -- and it
-wants a yes.
+`SWEEP_PER_BASE=1` on `ruinprobe`. It writes no file, so the run risked
+nothing.
+
+**The count is right.** It billed six games, and the probe's own output proves
+six independently: every average it prints is a third -- `H2.67` is 8/3,
+`15.67` is 47/3, `5.33` is 16/3 -- so each seed set ran exactly three. The
+two-set expression the four probes share is sound.
+
+**The clock is not.** It printed *about 2 minutes (1-2)* and took **3.95** --
+39.5s a game against the house 18, and outside the estimate's own band.
+
+That number has been measured before and nobody put the two together. 179b
+recorded the sweep's own `SWEEP_PER_BASE=1` smoke at **39.2s a game** against
+the 18.0s the same code averaged over 324 games, and concluded that the
+*timeout floor* could not be a per-game figure. The same is true of the
+estimate, and it is the estimate that decides whether a run gets started.
+
+So `estimate` now says so below thirty games: the house figure, then *"but a
+run this short pays all of the warm-up, measured at 39s a game twice, so
+budget nearer 4 minutes"*. Which is what it took.
+
+**Deliberately not modelled** as a fixed warm-up plus a per-game rate. Fitting
+the sweep's two points gives a 403s fixed cost, which then predicts eight
+minutes for the `ruinprobe` smoke that took four. Different probes have
+different game lengths and the two observations are not commensurable. "This
+one is short, expect roughly double" is what two data points support; a
+formula would be a third implementation pretending to knowledge.
 
 And the house 18 seconds is a *convention*, not a per-probe truth. The sweep's
 own note records 15.7s a game over 216; `agentprobe`'s 162-game run came in at
