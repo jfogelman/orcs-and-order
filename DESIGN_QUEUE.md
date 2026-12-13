@@ -21601,13 +21601,58 @@ them. So arm 1 must reproduce 203's arm 1 from
 `sweep-results/2026-12-08T03-56-46-028Z.txt` **bit for bit**. If it does not,
 something changed that nobody intended and the rest of the run is unreadable.
 
-### What would count, in order
+### The smoke overturned read 1 before the run was paid for
 
-1. **Reach, first and before anything else means anything.** Finds a game, and
-   the share of agents ever found. 204 measured one in twenty; two abroad
-   should put it nearer one in ten. **If reach does not move, the lever does
-   not work** and every column below is noise about a change that did not
-   happen.
+The 18-game plumbing run, 3 arms, 7.9 minutes. **The canary passed: arm 1
+reproduces 203's arm 1 on all six base seeds, identical in turns, winner,
+fights, caps, victory, map hash, sweeps, finds and reads.** The default really
+is inert.
+
+And the arms separate -- in the opposite direction to the one registered
+below:
+
+| arm | sweeps | finds | reads | turns |
+|---|---|---|---|---|
+| `as shipped` | 6,840 | 16 | 61 | 1,398 |
+| `two abroad` | 4,256 | 15 | **112** | 1,530 |
+| `three abroad` | 2,234 | 9 | **140** | 1,526 |
+
+**Because sweeping is the home job, and this lever empties the home.**
+`searchFrom` is called twice from `watchOurOwnGround` and once from `actSpy`
+-- and that third call is gated on there being *no errand*, which 136 already
+recorded is almost never, since an unread town counts as infinitely stale. So
+the searchers are the agents left at home, and `SPY.abroad` takes them off it.
+The number that sweeps is `held - abroad`.
+
+**So this lever cannot raise detection coverage. It lowers it.** The option
+was offered and recommended on the opposite reading -- "it multiplies the
+number of searchers" -- and the searchers are precisely who it removes. An
+eight-minute run caught it; the ninety-seven-minute one would have measured
+the wrong hypothesis and the pre-registration would have called a working
+lever a failure.
+
+### What the lever actually is, which is still worth measuring
+
+A trade: **espionage for counter-espionage.** Reads more than double while
+sweeps fall by two thirds. And 204 is the reason that may be a *good* trade --
+counter-espionage finds one agent in twenty, and 199 measured 482 real sweeps
+catching nobody at all. If the home watch catches nothing, the agents standing
+in it are wasted, and this lever converts them into the agent's actual job and
+into the only thing that spends the hoard.
+
+Which makes 206's real question: **is the home watch worth anything?**
+
+### What would count, in order -- corrected
+
+1. **Reads, which is the agent's job.** The smoke says +84% and +130%. This is
+   now the lever's purpose rather than a side effect, and it should hold on
+   both seed sets.
+2. **What the fall in finds costs.** Sweeps fall by two thirds and finds with
+   them. The question is whether anything follows: if `reads against us`,
+   works wrecked and agents lost are unmoved while our own finds collapse,
+   then the home watch was indeed worth nothing and the trade is free.
+   **If the registered fall in finds is the *only* thing that moves, that is
+   the result**, not a null.
 2. **Agents lost.** Being found is lethal, so more agents abroad must cost
    more agents. If reach rises and losses do not, one of the two numbers is
    wrong.
@@ -21618,7 +21663,11 @@ something changed that nobody intended and the rest of the run is unreadable.
    them abroad is the most direct test of 154's item 1 yet run.
 5. **Wins, last**, and read against the risk below rather than as a result.
 
-### The risk, written down first
+### The risk, rewritten after the smoke
+
+The risk registered first was that the lever *arms* the leader. It is the
+other way around: it **disarms** everybody's home defence, and disarms most
+the side that had least to spare.
 
 **It arms whoever already fields the most agents.** The Horde and the Kingdom
 build 13 apiece and are abroad in 100% of games from turn 50-70; the three

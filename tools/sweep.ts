@@ -858,9 +858,14 @@ const SMOKE_BELOW = 30;
  *
  * Section 179b: the sweep's `SWEEP_PER_BASE=1` smoke, 18 games, came in at
  * **39.2s a game** against the 18.0s the same code averaged over 324. Section
- * 205: a six-game `ruinprobe` smoke came in at **39.5s**. Two different
- * probes, two run sizes, the same figure -- a short run pays all of the
- * warm-up and none of the amortisation.
+ * 205: a six-game `ruinprobe` smoke came in at **39.5s**. Section 206: the
+ * same 18-game three-arm sweep smoke as 179b's came in at **26.4s**.
+ *
+ * So the figure is not the 39 that two observations suggested -- it is
+ * somewhere in **26 to 40**, and this constant is the top of that rather than
+ * the middle, because over-billing a run is the error that costs nothing.
+ * What all four agree on is the shape: a short run pays all of the warm-up
+ * and none of the amortisation, and the plain house rate under-bills it.
  *
  * So the estimate below would have told you "about 2 minutes (1-2)" for a run
  * that took 4, which is outside its own band and is the kind of quote that
@@ -883,7 +888,7 @@ export function estimate(games: number): string {
   const warm = (games * SMOKE_SECONDS) / 60;
   return (
     `${main} -- but a run this short pays all of the warm-up, measured at ` +
-    `${SMOKE_SECONDS}s a game twice, so budget nearer ${warm.toFixed(0)} minutes`
+    `26-${SMOKE_SECONDS}s a game, so budget up to ${warm.toFixed(0)} minutes`
   );
 }
 
