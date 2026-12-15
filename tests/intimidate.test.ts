@@ -5,7 +5,7 @@ import { INTIMIDATE, RAIDER_TIERS } from '../src/sim/wilds';
 import { COWED, applyStatus, hasStatus, statusTurns } from '../src/sim/status';
 import { attackStrength } from '../src/sim/combat';
 import { assignWorkers } from '../src/sim/city';
-import { barbarianOf, createGame, spawnUnit } from '../src/sim/gamestate';
+import { barbarianOf, createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { beginPlayerTurn } from '../src/sim/turn';
 
 /**
@@ -92,7 +92,7 @@ describe('standing next to an ogre', () => {
 
   it('is over the moment you walk away from it', () => {
     const { state, orc } = bellowed();
-    orc.y += 4;
+    moveUnitTo(orc, orc.x, orc.y + 4);
     beginPlayerTurn(state, 0);
     expect(hasStatus(orc, 'cowed')).toBe(false);
   });

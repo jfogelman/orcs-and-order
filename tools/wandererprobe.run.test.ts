@@ -4,7 +4,7 @@ import { canFoundCity } from '../src/sim/city';
 import { caravansOf } from '../src/sim/caravans';
 import { RECRUIT_TRACE } from '../src/sim/recruiting';
 import { arrivalTurnFor, latecomers } from '../src/sim/arrivals';
-import { playerCities, playerUnits, spawnUnit } from '../src/sim/gamestate';
+import { moveUnitTo, playerCities, playerUnits, spawnUnit } from '../src/sim/gamestate';
 import { unitType } from '../src/model/units';
 import type { GameState } from '../src/model/types';
 import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } from './sweep';
@@ -87,8 +87,8 @@ function roomAround(state: GameState, x: number, y: number, reach = 6): number {
       const nx = x + dx;
       const ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= state.width || ny >= state.height) continue;
-      probe.x = nx;
-      probe.y = ny;
+      moveUnitTo(probe, nx, probe.y);
+      moveUnitTo(probe, probe.x, ny);
       if (canFoundCity(state, probe, nx, ny).ok) room++;
     }
   }

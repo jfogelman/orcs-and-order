@@ -99,7 +99,7 @@ import { COWED, hasStatus } from '../sim/status';
 import { RUINS, expectedGuard, isWarden, standingRuins } from '../sim/ruins';
 import { faceAnUnbound, missingExorcismTech } from '../sim/exorcism';
 import { endingOpen, hasEndingPiece, isEndingPiece } from '../sim/endings';
-import { playerCities, playerUnits, unitAt, withRng } from '../sim/gamestate';
+import { anyUnitAt, playerCities, playerUnits, unitAt, withRng } from '../sim/gamestate';
 import { buyUpgrade, upgradeBlocked, upgradeFee } from '../sim/upgrading';
 import { UPGRADES } from '../model/upgrades';
 import { unitReach, abilityReady, abilityTargets, useAbility } from '../sim/abilities';
@@ -881,7 +881,7 @@ export function nearestEnemyTarget(
     // because assuming anything else would be the AI seeing through fog.
     let hardness = 0.5;
     if (player.visible[i]) {
-      const guard = state.units.find((u) => u.x === c.x && u.y === c.y);
+      const guard = unitAt(state, c.x, c.y);
       const held = guard ? unitType(guard.type).defense * headcount(guard) : 0;
       hardness = Math.min(1, held / GUARD_REFERENCE);
     } else {
@@ -1627,7 +1627,7 @@ function takePostJob(state: GameState, unit: Unit): boolean {
       const i = idx(t.x, t.y, state.width);
       if (TERRAIN[state.terrain[i]].water || state.posts?.[i] === 1) return false;
       if (state.cities.some((c) => c.x === t.x && c.y === t.y)) return false;
-      return !state.units.some((u) => u.x === t.x && u.y === t.y && u.id !== unit.id);
+      return !anyUnitAt(state, t.x, t.y, (u) => u.id !== unit.id);
     })
     .sort(
       (a, b) =>
@@ -1793,7 +1793,7 @@ function roadStart(state: GameState, unit: Unit, city: City): { x: number; y: nu
     x < state.width &&
     y < state.height &&
     !TERRAIN[state.terrain[idx(x, y, state.width)]].water &&
-    !state.units.some((u) => u.x === x && u.y === y && u.id !== unit.id);
+    !anyUnitAt(state, x, y, (u) => u.id !== unit.id);
   if (free(city.x, city.y)) return { x: city.x, y: city.y };
   const around = DIRS8.map(([dx, dy]) => ({ x: city.x + dx, y: city.y + dy }))
     .filter((t) => free(t.x, t.y))
@@ -1836,7 +1836,7 @@ function emptyPostFor(
       if (state.posts[i] !== 1) continue;
       const x = i % state.width;
       const y = Math.floor(i / state.width);
-      if (state.units.some((u) => u.x === x && u.y === y)) continue;
+      if (anyUnitAt(state, x, y)) continue;
       const d = distance(unit.x, unit.y, x, y);
       if (d < away) {
         away = d;
@@ -1937,6 +1937,27 @@ function bestAtHome(state: GameState, unit: Unit, radius = 8): number {
  * also the riskier of the two if anything touches it, and that is the trade the
  * player is offered, so the AI should be taking it too.
  */
+/**
+ * Which of a side's agents are abroad this turn, most eligible first.
+ *
+ * Exported so the rule can be tested as a rule. Inferring it from what the
+ * units then did -- who walked home, who swept -- is how you get a test that
+ * passes because it asserts its own fixture back at itself.
+ *
+ * The order is sections 136 and 138's, unchanged: hidden agents before
+ * visible ones, and within each by seniority, which here is id order. Section
+ * 206 takes the first `SPY.abroad` of them instead of only the first.
+ */
+export function agentsAbroad(state: GameState, owner: number): Unit[] {
+  const ours = playerUnits(state, owner).filter((u) => unitType(u.type).spy);
+  const bySeniority = (a: Unit, b: Unit) => a.id - b.id;
+  const order = [
+    ...ours.filter((u) => goesUnseen(u)).sort(bySeniority),
+    ...ours.filter((u) => !goesUnseen(u)).sort(bySeniority),
+  ];
+  return order.slice(0, Math.max(1, SPY.abroad));
+}
+
 function actSpy(state: GameState, unit: Unit): void {
   if (!SPY.enabled) return;
 
@@ -1958,11 +1979,16 @@ function actSpy(state: GameState, unit: Unit): void {
   // one. The whole price of a hidden agent is paid for the walk in -- keeping
   // it at home to sweep our own fields would be spending fifty-five shields
   // on the one job a thirty-shield Skulker does equally well.
-  const ours = playerUnits(state, unit.owner).filter((u) => unitType(u.type).spy);
-  const senior = (pool: Unit[]) => pool.reduce((first, u) => (u.id < first.id ? u : first), pool[0]);
-  const ghosts = ours.filter((u) => goesUnseen(u));
-  const abroad = (ghosts.length > 0 ? senior(ghosts) : senior(ours)) ?? unit;
-  if (unit.id !== abroad.id) {
+  //
+  // Section 206: *how many* go abroad is `SPY.abroad`, and the order is the
+  // one above rather than a new one -- hidden agents first, then by seniority.
+  // At 1 that picks exactly the agent the two paragraphs above describe, so
+  // the shipped game is unchanged and a side holding one agent behaves the
+  // same at every setting.
+  const abroad = agentsAbroad(state, unit.owner);
+  // An empty roster cannot happen -- `unit` is one of `ours` -- but if it ever
+  // did, the old code sent `unit` itself rather than standing it down.
+  if (abroad.length > 0 && !abroad.some((a) => a.id === unit.id)) {
     watchOurOwnGround(state, unit);
     return;
   }
@@ -2768,7 +2794,7 @@ function actSoldier(
   for (const i of targets) {
     const x = i % state.width;
     const y = Math.floor(i / state.width);
-    const defender = state.units.find((u) => u.x === x && u.y === y);
+    const defender = unitAt(state, x, y);
     const odds = defender ? attackOdds(state, unit, defender) : 1; // empty city = free
     if (!bestTarget || odds > bestTarget.odds) bestTarget = { x, y, odds };
   }
@@ -2780,7 +2806,7 @@ function actSoldier(
   // them -- but by eating the army of the side that attacks.
   const optional =
     bestTarget !== null &&
-    state.units.some((u) => u.x === bestTarget!.x && u.y === bestTarget!.y && isWarden(u));
+    anyUnitAt(state, bestTarget!.x, bestTarget!.y, isWarden);
   const bar = optional ? Math.max(personality.caution, RUINS.aiOdds) : personality.caution;
   if (bestTarget) trace(state, unit, '05 had a target');
   if (bestTarget && bestTarget.odds >= bar) {
@@ -2803,7 +2829,7 @@ function actSoldier(
     const besiegers = state.units.filter(
       (u) => u.owner === unit.owner && distance(u.x, u.y, targetCity.x, targetCity.y) === 1,
     ).length;
-    const defender = state.units.find((u) => u.x === targetCity.x && u.y === targetCity.y);
+    const defender = unitAt(state, targetCity.x, targetCity.y);
     const odds = defender ? attackOdds(state, unit, defender) : 1;
     if (besiegers >= personality.stormingParty || odds >= personality.caution) {
       if (tryStep(state, unit, targetCity.x, targetCity.y).kind !== 'blocked') return;
@@ -2919,7 +2945,7 @@ function actSoldier(
   // Something narrower might be right, and it is its own measurement rather
   // than a line changed inside a section about a third faction.
   const bare = ownCities.find(
-    (c) => !state.units.some((u) => u.owner === unit.owner && u.x === c.x && u.y === c.y),
+    (c) => !anyUnitAt(state, c.x, c.y, (u) => u.owner === unit.owner),
   );
   if (bare) {
     if (unit.x === bare.x && unit.y === bare.y) {
@@ -2979,7 +3005,7 @@ function actSoldier(
       const y = unit.y + dy;
       if (x < 0 || y < 0 || x >= state.width || y >= state.height) continue;
       if (TERRAIN[state.terrain[idx(x, y, state.width)]].water) continue;
-      if (state.units.some((u) => u.x === x && u.y === y)) continue;
+      if (anyUnitAt(state, x, y)) continue;
       if (state.cities.some((c) => c.x === x && c.y === y && c.owner !== unit.owner)) continue;
       if (tryStep(state, unit, x, y).kind === 'moved') return;
     }

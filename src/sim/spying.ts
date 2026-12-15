@@ -8,7 +8,7 @@ import { STANDING, adjustStanding } from './diplomacy';
 import { noteFound } from './detection';
 import { isDisguised, uncover } from './disguise';
 import { endingFor, endingWorks, isEndingPiece } from './endings';
-import { log, withRng } from './gamestate';
+import { log, unitsAt, withRng } from './gamestate';
 import { seenBy } from './burrow';
 import { UNSEEN_TRACE, hiddenFrom, unseenOdds } from './unseen';
 
@@ -219,6 +219,47 @@ export const SPY = {
    * behind sabotage rather than another position on this list.
    */
   aiListAt: 5 as number | null,
+  /**
+   * How many agents a side sends abroad at once. Section 206.
+   *
+   * **One, since section 136, and the reason was a different bug.** The first
+   * version sent every agent out and swept only when there was no town worth
+   * reading anywhere -- and an unread town is infinitely stale, so there was
+   * always an errand and the sweep was never reached. `0.00 sweeps a game`
+   * over twenty-four games. Keeping one abroad and the rest at home fixed
+   * that, and the number was never the point of the fix.
+   *
+   * What makes it a question now is 204: a search reaches **one agent in
+   * twenty**, and it is reach, not the catch rate, that makes counter-
+   * espionage inert -- being found is lethal, death rate five to sevenfold.
+   * 199's `comesHome` was declined on 482 sweeps catching nobody, which is
+   * what 482 sweeps at that reach should catch.
+   *
+   * And there is material for it. The stamped `tools/out/agents.md` has sides
+   * holding **2.2 to 4.6 agents at peak** and 1.1 to 2.9 at the end, with
+   * exactly one of them abroad. The rest are already built, already paid for,
+   * and watching our own fields.
+   *
+   * At 1 the selection is the one 136 and 138 describe, agent for agent: the
+   * most senior hidden agent if any is hidden, else the most senior. Above 1
+   * it takes that same order and sends the first N, so a side with one agent
+   * behaves identically at any setting.
+   *
+   * **Two, since 206, measured on 324 games.** Reads rise 51% and 61% on the
+   * two seed sets; agents lost rise with them at a near-constant five to six
+   * reads an agent, so reach is bought at a flat price. Sweeps fall by two
+   * thirds and our own finds with them -- and **nothing follows from that**:
+   * works wrecked does not move on either set, which is 199's 482 sweeps that
+   * caught nobody, confirmed at scale. The home watch was costing 504 sweeps
+   * a find.
+   *
+   * Wins do not move: Kingdom 30/28, Hive 31/30, Unbound 10/13, Horde 4/9
+   * (p = 0.25), Wandering 2/1, over 108 games an arm. So this is a change to
+   * what agents are seen doing and not to who wins, and it ships on that
+   * basis. Three abroad was measured too and dropped: a further 24 points of
+   * reads for another half an agent a game, and finds halved again.
+   */
+  abroad: 2,
   /** How near one of our own towns counts as "at home", for the watcher. */
   homeReach: 2,
   /**
@@ -950,7 +991,7 @@ export function lastReading(
 
 /** Everything a reading reports, gathered off the city as it stands. */
 function readingOf(state: GameState, city: City): CityReading {
-  const garrison = state.units.filter((u) => u.x === city.x && u.y === city.y);
+  const garrison = unitsAt(state, city.x, city.y);
   const strongest = garrison.reduce<Unit | null>((best, u) => {
     if (!best) return u;
     return unitType(u.type).defense >= unitType(best.type).defense ? u : best;

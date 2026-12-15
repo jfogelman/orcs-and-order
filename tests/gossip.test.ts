@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { afterEach } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { ARRIVALS } from '../src/sim/arrivals';
 import { foundCity } from '../src/sim/city';
 import { GOSSIP, askAround, canAsk, heardIsDistracted, lastGossip } from '../src/sim/gossip';
@@ -73,9 +73,9 @@ describe('asking around', () => {
     const mine = foundCity(state, spawnUnit(state, 0, 'grub', 5, 5))!;
     expect(canAsk(state, spy, mine).reason).toMatch(/at home/i);
 
-    spy.x = 2;
+    moveUnitTo(spy, 2, spy.y);
     expect(canAsk(state, spy, theirs).reason).toMatch(/too far/i);
-    spy.x = 19;
+    moveUnitTo(spy, 19, spy.y);
 
     state.players[0].techs = state.players[0].techs.filter((t) => t !== 'asking-around');
     expect(canAsk(state, spy, theirs).reason).toMatch(/asking around/i);

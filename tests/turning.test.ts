@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import {
   TURNING,
   askingPrice,
@@ -71,9 +71,9 @@ describe('making an offer', () => {
     const ours = spawnUnit(state, 0, 'orc', 10, 11);
     expect(canTurn(state, spy, ours).reason).toMatch(/already yours/i);
 
-    target.x = 25;
+    moveUnitTo(target, 25, target.y);
     expect(canTurn(state, spy, target).reason).toMatch(/too far/i);
-    target.x = 11;
+    moveUnitTo(target, 11, target.y);
 
     state.players[0].techs = state.players[0].techs.filter((t) => t !== 'everyone-has-a-price');
     expect(canTurn(state, spy, target).reason).toMatch(/simply asking/i);

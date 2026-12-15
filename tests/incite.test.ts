@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { contentLimit, foundCity } from '../src/sim/city';
 import { INCITE, canIncite, incite, talkingAlready, unrestBite } from '../src/sim/incite';
 import { SPY } from '../src/sim/spying';
@@ -55,9 +55,9 @@ describe('a word in the wrong ear', () => {
     const mine = foundCity(state, spawnUnit(state, 0, 'peon', 20, 10))!;
     expect(canIncite(state, spy, mine).reason).toMatch(/your own people/i);
 
-    spy.x = 2;
+    moveUnitTo(spy, 2, spy.y);
     expect(canIncite(state, spy, city).reason).toMatch(/too far/i);
-    spy.x = 11;
+    moveUnitTo(spy, 11, spy.y);
 
     state.players[0].techs = state.players[0].techs.filter((t) => t !== 'a-word-in-the-wrong-ear');
     expect(canIncite(state, spy, city).reason).toMatch(/knack/i);

@@ -16,7 +16,7 @@ import { runRaiders } from '../src/sim/barbarians';
 import { attackTargets, tryStep } from '../src/sim/movement';
 import { resolveCombat } from '../src/sim/combat';
 import { UNIT_TYPES, unitType } from '../src/model/units';
-import { barbarianOf, createGame, spawnUnit } from '../src/sim/gamestate';
+import { barbarianOf, createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { beginPlayerTurn } from '../src/sim/turn';
 import { idx } from '../src/engine/grid';
 
@@ -321,7 +321,7 @@ describe('taking what is in it', () => {
   it('gives it to nobody who is not standing in it', () => {
     const { state, ruin } = cleared('gold');
     const holder = state.units.find((u) => u.x === ruin.x && u.y === ruin.y)!;
-    holder.x -= 1;
+    moveUnitTo(holder, holder.x - 1, holder.y);
     claimRuins(state, 0);
     expect(ruin.takenOn).toBeUndefined();
   });
@@ -335,8 +335,8 @@ describe('what stands in them', () => {
     const warden = state.units.find(isWarden)!;
     const wild = barbarianOf(state)!;
     // Our unit runs for it, a long way off.
-    orc.x = 2;
-    orc.y = 2;
+    moveUnitTo(orc, 2, orc.y);
+    moveUnitTo(orc, orc.x, 2);
 
     for (let t = 0; t < 6; t++) {
       warden.moves = unitType(warden.type).move;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { unitType } from '../src/model/units';
-import { createGame } from '../src/sim/gamestate';
+import { createGame, playerCities } from '../src/sim/gamestate';
 import { runAiTurn } from '../src/ai/ai';
 import { beginPlayerTurn, endPlayerTurn, isOver } from '../src/sim/turn';
 
@@ -26,6 +26,17 @@ import { beginPlayerTurn, endPlayerTurn, isOver } from '../src/sim/turn';
  * a regression test for the production chooser. It is written up in section
  * 153's open items.
  */
+/**
+ * Whether the side was still standing at the horizon, for the run of
+ * `armyOf` that has just finished. A side that is wiped out stops building,
+ * and a count of kinds cannot tell "built one thing over and over" -- the
+ * collapse this file guards against -- from "was killed before it built a
+ * second thing". Section 206 made that difference fire: on seed 20260824 the
+ * human is eliminated either way, 26 turns earlier at `SPY.abroad: 2`, and
+ * got 7 footmen out instead of 14 fighters of 4 kinds.
+ */
+let survived = true;
+
 function armyOf(seed: number, playerId: number, turns: number): Map<string, number> {
   const state = createGame({ seed, width: 40, height: 30, opponents: ['human'] });
   for (const p of state.players) p.controller = 'ai';
@@ -44,6 +55,9 @@ function armyOf(seed: number, playerId: number, turns: number): Map<string, numb
       built.set(type.base, (built.get(type.base) ?? 0) + 1);
     }
   }
+  // Cities, not `isOver`: most of these games end before turn 140 because
+  // somebody won, and a side can be alive and holding towns when they do.
+  survived = playerCities(state, playerId).length > 0;
   return built;
 }
 
@@ -116,9 +130,17 @@ describe('the AI builds an army rather than a single unit type', () => {
       20260824, 4242, 31337, 90125, 5150, 112358,
       7, 1618, 27182, 86753, 404, 999331,
     ];
-    const counts = seeds.map((seed) => armyOf(seed, 1, 140).size);
+    const counts: number[] = [];
+    const standing: number[] = [];
+    for (const seed of seeds) {
+      const built = armyOf(seed, 1, 140);
+      counts.push(built.size);
+      if (survived) standing.push(built.size);
+    }
     const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
-    const where = `kinds per game: ${counts.join(', ')}`;
+    const where =
+      `kinds per game: ${counts.join(', ')}` +
+      ` (still standing at 140: ${standing.join(', ')})`;
     // The section 40 collapse itself, stated directly rather than inferred
     // from an average: a side that built one thing over and over would show up
     // here as a one whatever the mean did. Added while the bar was being
@@ -130,7 +152,24 @@ describe('the AI builds an army rather than a single unit type', () => {
     // now: two seeds currently score 2, so a single seed losing a single kind
     // trips it. That is the correct definition of the failure, so if it ever
     // goes off, read the seeds before touching the assertion.
-    expect(Math.min(...counts), where).toBeGreaterThan(1);
+    //
+    // **Section 206 read the seed and narrowed the population rather than
+    // the bar.** `SPY.abroad: 2` changed which games go which way, and on
+    // seed 20260824 the human -- eliminated at turn 109 before the change --
+    // is eliminated at turn 83 after it, with 7 footmen built instead of 14
+    // fighters of 4 kinds. That is a dead side, not a side building one thing
+    // over and over, and the two are the same number here. So the collapse
+    // check now asks only of the sides that were still standing at the
+    // horizon. The bar is untouched: a surviving side at one kind still
+    // fails, which is the thing worth catching.
+    // Six of the twelve sides hold towns at the horizon today, scoring
+    // 5, 10, 8, 6, 11, 8 -- min 5, where the whole-population min was 2. The
+    // floor is 4 and not 6 for the reason the paragraphs above give twice
+    // over: a bar set at the current reading fails the next time a seed goes
+    // the other way. It is here so that the collapse check cannot be quietly
+    // emptied of seeds and keep passing.
+    expect(standing.length, where).toBeGreaterThanOrEqual(4);
+    expect(Math.min(...standing), where).toBeGreaterThan(1);
     expect(mean, where).toBeGreaterThanOrEqual(4);
     // Section 177: twelve whole games to turn 140, which needs 46s in a file
     // of its own and measured 123546ms and 120571ms under a loaded suite --

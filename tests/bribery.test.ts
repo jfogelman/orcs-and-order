@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { capitalOf, foundCity } from '../src/sim/city';
 import {
   BRIBE,
@@ -159,9 +159,9 @@ describe('who may be approached at all', () => {
     expect(canBuyTown(state, spy, town).ok).toBe(false);
     state.players[0].techs = TECHS.map((t) => t.id);
 
-    spy.x = 1;
+    moveUnitTo(spy, 1, spy.y);
     expect(canBuyTown(state, spy, town).reason).toMatch(/Too far/);
-    spy.x = 11;
+    moveUnitTo(spy, 11, spy.y);
 
     spy.moves = 0;
     expect(canBuyTown(state, spy, town).ok).toBe(false);
@@ -171,8 +171,8 @@ describe('who may be approached at all', () => {
     const { state, spy, seat } = board();
     expect(capitalOf(state, 1)?.id).toBe(seat.id);
     // Standing right beside it, with five thousand in the bank.
-    spy.x = seat.x - 1;
-    spy.y = seat.y;
+    moveUnitTo(spy, seat.x - 1, spy.y);
+    moveUnitTo(spy, spy.x, seat.y);
     spy.moves = 1;
     expect(canBuyTown(state, spy, seat).ok).toBe(false);
     expect(canBuyTown(state, spy, seat).reason).toMatch(/capital/);

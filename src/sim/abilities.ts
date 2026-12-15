@@ -20,7 +20,7 @@ import {
   awardXp,
   XP
 } from './combat';
-import { log, recomputeVisibility, spawnUnit, withRng } from './gamestate';
+import { anyUnitAt, log, recomputeVisibility, spawnUnit, withRng } from './gamestate';
 
 /**
  * Actions that pick a *target* rather than a destination.
@@ -421,7 +421,7 @@ function makeSwampyFriend(state: GameState, unit: Unit): AbilityOutcome {
       p.x < state.width &&
       p.y < state.height &&
       !TERRAIN[state.terrain[idx(p.x, p.y, state.width)]].water &&
-      !state.units.some((u) => u.x === p.x && u.y === p.y) &&
+      !anyUnitAt(state, p.x, p.y) &&
       !state.cities.some((c) => c.x === p.x && c.y === p.y),
   );
   if (!spot) return { ok: false, reason: 'Nowhere for it to stand.' };

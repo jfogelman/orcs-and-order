@@ -3,7 +3,7 @@ import { BUILDINGS } from '../model/buildings';
 import { TERRAIN } from '../model/terrain';
 import { unitType } from '../model/units';
 import type { City, GameState, Player, Unit } from '../model/types';
-import { barbarianOf, contenders, log, makePlayer, playerUnits, spawnUnit, withRng } from './gamestate';
+import { anyUnitAt, barbarianOf, contenders, log, makePlayer, playerUnits, spawnUnit, withRng } from './gamestate';
 import { assignWorkers, markDamaged, syncCitizens } from './city';
 import { canStandOn, tryStep } from './movement';
 import { pillage } from './roads';
@@ -206,7 +206,7 @@ function landingSpots(state: GameState): number[] {
       const i = idx(x, y, state.width);
       const def = TERRAIN[state.terrain[i]];
       if (def.water || def.noCity) continue;
-      if (state.units.some((u) => u.x === x && u.y === y)) continue;
+      if (anyUnitAt(state, x, y)) continue;
       if (
         state.cities.some((c) => distance(c.x, c.y, x, y) < BARBARIANS.clearOfCities)
       ) {
@@ -232,7 +232,7 @@ function seaSpots(state: GameState): number[] {
       const i = idx(x, y, state.width);
       const def = TERRAIN[state.terrain[i]];
       if (!def.water || def.deepWater) continue;
-      if (state.units.some((u) => u.x === x && u.y === y)) continue;
+      if (anyUnitAt(state, x, y)) continue;
       if (state.cities.some((c) => distance(c.x, c.y, x, y) < BARBARIANS.clearOfCities)) continue;
       // Within a walk of somewhere to walk to.
       let shore = false;
@@ -297,7 +297,7 @@ export function spawnWave(state: GameState): Unit[] {
               ([nx, ny]) =>
                 inBounds(nx, ny, state.width, state.height) &&
                 standable(nx, ny) &&
-                !state.units.some((u) => u.x === nx && u.y === ny),
+                !anyUnitAt(state, nx, ny),
             ) ?? null);
       if (!spot) continue;
       born.push(
@@ -544,7 +544,7 @@ function retreatToSummon(state: GameState, chief: Unit): boolean {
     const y = chief.y + dy;
     if (!inBounds(x, y, state.width, state.height)) continue;
     if (TERRAIN[state.terrain[idx(x, y, state.width)]].water) continue;
-    if (state.units.some((u) => u.x === x && u.y === y)) continue;
+    if (anyUnitAt(state, x, y)) continue;
     if (state.cities.some((c) => c.x === x && c.y === y)) continue;
     const away = distance(x, y, town.x, town.y);
     if (away > furthest) {
@@ -597,7 +597,7 @@ function cornered(state: GameState, raider: Unit): Unit | null {
     const y = raider.y + dy;
     if (!inBounds(x, y, state.width, state.height)) continue;
     if (TERRAIN[state.terrain[idx(x, y, state.width)]].water) continue;
-    if (state.units.some((u) => u.x === x && u.y === y)) continue;
+    if (anyUnitAt(state, x, y)) continue;
     if (state.cities.some((c) => c.x === x && c.y === y)) continue;
     if (clearOf(x, y) > 1) return null;
   }
@@ -684,7 +684,7 @@ function stepToward(state: GameState, raider: Unit, tx: number, ty: number): voi
     // channel of deep water did before this, every turn, for ever. A tile with
     // somebody on it is still worth picking: that is an attack, not a step.
     const occupied =
-      state.units.some((u) => u.x === nx && u.y === ny) ||
+      anyUnitAt(state, nx, ny) ||
       state.cities.some((c) => c.x === nx && c.y === ny);
     if (!occupied && !canStandOn(type, state.terrain[idx(nx, ny, state.width)])) continue;
     const away = distance(nx, ny, tx, ty);
@@ -702,7 +702,7 @@ function stepToward(state: GameState, raider: Unit, tx: number, ty: number): voi
   // pressure the edges and change no win condition.
   if (!pick) return;
   const city = state.cities.find((c) => c.x === pick![0] && c.y === pick![1]);
-  const held = state.units.some((u) => u.x === pick![0] && u.y === pick![1]);
+  const held = anyUnitAt(state, pick![0], pick![1]);
   if (city && !held) {
     sack(state, city);
     return;

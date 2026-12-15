@@ -82,7 +82,7 @@ describe('the seat', () => {
     destroyUnit(state, queenIn(state, city)!, 'is lost');
 
     expect(queenless(state, city)).toBe(true);
-    // Production in her Hive is a thing she is doing, not a thing it is doing.
+    // The work in her Hive was always hers, and it leaves when she does.
     expect(cityYield(state, city).shields).toBe(0);
   });
 

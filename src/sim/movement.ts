@@ -24,7 +24,7 @@ import {
   awardXp,
   XP
 } from './combat';
-import { cityAt, log, recomputeVisibility, unitAt, withRng } from './gamestate';
+import { cityAt, log, moveUnitTo, recomputeVisibility, unitAt, withRng } from './gamestate';
 import { board, canBoard } from './ships';
 import { effectiveMove, terrainMoveCost } from './rules';
 import {
@@ -547,8 +547,7 @@ function stepBack(state: GameState, unit: Unit, fromX: number, fromY: number): b
   }
   if (!best) return false;
 
-  unit.x = best.x;
-  unit.y = best.y;
+  moveUnitTo(unit, best.x, best.y);
   recomputeVisibility(state, unit.owner);
   return true;
 }
@@ -1051,8 +1050,7 @@ export function tryStep(state: GameState, unit: Unit, x: number, y: number): Mov
   const cost = type.flies || type.sails
     ? 1
     : groundCostFor(unit, stepCost(state, owner, unit.x, unit.y, x, y));
-  unit.x = x;
-  unit.y = y;
+  moveUnitTo(unit, x, y);
   unit.moves = snapMoves(unit.moves - cost);
   // Section 125: and if something was under this tile, it has just been stood
   // on. After the move rather than before, because what makes it happen is

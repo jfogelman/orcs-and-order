@@ -3,7 +3,7 @@ import { TERRAIN } from '../model/terrain';
 import { unitType, worksGround } from '../model/units';
 import type { GameState, Unit } from '../model/types';
 import { contentLimit } from './city';
-import { log, playerCities, playerUnits } from './gamestate';
+import { anyUnitAt, log, playerCities, playerUnits } from './gamestate';
 import { moveToward, roadRouteTo, routeTo, tryStep } from './movement';
 import { hasFlag } from './rules';
 import { JOBS, TERRAFORM, jobTurns, startImprove, tileBlocked } from './terraform';
@@ -52,7 +52,7 @@ export function bestImproveJob(
       if (claimed.has(i)) continue;
       const x = i % w;
       const y = Math.floor(i / w);
-      if (state.units.some((u) => u.x === x && u.y === y && u.id !== from?.id)) continue;
+      if (anyUnitAt(state, x, y, (u) => u.id !== from?.id)) continue;
       const terrain = state.terrain[i];
       for (const job of JOBS) {
         if (job === 'clear' && terrain !== 'swamp') continue;

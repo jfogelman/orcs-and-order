@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { UPGRADES } from '../src/model/upgrades';
 import { EXORCISM, exorcises } from '../src/sim/exorcism';
 import { DISPERSAL, reformSites, reformScattered, scatter, scatters } from '../src/sim/dispersal';
@@ -216,7 +216,7 @@ describe('the two Wardens that hold ground', () => {
     expect(reformSites(state, ub)).toHaveLength(1);
     const warden = put(state, hive, 'warden', 11, 10, 'warden-purging');
     expect(reformSites(state, ub), 'not while that is outside').toHaveLength(0);
-    warden.x = 20;
+    moveUnitTo(warden, 20, warden.y);
     expect(reformSites(state, ub), 'and open again once it leaves').toHaveLength(1);
     put(state, ub, 'warden', 11, 10, 'warden-purging');
     expect(reformSites(state, ub), 'their own Warden shuts nothing').toHaveLength(1);

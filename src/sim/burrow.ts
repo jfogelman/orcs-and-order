@@ -4,7 +4,7 @@ import { distance } from '../engine/grid';
 import { unitType } from '../model/units';
 import { TERRAIN } from '../model/terrain';
 import { idx, inBounds } from '../engine/grid';
-import { cityAt, log, unitAt } from './gamestate';
+import { anyUnitAt, cityAt, log, moveUnitTo, tilesChanged, unitAt } from './gamestate';
 import { hostile } from './diplomacy';
 import { hasFlag } from './rules';
 import { hiddenFrom } from './unseen';
@@ -137,15 +137,7 @@ export function markedAt(state: GameState, x: number, y: number, viewerId: numbe
   if (!BURROW.enabled) return false;
   const viewer = state.players[viewerId];
   if (!viewer?.visible[idx(x, y, state.width)]) return false;
-  return state.units.some(
-    (u) =>
-      u.x === x &&
-      u.y === y &&
-      isSunk(u) &&
-      u.owner !== viewerId &&
-      u.sinkMark === true &&
-      hostile(state, viewerId, u.owner),
-  );
+  return anyUnitAt(state, x, y, (u) => isSunk(u) && u.owner !== viewerId && u.sinkMark === true && hostile(state, viewerId, u.owner));
 }
 
 /** Why this unit cannot go to ground right now, or null if it can. */
@@ -231,22 +223,20 @@ function besideAnEnemy(state: GameState, unit: Unit): boolean {
  */
 export function disturbedBy(state: GameState, mover: Unit): boolean {
   if (!BURROW.enabled) return false;
-  const below = state.units.find(
-    (u) => u !== mover && u.x === mover.x && u.y === mover.y && isSunk(u),
-  );
+  const below = unitAt(state, mover.x, mover.y, (u) => u !== mover && isSunk(u));
   if (!below) return false;
 
   const spot = freeGroundNear(state, below);
   if (!spot) {
     state.units.splice(state.units.indexOf(below), 1);
+    tilesChanged();
     log(state, 'Something was under there. It is still under there.', 'bad', below.owner, undefined, [
       below.x,
       below.y,
     ]);
     return true;
   }
-  below.x = spot[0];
-  below.y = spot[1];
+  moveUnitTo(below, spot[0], spot[1]);
   surface(state, below, true);
   below.moves = 0;
   log(
@@ -342,8 +332,7 @@ export function burrow(state: GameState, unit: Unit, x: number, y: number): bool
   if (burrowBlocked(state, unit) !== null) return false;
   if (!burrowTargets(state, unit).some(([tx, ty]) => tx === x && ty === y)) return false;
   const wasSunk = isSunk(unit);
-  unit.x = x;
-  unit.y = y;
+  moveUnitTo(unit, x, y);
   unit.order = 'none';
   delete unit.sinkMark;
   unit.moves = 0;

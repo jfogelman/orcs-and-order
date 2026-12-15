@@ -778,8 +778,8 @@ const KINGDOM: AdvisorDef[] = [
         when: (s) => s.starving > 0,
         about: 'hunger',
         say: (s) =>
-          `${count(s.starving, 'city', 'cities')} eating less than it grows. That is not a mood, that is ` +
-          `arithmetic, and arithmetic does not cheer up on its own.`,
+          `${count(s.starving, 'city', 'cities')} eating less than it grows. You cannot encourage a ` +
+          `granary, sire. The arithmetic sits there until somebody changes it.`,
       },
       {
         // Section 112, after the fires and the famine: an engineer looking at unworked ground and idle hands.
@@ -876,8 +876,8 @@ const KINGDOM: AdvisorDef[] = [
       {
         when: (s) => s.coinBuildings < s.cities && s.cities > 1,
         say: (s) =>
-          `${count(s.cities - s.coinBuildings, 'city', 'cities')} with nowhere to put the money. Money left ` +
-          `lying about is money spent, eventually, by somebody with worse ideas than mine.`,
+          `${count(s.cities - s.coinBuildings, 'city', 'cities')} with nowhere to put the money. An unbanked ` +
+          `coin always finds a project, and the project is never one of mine.`,
       },
       {
         about: 'money',
@@ -1163,7 +1163,7 @@ const HORDE: AdvisorDef[] = [
       },
     ],
     idle: [
-      'You want more farms? Farms do not swing axes. Though I suppose someone must feed the axe-swingers.',
+      'You want more farms? I have yet to see a turnip hold a line. Though I suppose someone must feed the axe-swingers.',
       'Nothing to kill today. I have made a list for tomorrow.',
       'Quiet. I hate it. Give me something to do before I invent something.',
     ],
@@ -1208,14 +1208,14 @@ const HORDE: AdvisorDef[] = [
       {
         when: (s) => s.restless > 0,
         say: (s) =>
-          `${count(s.restless, 'city', 'cities')} getting *ideas*, boss. Ideas is how it starts. First ideas, ` +
+          `${count(s.restless, 'city', 'cities')} getting *ideas*, boss. Dat is how it starts. First ideas, ` +
           `then opinions, then me on a spike.`,
       },
       {
         when: (s) => s.rates.calm === 0,
         say: () =>
-          `Nothing set aside for keeping the lads happy. Happy lads dig. Unhappy lads also ` +
-          `dig, but at the wrong things, boss.`,
+          `Nothing set aside for keeping the lads happy, boss. A cheerful lad digs where he is ` +
+          `pointed. A sulky one digs too, but at the wrong things.`,
       },
       {
         about: 'the-clock',
@@ -1344,8 +1344,8 @@ const HORDE: AdvisorDef[] = [
       {
         when: (s) => s.researching === null,
         say: () =>
-          `We study nothing. Nothing studies well. It is patient and it never asks for ` +
-          `funding, but its findings are thin.`,
+          `We study nothing at all. It is a patient subject, and it never asks for ` +
+          `funding, but the findings are thin.`,
       },
       {
         when: (s) => s.rates.beakers < 3,
@@ -1439,7 +1439,7 @@ const HORDE: AdvisorDef[] = [
       {
         when: (s) => s.army < 5,
         say: () =>
-          `We are few. Few is honourable. Few is also brief, and I would rather we were ` +
+          `We are few, which is honourable. It is also brief, and I would rather we were ` +
           `honourable for longer.`,
       },
       {
@@ -1586,7 +1586,7 @@ const HIVE: AdvisorDef[] = [
         about: 'the-clock',
         say: () =>
           'Another hive is finishing something. The shortest answer is to be standing in that ' +
-          'city when it does. It is not a complicated answer.',
+          'city when it does. Simple enough to say, at least.',
       },
       {
         when: (s) => (s.rivalEnding ?? null) !== null,
@@ -1890,8 +1890,8 @@ const HIVE: AdvisorDef[] = [
       {
         when: (s) => s.coinBuildings === 0 && s.cities > 2,
         say: () =>
-          'Nothing anywhere is built to gather coin. What is not gathered is not available. This ' +
-          'has always been the arrangement.',
+          'Nothing anywhere is built to gather coin. The hive spends what the hive collects, and ' +
+          'at present it collects nothing.',
       },
       {
         when: (s) => s.unjoinedCities > 0 && s.roadsKnown,
@@ -1962,8 +1962,8 @@ const WANDERING: AdvisorDef[] = [
       {
         when: (s) => s.army === 0 && s.enemiesSeen > 0,
         say: () =>
-          'We have nobody in the field and somebody else does. That is not a crisis, it is an ' +
-          'order of business. We should place it near the top.',
+          'We have nobody in the field and somebody else does. I would file that under matters ' +
+          'arising, near the top, before it files itself.',
       },
       {
         when: (s) => s.undefended > 0,
@@ -1995,8 +1995,8 @@ const WANDERING: AdvisorDef[] = [
     retorts: {},
     idle: [
       'We lost four. We will recruit six. The maths works out, eventually.',
-      'Everyone in this camp was a loss on somebody else’s ledger first. It is not a sad fact, ' +
-        'it is a sourcing one.',
+      'Everyone in this camp was a loss on somebody else’s ledger first. We call that sourcing ' +
+        'and sleep well enough.',
       'Stock is adequate. I will tell you plainly when it is not.',
     ],
   },
@@ -2279,8 +2279,8 @@ const UNBOUND: AdvisorDef[] = [
         say: (s) =>
           `${sentence(count(s.undefended, 'town'))} with nobody standing in ${
             s.undefended === 1 ? 'it' : 'them'
-          }. A town cannot disperse and reform. This is the distinction that matters and it is ` +
-          'routinely forgotten.',
+          }. A town cannot disperse and reform. Everybody remembers that on the morning it ` +
+          'stops being theoretical.',
       },
       {
         when: (s) => s.army === 0 && s.enemiesSeen > 0,
@@ -2326,7 +2326,7 @@ const UNBOUND: AdvisorDef[] = [
     ],
     retorts: {
       walls:
-        'A wall is for something that only gets one attempt. It is not wasted. It is aimed elsewhere.',
+        'A wall is for something that only gets one attempt. Nothing spent on it is lost, only aimed elsewhere.',
     },
     idle: [
       'It dispersed. It will return, or it will not. Neither outcome requires further discussion.',
@@ -2432,7 +2432,7 @@ const UNBOUND: AdvisorDef[] = [
     retorts: {
       'the-dead': 'The dead are a party like any other. They are simply slower to respond.',
       walls:
-        'A wall is a position taken in advance of a negotiation. It is not an alternative to one.',
+        'A wall is a position taken in advance of a negotiation, and no substitute for having one.',
     },
     idle: [
       'An arrangement is available. The terms are simple. Reading them is, as ever, recommended.',

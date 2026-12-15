@@ -306,12 +306,12 @@ describe('the sweep harness', () => {
       expect(s, 'the house figure is still there').toMatch(/about 2 minutes/);
       expect(s).toMatch(/warm-up/);
       expect(s, '6 x 39s is 3.9 minutes, which is what it actually took').toMatch(
-        /nearer 4 minutes/,
+        /up to 4 minutes/,
       );
     });
 
     it('warns on an 18-game smoke too, which is where the 39s was first seen', () => {
-      expect(estimate(18)).toMatch(/nearer 12 minutes/);
+      expect(estimate(18)).toMatch(/up to 12 minutes/);
     });
 
     it('does not warn at the threshold, so one run is described one way', () => {

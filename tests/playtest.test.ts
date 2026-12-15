@@ -4,7 +4,7 @@ import type { City, GameState } from '../src/model/types';
 import { resupply, resupplyBlocked } from '../src/sim/combat';
 import { REARM_TURNS } from '../src/sim/abilities';
 import { SETTLER, buildOptions, capitalOf, foundCity, productionCostIn } from '../src/sim/city';
-import { createGame, playerCities, recomputeVisibility, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, playerCities, recomputeVisibility, spawnUnit } from '../src/sim/gamestate';
 import { runAiTurn } from '../src/ai/ai';
 import { beginPlayerTurn, endPlayerTurn } from '../src/sim/turn';
 
@@ -138,8 +138,8 @@ describe('the AI settling near danger', () => {
   function settlerAt(state: GameState, x: number, y: number) {
     const peon = state.units.find((u) => u.owner === aiId && unitType(u.type).settler);
     const settler = peon ?? spawnUnit(state, aiId, 'peasant', x, y, false);
-    settler.x = x;
-    settler.y = y;
+    moveUnitTo(settler, x, settler.y);
+    moveUnitTo(settler, settler.x, y);
     return settler;
   }
 

@@ -3,7 +3,7 @@ import { ridesAlong, seatsOn } from './upgradeEffects';
 import { TERRAIN } from '../model/terrain';
 import { unitType } from '../model/units';
 import type { City, GameState, Unit } from '../model/types';
-import { cityAt, log, recomputeVisibility, unitAt } from './gamestate';
+import { cityAt, log, moveUnitTo, recomputeVisibility, tilesChanged, unitAt } from './gamestate';
 import { effectiveMove } from './rules';
 
 /**
@@ -61,8 +61,8 @@ export function board(state: GameState, unit: Unit, ship: Unit): boolean {
   const i = state.units.indexOf(unit);
   if (i < 0) return false;
   state.units.splice(i, 1);
-  unit.x = ship.x;
-  unit.y = ship.y;
+  tilesChanged();
+  moveUnitTo(unit, ship.x, ship.y);
   unit.moves = 0;
   unit.order = 'none';
   unit.goto = null;
@@ -104,10 +104,10 @@ export function unload(state: GameState, ship: Unit, passengerId: number, x: num
   if (unit.moves <= 0) return false;
   cargo.splice(k, 1);
   if (cargo.length === 0) delete ship.cargo;
-  unit.x = x;
-  unit.y = y;
+  moveUnitTo(unit, x, y);
   unit.moves = Math.max(0, unit.moves - 1);
   state.units.push(unit);
+  tilesChanged();
   log(
     state,
     sails(ship)
@@ -165,8 +165,7 @@ export function refreshCargo(state: GameState, playerId: number): void {
     if (ship.owner !== playerId || !ship.cargo) continue;
     for (const u of ship.cargo) {
       u.moves = effectiveMove(player, u.type);
-      u.x = ship.x;
-      u.y = ship.y;
+      moveUnitTo(u, ship.x, ship.y);
     }
   }
 }

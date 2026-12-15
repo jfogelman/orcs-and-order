@@ -21526,3 +21526,687 @@ source. Giving them a `PROBE_PER_BASE` would make them cheap to check *and*
 guarded, which is a small feature rather than a safeguard, and it is not what
 this diff is. If a section ever needs one of them re-run at a different size,
 that is the moment.
+
+## 206. How many agents go abroad, which is the coverage question 204 left
+
+Jeremy's call, taken 2026-12-12: of the three coverage levers -- more agents
+abroad, agents sooner (`aiListAt`), wider sweeps (`sight`) -- **more agents
+abroad** goes first.
+
+### Why this and not a rule change
+
+203 took the detection odds to their caps and bought nothing. 204 found the
+reason and it was not the mechanism: being found is lethal (death rate five to
+sevenfold, 91-99% die, median two to three turns to the first attack), and a
+search simply **reaches one agent in twenty**.
+
+That re-reads an older decision. **199's `comesHome` was declined** on 1,480
+reclaimed turns, 482 of them real sweeps, and **zero agents caught** -- which
+is what 482 sweeps at that reach should catch. It was not a bad idea priced
+wrong; it was a good idea priced against a mechanism with almost no reach. So
+`SPY.reachableWants` and `SPY.comesHome` both ship `false` today, both measured,
+both waiting on the same number.
+
+And the shipped game wastes a great deal on the other side of it: the stamped
+`tools/out/agents.md` has **1,832 turns, 34% of the agent's whole life, 101.8
+a game, spent walking toward towns it cannot reach**.
+
+### There is material for the lever, which was checked before it was built
+
+| side | built | peak held | at end | ever abroad | first abroad |
+|---|---|---|---|---|---|
+| orc | 13.4 | 4.1 | 2.2 | 100% | turn 51.7 |
+| human | 13.2 | 4.6 | 2.9 | 100% | 73.2 |
+| unbound | 6.6 | 2.9 | 1.9 | 61% | 111.9 |
+| wandering | 7.2 | 2.9 | 2.1 | 50% | 112.7 |
+| hivekin | 6.8 | 2.2 | 1.1 | 56% | 104.0 |
+
+Sides hold two to four and a half agents and send **one**. The rest are built,
+paid for, and watching our own fields. `check-it-exists-before-fixing-it`:
+this was read off the report before the lever was written, because a lever
+that cannot bite is the usual way to spend a sweep on nothing.
+
+### The lever
+
+`SPY.abroad`, default **1**. The selection is 136's and 138's, unchanged --
+hidden agents before visible ones, each by seniority -- and 206 takes the
+first N of that same order rather than only the first. So a side holding one
+agent behaves identically at every setting, and at 1 the chosen agent is the
+same one, agent for agent.
+
+It is pulled out as `agentsAbroad(state, owner)` and tested as a rule.
+Inferring it from what the units did afterwards is how you get a test that
+asserts its own fixture back at itself -- the first draft of these tests did
+exactly that, and "passed".
+
+`fixtures/` is byte-identical, which is the claim that the default changes no
+game. The nine tests were checked against the old one-agent rule and three of
+them fail on it.
+
+### The arms
+
+A ladder, because 125 found a lever that was a cliff rather than a slope and
+two points cannot tell the difference:
+
+| arm | `SPY.abroad` |
+|---|---|
+| `as shipped` | 1 |
+| `two abroad` | 2 |
+| `three abroad` | 3 |
+
+**And this one has a canary, which 203 did not.** `as shipped` is the game
+`main` shipped, and nothing has touched the simulation since 203's sweep --
+201, 203, 204 added counters only and `fixtures/` is unchanged across all of
+them. So arm 1 must reproduce 203's arm 1 from
+`sweep-results/2026-12-08T03-56-46-028Z.txt` **bit for bit**. If it does not,
+something changed that nobody intended and the rest of the run is unreadable.
+
+### The smoke overturned read 1 before the run was paid for
+
+The 18-game plumbing run, 3 arms, 7.9 minutes. **The canary passed: arm 1
+reproduces 203's arm 1 on all six base seeds, identical in turns, winner,
+fights, caps, victory, map hash, sweeps, finds and reads.** The default really
+is inert.
+
+And the arms separate -- in the opposite direction to the one registered
+below:
+
+| arm | sweeps | finds | reads | turns |
+|---|---|---|---|---|
+| `as shipped` | 6,840 | 16 | 61 | 1,398 |
+| `two abroad` | 4,256 | 15 | **112** | 1,530 |
+| `three abroad` | 2,234 | 9 | **140** | 1,526 |
+
+**Because sweeping is the home job, and this lever empties the home.**
+`searchFrom` is called twice from `watchOurOwnGround` and once from `actSpy`
+-- and that third call is gated on there being *no errand*, which 136 already
+recorded is almost never, since an unread town counts as infinitely stale. So
+the searchers are the agents left at home, and `SPY.abroad` takes them off it.
+The number that sweeps is `held - abroad`.
+
+**So this lever cannot raise detection coverage. It lowers it.** The option
+was offered and recommended on the opposite reading -- "it multiplies the
+number of searchers" -- and the searchers are precisely who it removes. An
+eight-minute run caught it; the ninety-seven-minute one would have measured
+the wrong hypothesis and the pre-registration would have called a working
+lever a failure.
+
+### What the lever actually is, which is still worth measuring
+
+A trade: **espionage for counter-espionage.** Reads more than double while
+sweeps fall by two thirds. And 204 is the reason that may be a *good* trade --
+counter-espionage finds one agent in twenty, and 199 measured 482 real sweeps
+catching nobody at all. If the home watch catches nothing, the agents standing
+in it are wasted, and this lever converts them into the agent's actual job and
+into the only thing that spends the hoard.
+
+Which makes 206's real question: **is the home watch worth anything?**
+
+### What would count, in order -- corrected
+
+1. **Reads, which is the agent's job.** The smoke says +84% and +130%. This is
+   now the lever's purpose rather than a side effect, and it should hold on
+   both seed sets.
+2. **What the fall in finds costs.** Sweeps fall by two thirds and finds with
+   them. The question is whether anything follows: if `reads against us`,
+   works wrecked and agents lost are unmoved while our own finds collapse,
+   then the home watch was indeed worth nothing and the trade is free.
+   **If the registered fall in finds is the *only* thing that moves, that is
+   the result**, not a null.
+2. **Agents lost.** Being found is lethal, so more agents abroad must cost
+   more agents. If reach rises and losses do not, one of the two numbers is
+   wrong.
+3. **Towns read**, which is the agent's actual job and the column 203 moved
+   least.
+4. **The two sinks** -- towns bought, soldiers turned. An agent abroad with
+   `everyone-has-a-price` is the only thing that spends the hoard, so more of
+   them abroad is the most direct test of 154's item 1 yet run.
+5. **Wins, last**, and read against the risk below rather than as a result.
+
+### The risk, rewritten after the smoke
+
+The risk registered first was that the lever *arms* the leader. It is the
+other way around: it **disarms** everybody's home defence, and disarms most
+the side that had least to spare.
+
+**It arms whoever already fields the most agents.** The Horde and the Kingdom
+build 13 apiece and are abroad in 100% of games from turn 50-70; the three
+latecomers build 6-7 and reach the board in half of them, around turn 105-112.
+Two abroad roughly doubles the leaders' reach and gives the latecomers much
+less, because they have less to send. If wins move, the Horde or the Kingdom
+rising is the likely direction and that is a reason to leave the lever alone
+rather than a success.
+
+**And there is a second, sharper asymmetry: who is left watching home.** At
+`abroad: 2`, a side with a peak of 2.2 agents has *nobody* on our own ground
+for much of the game, while a side with 4.6 still keeps a watcher. The lever
+buys offence by spending defence, and it spends the small sides' defence
+first. The Hive at 2.2 held and 1.1 at the end is the one to watch; `aGone`
+and towns read *against us* are where it would show.
+
+A fall in the latecomers' towns-read or a rise in their losses, with the big
+two unmoved, is this risk landing -- and it would not show in `wins` at all.
+
+### The run: 324 games, 105.8 minutes, and the canary passed on all 108
+
+`sweep-results/2026-12-15T04-01-24-918Z.txt`. The harness said "about 97
+minutes (58-126)"; it took 105.8, inside the band.
+
+**The canary passed on every one of arm 1's 108 games, not the six bases.**
+203's run used the same 18 seeds a base, so the comparison is the whole arm:
+every column of every `as shipped` row is identical, the one header change
+being 203's `agentsLost` renamed to `spyLost`. 207's seam and 206b's prose
+changed nothing the simulation can see, and the default really is inert.
+
+### The registered reads, in the order they were registered
+
+**1. Reads, the agent's job. Confirmed, on both sets, and not small.**
+
+| arm | reads, tuned | reads, held-out | delta a game (t) |
+|---|---|---|---|
+| `as shipped` | 793 | 704 | -- |
+| `two abroad` | 1,195 (+51%) | 1,132 (+61%) | +7.4 (5.4) / +7.9 (5.5) |
+| `three abroad` | 1,387 (+75%) | 1,240 (+76%) | +11.0 (7.4) / +9.9 (5.1) |
+
+Paired by seed, two abroad raises reads in 41 of 54 tuned games and 40 of 54
+held-out. The smoke's +84%/+130% was the right sign and too large, which is
+what an 18-game read of a long-tailed column usually is.
+
+**2. What the fall in finds costs: nothing that has a column.** Sweeps fall
+from 124,533 to 62,276 to 35,232 across the two sets pooled -- two thirds gone
+-- and finds fall with them, 247 to 198 to 118. Works `wrecked` does not move
+on either set at either setting (|t| <= 1.9, and the two sets disagree on which
+arm is higher). This was registered as a result rather than a null, and it is
+the result: **the home watch was spending 504 sweeps a find, and removing two
+thirds of it cost nothing measurable.** 199 had already measured 482 real
+sweeps that caught nobody; this is that finding at 324 games.
+
+**2b. Agents lost. Rises, as registered, on both sets.** +1.31 and +0.98 a
+game at two abroad (t = 3.8, 2.3), +1.65 and +1.57 at three (t = 4.1, 3.5).
+The exchange rate is close to flat: 5.6, 5.6, 6.0 reads an agent lost on
+tuned; 5.1, 5.9, 5.5 on held-out. Reach is bought at a constant price rather
+than a rising or falling one.
+
+**3. Towns read is read 1** -- `reads` is the column, and it is global. There
+is no per-side reads column, which is why the per-faction half of the risk
+below cannot be read at all.
+
+**4. The sinks. Towns bought does not move, and soldiers turned has no
+column.** Pooled over all five sides: 0.94 a game shipped, 0.83 at two, 0.91
+at three on tuned; 0.80, 1.00, 0.98 on held-out. Paired, every |t| < 1. Banked
+gold falls on held-out (-369 and -389, t = -3.1 and -2.8) and does not move on
+tuned, so by the two-sets rule that is not a finding.
+
+**This is a clean negative for 154's item 1.** More agents abroad is the most
+direct test of the gold sink available, and the sink does not respond to it.
+Whatever is stopping the hoard being spent, it is not a shortage of agents in
+position to spend it.
+
+And `soldiers turned` was registered as half of read 4 with **no column in the
+harness to answer it**. The note from 180 says to grep `sweep.ts` before paying
+for the run. I did not, and the run cannot answer half of its own fourth read.
+
+**5. Wins. Nothing.** Pooled over both sets, 108 games an arm: Kingdom 30 /
+28 / 33, Hive 31 / 30 / 29, Unbound 10 / 13 / 9, Horde 4 / 9 / 6, Wandering
+2 / 1 / 0. The Horde's 4 to 9 is the largest swing and it is not monotone --
+Fisher p = 0.25. Games decided: 77 / 81 / 77.
+
+### The risk did not land
+
+It was that the lever disarms the small sides' home ground hardest. It does
+not: `agentsGone` rises for all five sides and roughly in proportion -- Horde
+1.5x and 1.8x, Kingdom 1.8x and 2.3x, Hive 1.3x and 1.4x, Wandering 1.8x and
+2.1x, Unbound 1.5x and 2.2x at two and three abroad. Peak `agents` barely
+moves anywhere. The asymmetry I expected would have shown as the latecomers'
+losses rising while the big two held, and the opposite of that is closer to
+what happened: the two biggest fielders lost the most.
+
+### What this leaves
+
+The lever does what the corrected reading said and buys nothing at outcome
+level. `abroad: 2` is a behaviour change, not a balance change: half again as
+many towns read, one more agent lost a game, two thirds fewer sweeps, wins and
+sinks flat. Whether that ships is a taste question about what agents should be
+seen doing, not a balance one, and it goes to Jeremy.
+
+`abroad: 3` adds a further 24 points of reads over two for another half an
+agent a game and halves finds again. Diminishing, and the arm to drop.
+
+## 206b. The writing linter, and who keeps which beat
+
+`gwl lint orcs-and-order` scored the game's player-facing text at **1.12
+weighted flags per 1,000 words**, inside the 0.7-1.8 the four games sit in.
+
+**The headline number was mostly not the problem.** `rule_of_three` was 67 of
+the 119 findings and carries weight **0.0** -- the linter files it as info and
+does not score it. The 52 weighted findings were, almost entirely, two shapes:
+
+| | findings | speakers |
+|---|---|---|
+| anadiplosis (picking up your own last word) | 14 | **6** |
+| "not A, it is B" (three rule names) | 14 | **10** |
+
+The config says how to read that: *"Deliberate repetition and
+assertion-then-qualification punchlines are part of the voice; flag them only
+when many different speakers share the same beat."* Both devices are in
+voice. Six and ten speakers sharing them is not.
+
+So the fix was **one owner per beat**, not deletion. 17 lines rewritten in
+each speaker's own idiom, and four kept and allowlisted with reasons:
+
+- **Troll Headhunter** keeps the word-pickup. It is how he talks, he had three
+  of them, and nobody else does it now.
+- **Blademaster** keeps *"That is not a horde. That is a queue."*
+- **The Archon** keeps the denial, because "the arrangement" is the whole
+  voice and the denial is its refrain.
+- **The Fair Dealer** keeps the reframe, now its sole owner.
+
+| | before | after |
+|---|---|---|
+| score per 1,000 | 1.12 | **0.61** |
+| templates shared by 3+ speakers | 3 | **none** |
+| `advisors.ts` findings | 34 | 12 |
+
+Two things deliberately not changed. "Was always going to" is the Cultivator's
+tic, documented at `advisors.ts:1565`. And in the Orcpedia the five "X, not Y"
+tails were cut to two -- the ruin and the tribute share, where the misreading
+being headed off is the expensive one. In instructions that construction is
+doing work, so thinning it is right and removing it is not.
+
+### What the rules missed, and the report did not
+
+Sentence-rhythm variation splits by **when each faction was written**. The
+twelve "The ___" advisors -- Hivekin, Unbound, Wandering -- run at cv
+0.36-0.51. The original named orc and human advisors run at 0.55-0.77, and the
+corpus overall at 0.77. The newer factions are flatter and more uniform, which
+is the cadence rather than any one line. Not fixed: it is a pass over twelve
+advisors, not an edit to a dozen lines. **Open.**
+
+## 207. The tile lookups, and the seam that had to exist before indexing them
+
+From Jeremy, 2026-12-14: a note on checking vibe-coded work for N+1 queries --
+loading a list one item at a time instead of all at once, fast while testing
+and slow once the data piles up.
+
+There is no database here, so not literally. The shape is here though, and the
+clearest instance is in the hottest loop in the game. `actSoldier` picks an
+attack by walking its candidate target tiles, and **for each one it walks every
+unit in the game** to ask who is standing there (`ai.ts`, the `for (const i of
+targets)` loop). That is work done per item that could be done once.
+
+### What the first look got wrong
+
+A single-line grep found 27 such scans. Scanning properly -- matching
+parentheses, so a call that wraps across lines is still one call -- found
+**38**. Of those, two in `upgradeEffects.ts` only look like tile tests: they
+are adjacency scans (`distance(u.x, u.y, x, y) === 1`), which a single-tile
+index does not answer. One is the helper itself. So **35** sites.
+
+### Why the refactor is not the optimisation
+
+`unitAt(state, x, y)` already existed and 24 callers used it. The other 26
+open-coded the same scan inline. **An index from tile to units can only be
+added at a seam every caller goes through**, so adding one before this would
+have sped up 24 callers and quietly missed 26 -- and the missing ones include
+`actSoldier`, which is the reason to do it at all.
+
+So this change routes all 35 through one place and changes no behaviour:
+
+| | |
+|---|---|
+| `unitAt(state, x, y, also?)` | the first unit on a tile |
+| `anyUnitAt(state, x, y, also?)` | whether anybody is |
+| `unitsAt(state, x, y, also?)` | all of them, in list order |
+
+The 16 sites that carried extra conditions hand them to `also`, which is only
+asked about units already on the tile -- exactly what `u.x === x && u.y === y
+&& rest` did. Every one of those predicates is pure, so moving the tile test to
+the front cannot change who matches. `fixtures/` regenerated byte-identical
+across 339 tests in 15 files, which is that claim's proof.
+
+### The counter, and what it will and will not say
+
+`TILE_TRACE` counts `calls`, `visited` (exact: a `find` stops at the first hit,
+a `filter` never stops) and `units`, so the mean board is `units / calls` and
+the mean scan depth `visited / calls`. **An index answers in about one step, so
+`visited - calls` is the saving.** `tools/tileprobe.run.test.ts` reports it per
+game, with wall clock beside it for scale.
+
+What the probe will **not** report is a share of runtime, because comparisons
+are not seconds and converting one to the other by arithmetic is the move that
+reads convincingly and comes out wrong. The honest version of that number is an
+A/B: build the index behind the same seam and time the same seeds twice. That
+is cheap now and was not possible before, which is the whole point of doing the
+seam first.
+
+Not run yet -- it costs games, and those wait for a yes.
+
+### A mistake worth recording
+
+Mid-refactor I ran `npx prettier --write "src/**/*.ts"`. **The repo has no
+prettier config**, so it reformatted the whole codebase to prettier's defaults:
+103 files, ~14,600 insertions, with the actual change invisible inside it. No
+setting reverses it either -- the repo is not prettier-formatted, and
+`--single-quote --print-width 100 --trailing-comma all` still differed from the
+committed file in 127 lines. The fix was to discard `src/` and re-apply from a
+script that asserts every match count. **Do not run a formatter on this repo:
+there is nothing for it to read, so it will impose its own house style on
+everything it touches.**
+### What the counter measured, on six games
+
+`npm run tileprobe` -- and the script was missing until now, which is why the
+first attempt found no test files: every other probe in `package.json` has
+one and this did not. 130.6s, inside its own printed "budget up to 4 minutes".
+
+| set | lookups a game | units compared | mean depth | mean board | an index saves | turns | seconds |
+|---|---|---|---|---|---|---|---|
+| tuned | 284,483 | 26,490,282 | 93.1 | 113.6 | 26,205,799 (98.9%) | 219 | 14.5 |
+| held-out | 463,661 | 56,571,886 | 122.0 | 151.3 | 56,108,225 (99.2%) | 247 | 28.6 |
+
+That is **1,299 and 1,877 lookups a turn**, or about 11-12 a turn for every
+unit on the board.
+
+**The scan reaches 82% and 81% of the unit list.** That is the number worth
+keeping. A `find` stops at the first match, so a list-wide mean depth of four
+fifths says most calls are not stopping early. **If** a hit sits mid-list on
+average, that implies roughly 64% and 61% of lookups find nothing at all and
+pay the whole array -- but the "if" is an assumption about where hits sit, not
+a measurement. `TILE_TRACE` counts calls, visits and board size; it does not
+count hits, so the miss rate is derived and should be labelled as such until
+there is a `hits` field to read it off.
+
+### What this does *not* say
+
+**It does not say the index saves 98.9% of anything anybody can feel.** The
+column is comparisons, and comparisons are not seconds. 26 million of them a
+game sits beside 14.5 seconds a game, and converting one into the other needs
+a cost per comparison that nothing here measured -- and the probe deliberately
+refuses to print a share of runtime for exactly that reason. The seconds in the
+table above are also measured *with the counter running*, so they are not even
+a clean baseline.
+
+**The honest next step is the A/B**, which is what the seam was built for:
+put a real index behind `unitAt`, run the same six seeds twice, and read the
+wall clock. The games replay bit for bit, so the only difference between the
+two runs is the time. That is a measurement; everything above is a ceiling.
+
+One caution for when it runs: six games is a small timing sample, and the two
+sets differ by 2x in seconds a game on board size alone. If the index is worth
+a few percent, six games will not resolve it and the A/B will need more.
+
+### The index, and the three ways a write can make it lie
+
+`unitAt` now reads a `Map` from square to units, rebuilt lazily when the board
+has changed. The list order is preserved -- it is built by walking
+`state.units` forwards and pushing -- so `unitAt` still returns the *first*
+match in list order and `unitsAt` still returns them in list order. That is
+what makes it a drop-in rather than a rewrite of 35 call sites' semantics.
+
+**The whole risk is invalidation, and nothing in the type system covers it.**
+A new `state.units.push` without a `tilesChanged()` compiles, reviews clean,
+and then answers one question about one square wrongly, in one game, at one
+turn. So there are three defences, and building them took longer than the
+index did:
+
+1. **`moveUnitTo(u, x, y)`** is now the only way to move a unit. The nine
+   position writes in `src/` went through it; so did 56 more in the tests.
+2. **`tilesChanged()`** after each of the 12 list mutations in `src/`.
+3. **The index also compares the array's identity**, which catches
+   `state.units = state.units.filter(...)` -- a shape no rule uses and
+   twenty-eight test files do.
+
+And over the top of all three, **`TILE_INDEX.verify` answers every lookup both
+ways and throws on a disagreement**, with `tests/tileIndex.test.ts` playing a
+whole real game with it on. That test is the regression guard for write sites
+that do not exist yet.
+
+**It was checked against broken code, which is the only way to know a
+verification test verifies anything.** Deleting the bump from `moveUnitTo`
+makes it fail with `tile index disagrees at 53,8: index says 2, the list says
+nobody`. The first version of the targeted move test passed under that same
+sabotage, because the index is built lazily and the test never did a lookup
+before the move -- so it was rewritten to look first.
+
+### What the suite found that review did not
+
+Three tests failed on the first full run, and both root causes were write
+shapes I had not thought of, both in tests rather than in `src/`:
+
+- `state.units = state.units.filter(...)` -- fixed in the index, by comparing
+  the array reference. Twenty-eight files do this and patching them all would
+  have been the wrong fix.
+- `holder.x -= 1` -- a direct position write. Fixed by converting all 56 such
+  writes in `tests/` and `tools/` to `moveUnitTo`.
+
+The second is worth naming as a cost: **the index makes every direct `u.x =`
+a latent bug**, and about thirty of those test sites were passing by luck
+rather than by correctness -- the index is lazy, so a write with no lookup
+before it has no stale copy to be wrong about. They would have started failing
+later, one at a time, for reasons that looked unrelated.
+
+**139 files, 1,923 tests, all passing, and `fixtures/` regenerates byte for
+byte.** The index produces the same games.
+
+### The A/B is built but not run
+
+`npm run tileprobe` now runs both arms on the same seeds in one process, one
+flag apart, and prints the wall clock for each. The counters are on in both,
+which biases the comparison towards finding no difference rather than towards
+finding one. Twelve games rather than six; not run yet, because games cost
+time and those wait for a yes.
+
+### The A/B: the index skips 99% of the comparisons and saves nothing
+
+Twelve games, 248s, both arms on the same seeds in one process.
+
+| set | scan | index | difference |
+|---|---|---|---|
+| tuned | 13.68s a game | 13.73s a game | **-0.4%** (index slower) |
+| held-out | 27.57s a game | 27.47s a game | **+0.3%** (index faster) |
+
+Three games a set, so the noise floor is wider than either figure. The
+reading is **no difference**, not "0.3%".
+
+**And the measured hit rate retires the derived one.** 39.4% and 44.0% of
+lookups find somebody, at a mean depth of 46.5 and 58.3. So roughly three in
+five lookups find nothing and pay the whole array -- the first probe's derived
+~62% was close, and it is now counted rather than assumed.
+
+### Why it is a wash, which the counters say outright
+
+| set | scan touches | index touches rebuilding | rebuilds a game | lookups a rebuild |
+|---|---|---|---|---|
+| tuned | 26.5M units | 1.61M (16.4x fewer) | 16,488 | 17 |
+| held-out | 56.6M units | 3.55M (15.9x fewer) | 24,599 | 19 |
+
+**A rebuild walks 98 units to answer 17 questions.** The simulation moves
+somebody between almost every lookup, so the index is thrown away and rebuilt
+about sixteen thousand times a game. Sixteen times fewer unit touches, and
+each rebuild touch is a `Map` get, an array allocation and a push rather than
+two integer compares in a tight loop -- so the two arms land on top of each
+other.
+
+**The column that decides whether an index pays is lookups a rebuild, not
+comparisons saved.** At 17 it cannot pay, whatever the comparison count says.
+That is the number this section should have been built around from the start,
+and `visited - calls` -- the figure the first probe printed, and the one that
+made the index look like a 98.9% win -- is a ceiling that the rebuild cost
+puts out of reach.
+
+### What is still not known
+
+**What the scanning costs in seconds.** The index did not remove that work, it
+exchanged it: 26.5M compares for 1.6M rebuild touches plus `Map` overhead, and
+they came out equal. So "the N+1 was free" is *not* what this measured, and
+saying so would be the same ceiling error in the other direction.
+
+The way to find out is an index that is **maintained rather than rebuilt** --
+`moveUnitTo` taking the unit out of its old square's list and putting it in
+the new one, add and remove doing the same. That makes the rebuild count zero
+and the maintenance cost O(1) a move, and it is only a small piece of work
+*because the write seam now exists*: nine sites in `src/` move a unit and
+twelve change the list, and all twenty-one already go through two functions.
+
+That is the measurement worth making next. Until it exists, the honest state
+is: **the index as built is a wash, and it carries an invalidation hazard that
+the scan does not.** Shipping it enabled would be paying a correctness risk
+for a measured zero.
+
+### The maintained index: rebuilds down 24x, and a timing instrument that was not good enough
+
+`moveUnitTo` now takes the unit out of its old square's list and puts it into
+the new one instead of binning the index. Two things had to be got right:
+
+- **List order is not id order.** `board` splices a passenger out of
+  `state.units` and `land` pushes it back on the end, so a unit that has
+  sailed sits after units created long after it. The index records each
+  unit's position at build time (`seq`) and keeps every square's list sorted
+  by that, rather than appending. Appending passes almost every test and is
+  wrong exactly when two units share a square -- and **the whole-game verify
+  run did not catch it.** The targeted test did. One game is not exhaustive.
+- **`seq` is also the membership test.** A unit the live index has never
+  heard of belongs to another game, so `moveUnitTo` leaves it alone.
+
+Adds and removes still bin the index: a splice renumbers `seq` for everything
+after it, and births and deaths are a handful a turn against seventy-odd
+moves. The cheap half is the half worth doing.
+
+| | rebuilds a game | lookups a rebuild | moves maintained |
+|---|---|---|---|
+| tuned, rebuilt | 16,488 | 17 | -- |
+| tuned, maintained | **695** | **409** | 15,786 |
+| held-out, rebuilt | 24,599 | 19 | -- |
+| held-out, maintained | **1,002** | **463** | 23,517 |
+
+**The mechanism did exactly what it was predicted to do.** 139 files, 1,926
+tests, `fixtures/` byte-identical.
+
+### The timing, and why it is not reportable yet
+
+The run says 1.2% on tuned and 6.1% on held-out. **Do not believe either.**
+
+The scan arm is unchanged code on unchanged seeds, and it came back at
+**27.57s a game in the rebuild run and 34.27s in the maintained run** -- 24%
+apart. The machine's own drift between runs is four times the effect being
+claimed, and the arms were run in blocks, so drift within a run lands
+entirely on whichever arm went second.
+
+That is an instrument fault, not a result. The probe now **alternates the
+arms game by game**, flipping which goes first on each seed, and reports a
+**paired delta per seed** with its spread and how many seeds agree on the
+sign. Comparing one run's totals against another's is the thing that produced
+the 24%, and it is no longer what the probe prints.
+
+Not re-run yet. At `SWEEP_PER_BASE=1` it is 3 seeds a set, which is thin for a
+few-percent effect; `SWEEP_PER_BASE=3` is 36 games and the honest sample.
+
+### The re-run, interleaved, 36 games: below the noise floor
+
+| set | scan | index | mean delta | median delta | faster on |
+|---|---|---|---|---|---|
+| tuned | 16.05s a game | 15.47s | **+0.57 +/- 0.49s (+3.6%)** | +0.28s (+1.7%) | 6 of 9 |
+| held-out | 20.76s a game | 21.65s | **-0.89 +/- 1.00s (-4.3%)** | +0.35s (+1.7%) | 6 of 9 |
+
+**The means disagree in sign.** By the rule this project already runs on --
+believe a swing when both seed sets agree -- that is not a result.
+
+They disagree because single games swung by **+4.30s and -7.99s on runtimes
+of 16 to 21 seconds**, up to 38% of a game. Those games replay bit for bit,
+so nothing in them differs; the swing is the machine. Drop the highest and
+lowest delta from each set and the means fall to +0.23s and -0.24s, which is
+the same thing said twice: the mean here is mostly one outlier.
+
+The medians do agree, at **+1.7% on both sets**, and the index was faster on
+12 of 18 games (one-sided sign test p = 0.119). That is a lean, not a finding.
+
+**So: the index skips 99% of the comparisons and buys at most about 1.7% of
+runtime, which this machine cannot separate from zero.** Three measurements,
+each better than the last, and the answer is the same each time -- the
+comparisons were never where the seconds were.
+
+### What ships, and why not nothing
+
+`TILE_INDEX.enabled` now defaults to **off**. The game runs the scan, which
+has no invalidation hazard at all, and the index stays behind the flag with
+its tests and its A/B arm.
+
+Keeping it rather than reverting it is a judgement about what is likely to
+change: an index pays as the board grows, and the board here is 110-120
+units. The probe is now the instrument that says whether that has happened,
+and it costs 36 games to ask. What is *kept for its own sake* is everything
+around the index -- the `unitAt` / `anyUnitAt` / `unitsAt` seam, `moveUnitTo`
+and `tilesChanged`, and `tests/tileIndex.test.ts` -- because a single seam
+for tile reads and a single seam for unit moves is better structure whether
+or not anything is cached behind them.
+
+### What this section is really a record of
+
+Three ceilings, each one convincing and each one wrong by more than the thing
+it was measuring:
+
+1. **`visited - calls`** -- 98.9% of comparisons skipped. Measured: nothing,
+   because the index was rebuilt every 17 lookups.
+2. **Rebuilds eliminated** -- 24x fewer, exactly as predicted. Measured:
+   nothing separable, because the comparisons were not the cost.
+3. **A 6.1% win** off block-ordered arms. Retracted by the instrument itself:
+   the unchanged scan arm moved 24% between two runs.
+
+The thing that worked at every step was refusing to convert counts into
+seconds. Each ceiling was labelled a ceiling when it was printed, so none of
+them ever became a claim that had to be withdrawn after it shipped.
+
+### Shipped: `SPY.abroad: 2`
+
+Jeremy's call, on the balance holding: wins do not move, so the behaviour is
+acceptable. The default is two since this commit.
+
+**No Orcpedia entry, and this is the reason.** `agentsAbroad` is reached only
+from `actSpy`, which runs under `runAiTurn` -- the player walks their own
+agents by hand and this constant never touches them. What changes for the
+player is what the other sides do with theirs, and the two pedia passages that
+touch on it are both still true: the searching order is the player's own and
+unchanged, and "their own agents are out there" gathering news is now more
+true rather than less. A count of enemy agents abroad is not a rule a player
+can be told; it is a thing they notice.
+
+**The sweep ladder had to change with it.** `as shipped` *is* the old `two
+abroad`, so leaving both named would have been two arms running one game --
+section 158's identity guard catches that between settings, not between an
+arm and the new default. The ladder is now `as shipped` (2), `one abroad` (1)
+and `three abroad`.
+
+### What the suite caught, and why the fix was the population and not the bar
+
+`tests/production.test.ts` tripped: the AI variety tripwire, which fails if
+any seed builds only one kind of fighter. The vector went
+`4, 6, 8, 8, 3, 2, 9, 8, 10, 3, 8, 5` to
+`1, 5, 7, 10, 3, 8, 4, 6, 11, 7, 8, 3` -- **mean 6.17 to 6.08, unchanged**,
+with individual seeds moving by whole kinds in both directions (one seed 2 to
+8, another 9 to 4). A reshuffle, not a fall.
+
+The test says to read the seed before touching the assertion, so an
+instrumented probe read it:
+
+```
+abroad 1: turn 109, over=true | player 1 built 14 fighters of 4 kinds | cities 0
+abroad 2: turn  83, over=true | player 1 built  7 fighters of 1 kind  | cities 0
+```
+
+**The human is eliminated either way, 26 turns sooner at two abroad.** Seven
+footmen and dead is not "built one thing over and over", which is the collapse
+the tripwire names -- and the tripwire could not tell those apart, because
+both are a 1.
+
+So the fix narrows the population rather than the bar: the collapse check now
+asks only of sides still holding towns at turn 140. Six of twelve qualify and
+they score `5, 10, 8, 6, 11, 8` -- **min 5, against a whole-population min of
+2 before.** The bar is untouched at "more than one kind", so a surviving side
+at one kind still fails, and a floor of four on the population stops the check
+being quietly emptied of seeds. The floor is four and not six for the reason
+the file already gives twice: a bar set at today's reading fails the next time
+a seed goes the other way.
+
+**Three fixtures moved** -- `late-game`, `about-to-end-on-points` and
+`deadline-in-thirty`, all the ones played far enough in for agents to diverge.
+Expected: the game changed. 139 files, 1,926 tests.
+

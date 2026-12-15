@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { idx } from '../src/engine/grid';
-import { createGame, recomputeAllVisibility, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, recomputeAllVisibility, spawnUnit } from '../src/sim/gamestate';
 import { tryStep } from '../src/sim/movement';
 import { buildOptions, foundCity } from '../src/sim/city';
 import { beginPlayerTurn } from '../src/sim/turn';
@@ -94,7 +94,7 @@ describe('ships', () => {
     const state = strait();
     const raft = spawnUnit(state, 0, 'raft', 14, 5);
     const orc = spawnUnit(state, 0, 'orc', 13, 5);
-    orc.x = 13;
+    moveUnitTo(orc, 13, orc.y);
     state.terrain[idx(13, 5, state.width)] = 'grass';
     tryStep(state, orc, 14, 5);
     raft.hp = 1;

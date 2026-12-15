@@ -4,7 +4,7 @@ import type { BroodBonus, City, GameState, Player, Unit } from '../model/types';
 import { TERRAIN } from '../model/terrain';
 import { unitType } from '../model/units';
 import { arrivalTurnFor, dueNow, latecomers } from './arrivals';
-import { contenders, log, makePlayer, playerCities, spawnUnit } from './gamestate';
+import { anyUnitAt, contenders, log, makePlayer, playerCities, spawnUnit, tilesChanged, unitAt, unitsAt } from './gamestate';
 import { ensureWilds } from './barbarians';
 import { tileYield } from './city';
 import { fatCrossIndices, idx, inBounds } from '../engine/grid';
@@ -339,7 +339,7 @@ function couldSettle(state: GameState, x: number, y: number): boolean {
   const ground = TERRAIN[state.terrain[idx(x, y, state.width)]];
   if (!ground || ground.water) return false;
   // Nothing already standing here, and no city on the tile.
-  if (state.units.some((u) => u.x === x && u.y === y)) return false;
+  if (anyUnitAt(state, x, y)) return false;
   if (state.cities.some((c) => c.x === x && c.y === y)) return false;
   return true;
 }
@@ -599,7 +599,7 @@ export function queenSeat(state: GameState, owner: Player): City | null {
 /** Whether there is a Queen in this city right now. */
 export function queenIn(state: GameState, city: City): Unit | null {
   return (
-    state.units.find((u) => u.type === 'queen' && u.owner === city.owner && u.x === city.x && u.y === city.y) ??
+    unitAt(state, city.x, city.y, (u) => u.type === 'queen' && u.owner === city.owner) ??
     null
   );
 }
@@ -621,9 +621,7 @@ export function queenless(state: GameState, city: City): boolean {
 
 /** The dormant Princesses waiting in this city. */
 function princessesIn(state: GameState, city: City): Unit[] {
-  return state.units.filter(
-    (u) => u.type === 'princess' && u.owner === city.owner && u.x === city.x && u.y === city.y,
-  );
+  return unitsAt(state, city.x, city.y, (u) => u.type === 'princess' && u.owner === city.owner);
 }
 
 /**
@@ -684,6 +682,7 @@ export function tickSuccession(state: GameState, playerId: number): void {
 function growQueen(state: GameState, seat: City, waiting: Unit[]): void {
   const [heir, ...spare] = waiting;
   state.units.splice(state.units.indexOf(heir), 1);
+  tilesChanged();
   spawnUnit(state, seat.owner, 'queen', seat.x, seat.y);
   log(
     state,
@@ -696,6 +695,7 @@ function growQueen(state: GameState, seat: City, waiting: Unit[]): void {
   );
   for (const extra of spare) {
     state.units.splice(state.units.indexOf(extra), 1);
+    tilesChanged();
     const kind = state.players[seat.owner].controller === 'human' ? null : bestBonusFor(state, seat);
     seat.brood = [...(seat.brood ?? []), kind ?? 'pending'];
   }
@@ -738,6 +738,7 @@ function abandonSeat(state: GameState, seat: City): void {
       u.order = 'none';
     } else {
       state.units.splice(state.units.indexOf(u), 1);
+      tilesChanged();
     }
   }
   state.cities.splice(state.cities.indexOf(seat), 1);

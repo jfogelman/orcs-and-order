@@ -18,7 +18,7 @@ import {
   scatters,
 } from '../src/sim/dispersal';
 import { attackStrength, defenseStrength, destroyUnit } from '../src/sim/combat';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { buildOptions, canFoundCity, foundCity } from '../src/sim/city';
 import { TERRAIN } from '../src/model/terrain';
 import { CREATURES, unitType } from '../src/model/units';
@@ -69,8 +69,8 @@ function town(state: GameState, buildings: string[] = []): City {
   const founder = spawnUnit(state, 0, 'domovoi', 1, 1);
   for (let y = 2; y < state.height - 2; y++) {
     for (let x = 2; x < state.width - 2; x++) {
-      founder.x = x;
-      founder.y = y;
+      moveUnitTo(founder, x, founder.y);
+      moveUnitTo(founder, founder.x, y);
       if (!canFoundCity(state, founder, x, y).ok) continue;
       const city = foundCity(state, founder);
       if (!city) continue;

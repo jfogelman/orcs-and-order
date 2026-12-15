@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import {
   CARAVANS,
   advanceCaravanWork,
@@ -490,7 +490,7 @@ describe('the opening, after playtest', () => {
     const soldier = spawnUnit(s, 0, 'wf-skirmisher', 10, 10);
     const spot = { x: soldier.x, y: soldier.y };
     for (let y = 2; y < s.height - 2 && TERRAIN[s.terrain[idx(spot.x, spot.y, s.width)]].water; y++) {
-      soldier.y = y;
+      moveUnitTo(soldier, soldier.x, y);
       spot.y = y;
     }
     expect(canBuildCaravan(s, soldier).ok).toBe(false);
