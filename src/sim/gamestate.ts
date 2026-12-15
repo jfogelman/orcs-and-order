@@ -98,6 +98,7 @@ export const TILE_TRACE = {
   hitDepth: 0,
   rebuilds: 0,
   rebuilt: 0,
+  moves: 0,
 };
 
 /** Zero the counters, for a probe that wants one game at a time. */
@@ -109,6 +110,7 @@ export function resetTileTrace(): void {
   TILE_TRACE.hitDepth = 0;
   TILE_TRACE.rebuilds = 0;
   TILE_TRACE.rebuilt = 0;
+  TILE_TRACE.moves = 0;
 }
 
 /**
@@ -126,47 +128,114 @@ export function resetTileTrace(): void {
 export const TILE_INDEX = { enabled: true, verify: false };
 
 /**
- * Bumped by every write that could move a unit between squares, or add or
- * remove one. A cached index is valid only while this has not moved.
+ * The one index there is, for the one game being stepped.
  *
- * It is one counter for all states rather than one per state. A game that
- * nobody is touching then rebuilds its index on the next lookup for a change
- * made in a different game, which is wasteful and never wrong -- and the
- * alternative, a stamp per state, is one more thing a new write site can
- * forget. Only one game is ever being stepped.
+ * It was a `WeakMap` keyed by state while the index was rebuilt from scratch.
+ * Maintaining it in `moveUnitTo` needs the index from a unit, and a unit does
+ * not know its state -- so there is one live index instead, and a lookup
+ * against any other state rebuilds. Only one game is ever being stepped; a
+ * test that alternates between two states pays a rebuild each time it
+ * switches, which is a price only tests pay.
+ *
+ * `seq` is the ordering key and the membership test at once. A unit's place
+ * in `state.units` **is not its id order** -- `board` splices a passenger out
+ * of the list and `land` pushes it back on the end, so a unit that has sailed
+ * sits after units created long after it. So the index records the position
+ * each unit had when the index was built, and keeps every square's list
+ * sorted by that. `seq.has(u)` is then also how `moveUnitTo` knows whether a
+ * unit belongs to the indexed game at all.
  */
-let generation = 0;
+type Live = {
+  state: GameState;
+  arr: Unit[];
+  at: Map<number, Unit[]>;
+  seq: Map<Unit, number>;
+};
+
+let live: Live | null = null;
 
 /**
- * Tell the index that the board changed.
+ * Throw the index away.
  *
- * Call it after any write to `state.units`, and use `moveUnitTo` rather than
- * assigning `x` and `y` by hand. **A write that forgets this hands out stale
- * answers, silently** -- which is what `TILE_INDEX.verify` and
- * `tests/tileIndex.test.ts` exist to catch, since no type can.
+ * Adding or removing a unit goes through here rather than being maintained.
+ * It could be maintained -- but a splice renumbers `seq` for everything after
+ * it, and deaths and births are a handful a turn against seventy-odd moves,
+ * so the cheap half is the half worth doing. If that ever stops being true,
+ * `rebuilds` in the probe is the column that will say so.
  */
 export function tilesChanged(): void {
-  generation++;
+  live = null;
 }
-
-/** Move a unit to a square, and tell the index. */
-export function moveUnitTo(u: Unit, x: number, y: number): void {
-  u.x = x;
-  u.y = y;
-  generation++;
-}
-
-type TileIndex = { gen: number; arr: Unit[]; at: Map<number, Unit[]> };
-
-const INDEX = new WeakMap<GameState, TileIndex>();
 
 /**
  * One number per square. The stride is a fixed 4096 rather than the map's own
- * width, so the key cannot collide whatever the map is; `rebuild` asserts the
- * bound instead of every lookup paying to check it.
+ * width, so the key cannot collide whatever the map is.
  */
 function tileKey(x: number, y: number): number {
   return y * 4096 + x;
+}
+
+function offBoard(x: number, y: number): boolean {
+  return x < 0 || x >= 4096 || y < 0 || y >= 4096;
+}
+
+/**
+ * Move a unit to a square, and keep the index right rather than binning it.
+ *
+ * This is the whole point of the second attempt. Rebuilding cost 98 units
+ * walked to answer 17 questions, which measured as no saving at all; taking
+ * the unit out of one square's list and putting it into another's is work
+ * proportional to the units on those two squares, which is one or two.
+ *
+ * **Every move must come through here.** A bare `u.x = 5` leaves the index
+ * holding the unit on its old square and is not a type error, which is what
+ * `TILE_INDEX.verify` and `tests/tileIndex.test.ts` are for.
+ */
+export function moveUnitTo(u: Unit, x: number, y: number): void {
+  if (live === null || !TILE_INDEX.enabled) {
+    // The scan arm must not be charged for upkeep it does not use, or the
+    // A/B measures the maintenance rather than the index.
+    if (!TILE_INDEX.enabled) live = null;
+    u.x = x;
+    u.y = y;
+    return;
+  }
+  const place = live.seq.get(u);
+  if (place === undefined) {
+    // Not in the indexed game, so the index has nothing to say about it. It
+    // cannot be a unit of that game the index has not heard of: anything
+    // added to the list called `tilesChanged` and dropped the index.
+    u.x = x;
+    u.y = y;
+    return;
+  }
+  if (offBoard(x, y)) {
+    live = null;
+    u.x = x;
+    u.y = y;
+    return;
+  }
+  const from = tileKey(u.x, u.y);
+  const leaving = live.at.get(from);
+  if (leaving !== undefined) {
+    const i = leaving.indexOf(u);
+    if (i >= 0) leaving.splice(i, 1);
+    if (leaving.length === 0) live.at.delete(from);
+  }
+  u.x = x;
+  u.y = y;
+  const to = tileKey(x, y);
+  const arriving = live.at.get(to);
+  if (arriving === undefined) {
+    live.at.set(to, [u]);
+  } else {
+    // Back-to-front, because a square almost always holds one or two units
+    // and the newcomer usually belongs at the end.
+    let i = arriving.length;
+    while (i > 0 && (live.seq.get(arriving[i - 1]) ?? -1) > place) i--;
+    arriving.splice(i, 0, u);
+  }
+  TILE_TRACE.moves++;
 }
 
 /**
@@ -174,33 +243,34 @@ function tileKey(x: number, y: number): number {
  *
  * Built by walking `state.units` forwards and pushing, so each square's list
  * is in list order. That is what makes the index a drop-in: `unitAt` returned
- * the *first* match in list order and still does.
+ * the *first* match in list order and still does, and `moveUnitTo` keeps that
+ * order by `seq` rather than by appending.
  */
-function indexFor(state: GameState): Map<number, Unit[]> {
-  const got = INDEX.get(state);
-  // Two checks, because they catch different things. `gen` catches a write
-  // through `moveUnitTo` or a splice into the list that is already there.
+function indexFor(state: GameState): Live {
   // `arr` catches the whole list being swapped for another one -- which no
-  // rule in `src/` does and twenty-odd tests do, with
+  // rule in `src/` does and twenty-eight test files do, with
   // `state.units = state.units.filter(...)`. A reference compare is cheap
   // enough to pay on every lookup and it means that shape cannot go stale.
-  if (got !== undefined && got.gen === generation && got.arr === state.units) {
-    return got.at;
+  if (live !== null && live.state === state && live.arr === state.units) {
+    return live;
   }
   const at = new Map<number, Unit[]>();
+  const seq = new Map<Unit, number>();
+  let i = 0;
   for (const u of state.units) {
-    if (u.x < 0 || u.x >= 4096 || u.y < 0 || u.y >= 4096) {
+    if (offBoard(u.x, u.y)) {
       throw new Error(`unit ${u.id} is at ${u.x},${u.y}, outside the index`);
     }
+    seq.set(u, i++);
     const key = tileKey(u.x, u.y);
     const list = at.get(key);
     if (list === undefined) at.set(key, [u]);
     else list.push(u);
   }
-  INDEX.set(state, { gen: generation, arr: state.units, at });
+  live = { state, arr: state.units, at, seq };
   TILE_TRACE.rebuilds++;
   TILE_TRACE.rebuilt += state.units.length;
-  return at;
+  return live;
 }
 
 /** The scan the index replaces. Kept whole, because the A/B needs it. */
@@ -241,7 +311,7 @@ export function unitAt(
   TILE_TRACE.calls++;
   TILE_TRACE.units += state.units.length;
   if (!TILE_INDEX.enabled) return scanForUnitAt(state, x, y, also);
-  const list = indexFor(state).get(tileKey(x, y));
+  const list = indexFor(state).at.get(tileKey(x, y));
   const found =
     list === undefined
       ? undefined
@@ -288,7 +358,7 @@ export function unitsAt(
     if (all.length > 0) TILE_TRACE.hits++;
     return all;
   }
-  const list = indexFor(state).get(tileKey(x, y));
+  const list = indexFor(state).at.get(tileKey(x, y));
   // A fresh array either way: callers sort and splice what they get back.
   const all =
     list === undefined ? [] : also === undefined ? list.slice() : list.filter(also);

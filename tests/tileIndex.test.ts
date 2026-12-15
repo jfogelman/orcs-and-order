@@ -114,6 +114,48 @@ describe('the tile index', () => {
     }
   });
 
+  it('keeps list order when a unit moves onto an occupied square', () => {
+    const state = tinyGame();
+    const early = spawnUnit(state, 0, 'orc', 1, 1);
+    const late = spawnUnit(state, 0, 'orc', 6, 6);
+    expect(unitAt(state, 6, 6)).toBe(late);
+
+    // `early` is earlier in `state.units`, so once it is standing on 6,6 it
+    // is the one a scan would have found. An index that appends the newcomer
+    // answers `late` and is wrong -- silently, and only when two units share
+    // a square.
+    moveUnitTo(early, 6, 6);
+    expect(unitAt(state, 6, 6)).toBe(early);
+    expect(unitsAt(state, 6, 6)).toEqual([early, late]);
+  });
+
+  it('orders a unit that sailed by its place in the list, not its id', () => {
+    const state = tinyGame();
+    const sailor = spawnUnit(state, 0, 'orc', 1, 1);
+    const other = spawnUnit(state, 0, 'orc', 2, 2);
+    // What `board` and `land` do between them: out of the list and back on
+    // the end, so a low id now sits last. List order is not id order.
+    state.units.splice(state.units.indexOf(sailor), 1);
+    state.units.push(sailor);
+    tilesChanged();
+
+    moveUnitTo(other, 7, 7);
+    moveUnitTo(sailor, 7, 7);
+    expect(unitsAt(state, 7, 7)).toEqual([other, sailor]);
+    expect(unitAt(state, 7, 7)).toBe(other);
+  });
+
+  it('moves without rebuilding, which is the whole point of maintaining it', () => {
+    const state = tinyGame();
+    const u = spawnUnit(state, 0, 'orc', 1, 1);
+    expect(unitAt(state, 1, 1)).toBe(u);
+    resetTileTrace();
+    for (let i = 0; i < 30; i++) moveUnitTo(u, 2 + (i % 7), 3 + (i % 5));
+    expect(unitAt(state, u.x, u.y)).toBe(u);
+    expect(TILE_TRACE.moves).toBe(30);
+    expect(TILE_TRACE.rebuilds).toBe(0);
+  });
+
   it('counts hits, so the miss rate is measured and not derived', () => {
     const state = tinyGame();
     spawnUnit(state, 0, 'orc', 1, 1);

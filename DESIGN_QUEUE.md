@@ -22052,3 +22052,51 @@ is: **the index as built is a wash, and it carries an invalidation hazard that
 the scan does not.** Shipping it enabled would be paying a correctness risk
 for a measured zero.
 
+### The maintained index: rebuilds down 24x, and a timing instrument that was not good enough
+
+`moveUnitTo` now takes the unit out of its old square's list and puts it into
+the new one instead of binning the index. Two things had to be got right:
+
+- **List order is not id order.** `board` splices a passenger out of
+  `state.units` and `land` pushes it back on the end, so a unit that has
+  sailed sits after units created long after it. The index records each
+  unit's position at build time (`seq`) and keeps every square's list sorted
+  by that, rather than appending. Appending passes almost every test and is
+  wrong exactly when two units share a square -- and **the whole-game verify
+  run did not catch it.** The targeted test did. One game is not exhaustive.
+- **`seq` is also the membership test.** A unit the live index has never
+  heard of belongs to another game, so `moveUnitTo` leaves it alone.
+
+Adds and removes still bin the index: a splice renumbers `seq` for everything
+after it, and births and deaths are a handful a turn against seventy-odd
+moves. The cheap half is the half worth doing.
+
+| | rebuilds a game | lookups a rebuild | moves maintained |
+|---|---|---|---|
+| tuned, rebuilt | 16,488 | 17 | -- |
+| tuned, maintained | **695** | **409** | 15,786 |
+| held-out, rebuilt | 24,599 | 19 | -- |
+| held-out, maintained | **1,002** | **463** | 23,517 |
+
+**The mechanism did exactly what it was predicted to do.** 139 files, 1,926
+tests, `fixtures/` byte-identical.
+
+### The timing, and why it is not reportable yet
+
+The run says 1.2% on tuned and 6.1% on held-out. **Do not believe either.**
+
+The scan arm is unchanged code on unchanged seeds, and it came back at
+**27.57s a game in the rebuild run and 34.27s in the maintained run** -- 24%
+apart. The machine's own drift between runs is four times the effect being
+claimed, and the arms were run in blocks, so drift within a run lands
+entirely on whichever arm went second.
+
+That is an instrument fault, not a result. The probe now **alternates the
+arms game by game**, flipping which goes first on each seed, and reports a
+**paired delta per seed** with its spread and how many seeds agree on the
+sign. Comparing one run's totals against another's is the thing that produced
+the 24%, and it is no longer what the probe prints.
+
+Not re-run yet. At `SWEEP_PER_BASE=1` it is 3 seeds a set, which is thin for a
+few-percent effect; `SWEEP_PER_BASE=3` is 36 games and the honest sample.
+
