@@ -21892,3 +21892,45 @@ committed file in 127 lines. The fix was to discard `src/` and re-apply from a
 script that asserts every match count. **Do not run a formatter on this repo:
 there is nothing for it to read, so it will impose its own house style on
 everything it touches.**
+### What the counter measured, on six games
+
+`npm run tileprobe` -- and the script was missing until now, which is why the
+first attempt found no test files: every other probe in `package.json` has
+one and this did not. 130.6s, inside its own printed "budget up to 4 minutes".
+
+| set | lookups a game | units compared | mean depth | mean board | an index saves | turns | seconds |
+|---|---|---|---|---|---|---|---|
+| tuned | 284,483 | 26,490,282 | 93.1 | 113.6 | 26,205,799 (98.9%) | 219 | 14.5 |
+| held-out | 463,661 | 56,571,886 | 122.0 | 151.3 | 56,108,225 (99.2%) | 247 | 28.6 |
+
+That is **1,299 and 1,877 lookups a turn**, or about 11-12 a turn for every
+unit on the board.
+
+**The scan reaches 82% and 81% of the unit list.** That is the number worth
+keeping. A `find` stops at the first match, so a list-wide mean depth of four
+fifths says most calls are not stopping early. **If** a hit sits mid-list on
+average, that implies roughly 64% and 61% of lookups find nothing at all and
+pay the whole array -- but the "if" is an assumption about where hits sit, not
+a measurement. `TILE_TRACE` counts calls, visits and board size; it does not
+count hits, so the miss rate is derived and should be labelled as such until
+there is a `hits` field to read it off.
+
+### What this does *not* say
+
+**It does not say the index saves 98.9% of anything anybody can feel.** The
+column is comparisons, and comparisons are not seconds. 26 million of them a
+game sits beside 14.5 seconds a game, and converting one into the other needs
+a cost per comparison that nothing here measured -- and the probe deliberately
+refuses to print a share of runtime for exactly that reason. The seconds in the
+table above are also measured *with the counter running*, so they are not even
+a clean baseline.
+
+**The honest next step is the A/B**, which is what the seam was built for:
+put a real index behind `unitAt`, run the same six seeds twice, and read the
+wall clock. The games replay bit for bit, so the only difference between the
+two runs is the time. That is a measurement; everything above is a ceiling.
+
+One caution for when it runs: six games is a small timing sample, and the two
+sets differ by 2x in seconds a game on board size alone. If the index is worth
+a few percent, six games will not resolve it and the A/B will need more.
+
