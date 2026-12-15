@@ -354,8 +354,8 @@ describe('the other side wrecks what would beat it', () => {
   });
 });
 
-describe('one agent abroad and one at home', () => {
-  it('sends the senior agent out and keeps the other watching our ground', () => {
+describe('the agents over the abroad quota watch our own ground', () => {
+  it('sends `SPY.abroad` of them out and keeps the rest sweeping at home', () => {
     const state = createGame({ seed: 83, width: 40, height: 24, barbarians: false });
     state.terrain.fill('grass');
     state.units.length = 0;
@@ -368,15 +368,21 @@ describe('one agent abroad and one at home', () => {
     const ourTown = foundCity(state, spawnUnit(state, 0, 'peon', 6, 12))!;
     foundCity(state, spawnUnit(state, 1, 'peasant', 30, 12));
     state.units.length = 0;
+    // One more agent than `SPY.abroad`, which is what leaves a watcher at
+    // home. Section 206 raised that quota from one to two, so this is three
+    // agents where it used to be two -- the rule under test is "the surplus
+    // sweeps", not any particular headcount.
     const first = spawnUnit(state, 0, 'skulker', 7, 12);
     const second = spawnUnit(state, 0, 'skulker', 8, 12);
+    const third = spawnUnit(state, 0, 'skulker', 9, 12);
+    expect(SPY.abroad, 'the fixture needs one agent spare to do the sweeping').toBeLessThan(3);
     // Somebody of theirs, in our streets, wearing our colours.
     const hider = spawnUnit(state, 1, 'factor', ourTown.x + 1, ourTown.y);
     wearDisguise(state, hider, 0);
 
     let found = false;
     for (let turn = 0; turn < 40 && !found; turn++) {
-      for (const u of [first, second]) {
+      for (const u of [first, second, third]) {
         if (state.units.includes(u)) u.moves = unitType(u.type).move;
       }
       runAiTurn(state, 0);
@@ -386,7 +392,7 @@ describe('one agent abroad and one at home', () => {
     // **The thing the probe said never happened.** With one agent, sweeping
     // was unreachable: there was always an unread town somewhere, and an
     // unread town is infinitely stale. Measured `0.00 sweeps per game`.
-    expect(found, 'forty turns with two agents and never a sweep at home').toBe(true);
+    expect(found, 'forty turns with a spare agent and never a sweep at home').toBe(true);
     // And the senior one is doing the other half of the job, not standing
     // about: it should have left home for their town.
     expect(first.x, 'the agent abroad never went abroad').toBeGreaterThan(8);

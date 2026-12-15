@@ -22155,3 +22155,58 @@ The thing that worked at every step was refusing to convert counts into
 seconds. Each ceiling was labelled a ceiling when it was printed, so none of
 them ever became a claim that had to be withdrawn after it shipped.
 
+### Shipped: `SPY.abroad: 2`
+
+Jeremy's call, on the balance holding: wins do not move, so the behaviour is
+acceptable. The default is two since this commit.
+
+**No Orcpedia entry, and this is the reason.** `agentsAbroad` is reached only
+from `actSpy`, which runs under `runAiTurn` -- the player walks their own
+agents by hand and this constant never touches them. What changes for the
+player is what the other sides do with theirs, and the two pedia passages that
+touch on it are both still true: the searching order is the player's own and
+unchanged, and "their own agents are out there" gathering news is now more
+true rather than less. A count of enemy agents abroad is not a rule a player
+can be told; it is a thing they notice.
+
+**The sweep ladder had to change with it.** `as shipped` *is* the old `two
+abroad`, so leaving both named would have been two arms running one game --
+section 158's identity guard catches that between settings, not between an
+arm and the new default. The ladder is now `as shipped` (2), `one abroad` (1)
+and `three abroad`.
+
+### What the suite caught, and why the fix was the population and not the bar
+
+`tests/production.test.ts` tripped: the AI variety tripwire, which fails if
+any seed builds only one kind of fighter. The vector went
+`4, 6, 8, 8, 3, 2, 9, 8, 10, 3, 8, 5` to
+`1, 5, 7, 10, 3, 8, 4, 6, 11, 7, 8, 3` -- **mean 6.17 to 6.08, unchanged**,
+with individual seeds moving by whole kinds in both directions (one seed 2 to
+8, another 9 to 4). A reshuffle, not a fall.
+
+The test says to read the seed before touching the assertion, so an
+instrumented probe read it:
+
+```
+abroad 1: turn 109, over=true | player 1 built 14 fighters of 4 kinds | cities 0
+abroad 2: turn  83, over=true | player 1 built  7 fighters of 1 kind  | cities 0
+```
+
+**The human is eliminated either way, 26 turns sooner at two abroad.** Seven
+footmen and dead is not "built one thing over and over", which is the collapse
+the tripwire names -- and the tripwire could not tell those apart, because
+both are a 1.
+
+So the fix narrows the population rather than the bar: the collapse check now
+asks only of sides still holding towns at turn 140. Six of twelve qualify and
+they score `5, 10, 8, 6, 11, 8` -- **min 5, against a whole-population min of
+2 before.** The bar is untouched at "more than one kind", so a surviving side
+at one kind still fails, and a floor of four on the population stops the check
+being quietly emptied of seeds. The floor is four and not six for the reason
+the file already gives twice: a bar set at today's reading fails the next time
+a seed goes the other way.
+
+**Three fixtures moved** -- `late-game`, `about-to-end-on-points` and
+`deadline-in-thirty`, all the ones played far enough in for agents to diverge.
+Expected: the game changed. 139 files, 1,926 tests.
+

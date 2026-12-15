@@ -1,10 +1,11 @@
 // Section 206: how many of a side's agents go abroad.
 //
-// The thing worth guarding is not that two can go. It is that **at
-// `SPY.abroad = 1` the choice is the one sections 136 and 138 describe, agent
-// for agent** -- the most senior hidden agent if any is hidden, else the most
-// senior outright. The shipped game runs at 1, so a wrong answer there is not
-// a failed experiment, it is a silent change to every game.
+// The thing worth guarding is the **order**, not the count: the most senior
+// hidden agent first if any is hidden, else the most senior outright, which is
+// what sections 136 and 138 describe agent for agent. The game shipped at 1
+// and ships at 2 since 206, and the order is the same ladder at both -- so the
+// cases below that are about the order set `SPY.abroad` themselves rather than
+// leaning on whatever the default happens to be this month.
 //
 // These ask `agentsAbroad` directly rather than inferring the answer from who
 // walked home afterwards. A test that reads the outcome back out of the units
@@ -56,12 +57,16 @@ describe('section 206: which agents go abroad', () => {
     SPY.abroad = saved;
   });
 
-  it('ships at one, because raising it is the experiment', () => {
-    expect(SPY.abroad).toBe(1);
+  // Section 206 measured 1 against 2 and 3 on 324 games and shipped 2: reads
+  // up 51% and 61% on the two seed sets, wins flat. A change here is a change
+  // to every game, so it is pinned rather than left to be noticed.
+  it('ships at two, since section 206 measured it', () => {
+    expect(SPY.abroad).toBe(2);
   });
 
   it('sends the most senior agent when none is hidden', () => {
     const state = board();
+    SPY.abroad = 1;
     const [first, second, third] = agents(state, 3);
     expect(ids(agentsAbroad(state, 0))).toEqual([first.id]);
     expect(ids(agentsAbroad(state, 0))).not.toContain(second.id);
@@ -70,6 +75,7 @@ describe('section 206: which agents go abroad', () => {
 
   it('prefers a hidden agent over a senior visible one, as 138 requires', () => {
     const state = board();
+    SPY.abroad = 1;
     const [senior] = agents(state, 2);
     const [ghost] = agents(state, 1, GHOST);
     expect(senior.id, 'the ghost is the junior one').toBeLessThan(ghost.id);

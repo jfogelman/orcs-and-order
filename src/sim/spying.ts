@@ -244,8 +244,22 @@ export const SPY = {
    * most senior hidden agent if any is hidden, else the most senior. Above 1
    * it takes that same order and sends the first N, so a side with one agent
    * behaves identically at any setting.
+   *
+   * **Two, since 206, measured on 324 games.** Reads rise 51% and 61% on the
+   * two seed sets; agents lost rise with them at a near-constant five to six
+   * reads an agent, so reach is bought at a flat price. Sweeps fall by two
+   * thirds and our own finds with them -- and **nothing follows from that**:
+   * works wrecked does not move on either set, which is 199's 482 sweeps that
+   * caught nobody, confirmed at scale. The home watch was costing 504 sweeps
+   * a find.
+   *
+   * Wins do not move: Kingdom 30/28, Hive 31/30, Unbound 10/13, Horde 4/9
+   * (p = 0.25), Wandering 2/1, over 108 games an arm. So this is a change to
+   * what agents are seen doing and not to who wins, and it ships on that
+   * basis. Three abroad was measured too and dropped: a further 24 points of
+   * reads for another half an agent a game, and finds halved again.
    */
-  abroad: 1,
+  abroad: 2,
   /** How near one of our own towns counts as "at home", for the watcher. */
   homeReach: 2,
   /**

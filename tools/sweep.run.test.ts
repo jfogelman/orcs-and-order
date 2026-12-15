@@ -998,10 +998,15 @@ const buildArms = (): Arm[] => {
   // was the game the previous run had shipped. Section 195 has shipped a
   // research pair into `control()` since the last sweep, so `as shipped` here
   // is a new baseline and the only honest thing to do is say so.
+  // Section 206 shipped `SPY.abroad: 2`, so `as shipped` **is** the old
+  // `two abroad` arm and naming both would have been two arms running one
+  // game -- the thing section 158's identity guard exists to catch, written
+  // in by hand. The ladder keeps its shape by naming the old default as the
+  // arm that now has to be asked for.
   return [
     research('as shipped', () => {}),
-    research('two abroad', () => {
-      SPY.abroad = 2;
+    research('one abroad', () => {
+      SPY.abroad = 1;
     }),
     research('three abroad', () => {
       SPY.abroad = 3;
