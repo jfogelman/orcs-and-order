@@ -21995,3 +21995,60 @@ which biases the comparison towards finding no difference rather than towards
 finding one. Twelve games rather than six; not run yet, because games cost
 time and those wait for a yes.
 
+### The A/B: the index skips 99% of the comparisons and saves nothing
+
+Twelve games, 248s, both arms on the same seeds in one process.
+
+| set | scan | index | difference |
+|---|---|---|---|
+| tuned | 13.68s a game | 13.73s a game | **-0.4%** (index slower) |
+| held-out | 27.57s a game | 27.47s a game | **+0.3%** (index faster) |
+
+Three games a set, so the noise floor is wider than either figure. The
+reading is **no difference**, not "0.3%".
+
+**And the measured hit rate retires the derived one.** 39.4% and 44.0% of
+lookups find somebody, at a mean depth of 46.5 and 58.3. So roughly three in
+five lookups find nothing and pay the whole array -- the first probe's derived
+~62% was close, and it is now counted rather than assumed.
+
+### Why it is a wash, which the counters say outright
+
+| set | scan touches | index touches rebuilding | rebuilds a game | lookups a rebuild |
+|---|---|---|---|---|
+| tuned | 26.5M units | 1.61M (16.4x fewer) | 16,488 | 17 |
+| held-out | 56.6M units | 3.55M (15.9x fewer) | 24,599 | 19 |
+
+**A rebuild walks 98 units to answer 17 questions.** The simulation moves
+somebody between almost every lookup, so the index is thrown away and rebuilt
+about sixteen thousand times a game. Sixteen times fewer unit touches, and
+each rebuild touch is a `Map` get, an array allocation and a push rather than
+two integer compares in a tight loop -- so the two arms land on top of each
+other.
+
+**The column that decides whether an index pays is lookups a rebuild, not
+comparisons saved.** At 17 it cannot pay, whatever the comparison count says.
+That is the number this section should have been built around from the start,
+and `visited - calls` -- the figure the first probe printed, and the one that
+made the index look like a 98.9% win -- is a ceiling that the rebuild cost
+puts out of reach.
+
+### What is still not known
+
+**What the scanning costs in seconds.** The index did not remove that work, it
+exchanged it: 26.5M compares for 1.6M rebuild touches plus `Map` overhead, and
+they came out equal. So "the N+1 was free" is *not* what this measured, and
+saying so would be the same ceiling error in the other direction.
+
+The way to find out is an index that is **maintained rather than rebuilt** --
+`moveUnitTo` taking the unit out of its old square's list and putting it in
+the new one, add and remove doing the same. That makes the rebuild count zero
+and the maintenance cost O(1) a move, and it is only a small piece of work
+*because the write seam now exists*: nine sites in `src/` move a unit and
+twelve change the list, and all twenty-one already go through two functions.
+
+That is the measurement worth making next. Until it exists, the honest state
+is: **the index as built is a wash, and it carries an invalidation hazard that
+the scan does not.** Shipping it enabled would be paying a correctness risk
+for a measured zero.
+
