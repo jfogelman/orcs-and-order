@@ -124,8 +124,17 @@ export function resetTileTrace(): void {
  * `verify` answers every lookup **both ways** and throws if they disagree. It
  * is how a missed invalidation gets caught, and it is on in the suite rather
  * than in a run anybody pays for.
+ *
+ * **`enabled` ships off, because the A/B could not tell the index from the
+ * scan.** Maintained rather than rebuilt it skips 99% of the comparisons and
+ * saves, at the outside, 1.7% of a game -- a median of +0.28s and +0.35s a
+ * game on the two seed sets, with the *means* disagreeing in sign (+3.6% and
+ * -4.3%) because single games swung by +4.3s and -8.0s on a runtime of 16-21s.
+ * The board is 110-120 units; an index pays as that grows, and the probe is
+ * how to find out whether it has. Until then this is a correctness hazard the
+ * scan does not have, held at zero cost rather than thrown away.
  */
-export const TILE_INDEX = { enabled: true, verify: false };
+export const TILE_INDEX = { enabled: false, verify: false };
 
 /**
  * The one index there is, for the one game being stepped.

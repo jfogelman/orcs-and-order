@@ -22100,3 +22100,58 @@ the 24%, and it is no longer what the probe prints.
 Not re-run yet. At `SWEEP_PER_BASE=1` it is 3 seeds a set, which is thin for a
 few-percent effect; `SWEEP_PER_BASE=3` is 36 games and the honest sample.
 
+### The re-run, interleaved, 36 games: below the noise floor
+
+| set | scan | index | mean delta | median delta | faster on |
+|---|---|---|---|---|---|
+| tuned | 16.05s a game | 15.47s | **+0.57 +/- 0.49s (+3.6%)** | +0.28s (+1.7%) | 6 of 9 |
+| held-out | 20.76s a game | 21.65s | **-0.89 +/- 1.00s (-4.3%)** | +0.35s (+1.7%) | 6 of 9 |
+
+**The means disagree in sign.** By the rule this project already runs on --
+believe a swing when both seed sets agree -- that is not a result.
+
+They disagree because single games swung by **+4.30s and -7.99s on runtimes
+of 16 to 21 seconds**, up to 38% of a game. Those games replay bit for bit,
+so nothing in them differs; the swing is the machine. Drop the highest and
+lowest delta from each set and the means fall to +0.23s and -0.24s, which is
+the same thing said twice: the mean here is mostly one outlier.
+
+The medians do agree, at **+1.7% on both sets**, and the index was faster on
+12 of 18 games (one-sided sign test p = 0.119). That is a lean, not a finding.
+
+**So: the index skips 99% of the comparisons and buys at most about 1.7% of
+runtime, which this machine cannot separate from zero.** Three measurements,
+each better than the last, and the answer is the same each time -- the
+comparisons were never where the seconds were.
+
+### What ships, and why not nothing
+
+`TILE_INDEX.enabled` now defaults to **off**. The game runs the scan, which
+has no invalidation hazard at all, and the index stays behind the flag with
+its tests and its A/B arm.
+
+Keeping it rather than reverting it is a judgement about what is likely to
+change: an index pays as the board grows, and the board here is 110-120
+units. The probe is now the instrument that says whether that has happened,
+and it costs 36 games to ask. What is *kept for its own sake* is everything
+around the index -- the `unitAt` / `anyUnitAt` / `unitsAt` seam, `moveUnitTo`
+and `tilesChanged`, and `tests/tileIndex.test.ts` -- because a single seam
+for tile reads and a single seam for unit moves is better structure whether
+or not anything is cached behind them.
+
+### What this section is really a record of
+
+Three ceilings, each one convincing and each one wrong by more than the thing
+it was measuring:
+
+1. **`visited - calls`** -- 98.9% of comparisons skipped. Measured: nothing,
+   because the index was rebuilt every 17 lookups.
+2. **Rebuilds eliminated** -- 24x fewer, exactly as predicted. Measured:
+   nothing separable, because the comparisons were not the cost.
+3. **A 6.1% win** off block-ordered arms. Retracted by the instrument itself:
+   the unchanged scan arm moved 24% between two runs.
+
+The thing that worked at every step was refusing to convert counts into
+seconds. Each ceiling was labelled a ceiling when it was printed, so none of
+them ever became a claim that had to be withdrawn after it shipped.
+

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   TILE_INDEX,
   TILE_TRACE,
@@ -26,8 +26,14 @@ import { playGame } from '../tools/sweep';
  * That is the regression test for write sites that do not exist yet.
  */
 
-afterEach(() => {
+// The index ships off -- see `TILE_INDEX` -- so these turn it on rather than
+// assuming it. Every test here is about the index being right if it is used.
+beforeEach(() => {
   TILE_INDEX.enabled = true;
+});
+
+afterEach(() => {
+  TILE_INDEX.enabled = false;
   TILE_INDEX.verify = false;
 });
 
