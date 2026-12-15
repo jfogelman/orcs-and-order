@@ -2,7 +2,7 @@ import { DIRS8, distance, idx } from '../engine/grid';
 import { TERRAIN } from '../model/terrain';
 import type { GameState, Unit, UnitTypeId } from '../model/types';
 import { unitType } from '../model/units';
-import { barbarianOf, contenders, log, spawnUnit } from './gamestate';
+import { anyUnitAt, barbarianOf, contenders, log, spawnUnit } from './gamestate';
 import { COWED, applyStatus } from './status';
 import { destroyUnit } from './combat';
 import { citySight } from './rules';
@@ -237,7 +237,7 @@ function roomBeside(state: GameState, unit: Unit, wading = false): Array<[number
     // thing standing up out of the water is where it ought to be -- but the
     // deep is nobody's.
     if (def.water && !(wading && !def.deepWater)) continue;
-    if (state.units.some((u) => u.x === x && u.y === y)) continue;
+    if (anyUnitAt(state, x, y)) continue;
     if (state.cities.some((c) => c.x === x && c.y === y)) continue;
     out.push([x, y]);
   }

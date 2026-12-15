@@ -42,7 +42,7 @@ import { hasPerk } from '../model/perks';
 import { defenseOf } from '../model/terrain';
 import { headcount, needsAmmo, unitType, maxHp } from '../model/units';
 import type { DamageKind, City, GameState, Unit } from '../model/types';
-import { cityAt, log, withRng } from './gamestate';
+import { cityAt, log, unitAt, withRng } from './gamestate';
 import { militiaStrength, supplyQuality, workingBuildings, SUPPLY } from './city';
 import { hasFlag } from './rules';
 import { COWED, SPELL_TURNS, applyStatus, hasStatus } from './status';
@@ -357,7 +357,7 @@ export function breatheThrough(
   if (!unitType(attacker.type).lineBreath || damageDealt <= 0) return null;
   const bx = target.x + (target.x - attacker.x);
   const by = target.y + (target.y - attacker.y);
-  const behind = state.units.find((u) => u.x === bx && u.y === by);
+  const behind = unitAt(state, bx, by);
   if (!behind) return null;
   // Section 155, `dragon-wyrm`: *"no longer has the carries-into-the-tile-
   // behind friendly-fire risk"*. It still carries on -- that is the whole

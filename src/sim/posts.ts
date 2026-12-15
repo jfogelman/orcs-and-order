@@ -2,6 +2,7 @@ import { fatCrossIndices, idx } from '../engine/grid';
 import { TERRAIN } from '../model/terrain';
 import type { City, GameState, Unit } from '../model/types';
 import { holdsGround, unitType, worksGround } from '../model/units';
+import { anyUnitAt } from './gamestate';
 
 /**
  * Garrison posts: somewhere for soldiers to stand that is not the city tile.
@@ -115,9 +116,7 @@ export function mannedPosts(state: GameState, city: City): number {
     if (state.posts[i] !== 1) continue;
     const x = i % state.width;
     const y = Math.floor(i / state.width);
-    const held = state.units.some(
-      (u) => u.x === x && u.y === y && u.owner === city.owner && holdsGround(unitType(u.type)),
-    );
+    const held = anyUnitAt(state, x, y, (u) => u.owner === city.owner && holdsGround(unitType(u.type)));
     if (held) manned++;
   }
   return Math.min(manned, POSTS.maxPerCity);

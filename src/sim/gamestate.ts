@@ -62,9 +62,85 @@ export interface NewGameOptions {
 
 // ------------------------------------------------------------- accessors
 
-export function unitAt(state: GameState, x: number, y: number): Unit | undefined {
-  return state.units.find((u) => u.x === x && u.y === y);
+/**
+ * Section 207: what the tile lookups cost.
+ *
+ * Every lookup below walks the whole unit list to answer a question about one
+ * square. That is the shape of an N+1: work done per item that could be done
+ * once. There were 35 of these open-coded around the simulation and this
+ * helper already existed, so the first job was routing them through it -- an
+ * index from tile to units can only be added at a seam everybody uses.
+ *
+ * `calls` is how many lookups were asked for, `visited` how many units were
+ * actually compared (a `find` stops at the first hit, a `filter` never stops),
+ * and `units` the size of the list each time, so the mean board is
+ * `units / calls`. **An index would take `visited` down to roughly `calls`, so
+ * `visited - calls` is what it is worth.** Counted rather than reasoned about,
+ * because the arithmetic for "how much is this costing" is exactly the kind
+ * that reads convincingly and comes out wrong.
+ */
+export const TILE_TRACE = { calls: 0, visited: 0, units: 0 };
+
+/** Zero the counters, for a probe that wants one game at a time. */
+export function resetTileTrace(): void {
+  TILE_TRACE.calls = 0;
+  TILE_TRACE.visited = 0;
+  TILE_TRACE.units = 0;
 }
+
+/**
+ * The first unit standing on a tile, or the first one there that `also`
+ * accepts.
+ *
+ * `also` is the rest of the caller's test. It is only asked about units that
+ * are already on the tile, which is what `u.x === x && u.y === y && rest`
+ * did, so moving a predicate in here does not change who matches.
+ */
+export function unitAt(
+  state: GameState,
+  x: number,
+  y: number,
+  also?: (u: Unit) => boolean,
+): Unit | undefined {
+  TILE_TRACE.calls++;
+  TILE_TRACE.units += state.units.length;
+  let seen = 0;
+  for (const u of state.units) {
+    seen++;
+    if (u.x === x && u.y === y && (also === undefined || also(u))) {
+      TILE_TRACE.visited += seen;
+      return u;
+    }
+  }
+  TILE_TRACE.visited += seen;
+  return undefined;
+}
+
+/** Whether anybody (that `also` accepts) is standing on a tile. */
+export function anyUnitAt(
+  state: GameState,
+  x: number,
+  y: number,
+  also?: (u: Unit) => boolean,
+): boolean {
+  return unitAt(state, x, y, also) !== undefined;
+}
+
+/** Everybody standing on a tile, in the order the unit list holds them. */
+export function unitsAt(
+  state: GameState,
+  x: number,
+  y: number,
+  also?: (u: Unit) => boolean,
+): Unit[] {
+  TILE_TRACE.calls++;
+  TILE_TRACE.units += state.units.length;
+  TILE_TRACE.visited += state.units.length;
+  return state.units.filter(
+    (u) => u.x === x && u.y === y && (also === undefined || also(u)),
+  );
+}
+
 
 export function cityAt(state: GameState, x: number, y: number): City | undefined {
   return state.cities.find((c) => c.x === x && c.y === y);

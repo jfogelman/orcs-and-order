@@ -4,7 +4,7 @@ import { FACTIONS } from '../model/factions';
 import { TERRAIN } from '../model/terrain';
 import { UNIT_TYPES, unitType } from '../model/units';
 import type { FactionId, GameState, Ruin, RuinPrize, Unit, UnitTypeId } from '../model/types';
-import { contenders, log, spawnUnit } from './gamestate';
+import { anyUnitAt, contenders, log, spawnUnit, unitAt } from './gamestate';
 import { ensureWilds } from './barbarians';
 import { researchableTechs } from './research';
 import { XP, awardXp } from './combat';
@@ -226,7 +226,7 @@ export function ruinState(
   const ruin = ruinAt(state, x, y);
   if (!ruin) return null;
   if (ruin.takenOn !== undefined) return 'emptied';
-  if (state.units.some((u) => u.x === x && u.y === y && isWarden(u))) return 'held';
+  if (anyUnitAt(state, x, y, isWarden)) return 'held';
   return ruin.wokeOn !== undefined ? 'awake' : 'undisturbed';
 }
 
@@ -396,7 +396,7 @@ export function expectedGuard(state: GameState): UnitTypeId {
 /** Whether this exact tile is free for something to stand up on. */
 function freeHere(state: GameState, x: number, y: number): boolean {
   if (TERRAIN[state.terrain[idx(x, y, state.width)]].water) return false;
-  if (state.units.some((u) => u.x === x && u.y === y)) return false;
+  if (anyUnitAt(state, x, y)) return false;
   return !state.cities.some((c) => c.x === x && c.y === y);
 }
 
@@ -408,7 +408,7 @@ function roomAround(state: GameState, x: number, y: number): Array<[number, numb
     const ny = y + dy;
     if (!inBounds(nx, ny, state.width, state.height)) continue;
     if (TERRAIN[state.terrain[idx(nx, ny, state.width)]].water) continue;
-    if (state.units.some((u) => u.x === nx && u.y === ny)) continue;
+    if (anyUnitAt(state, nx, ny)) continue;
     if (state.cities.some((c) => c.x === nx && c.y === ny)) continue;
     out.push([nx, ny]);
   }
@@ -573,9 +573,7 @@ export function claimRuins(state: GameState, playerId: number): void {
   for (const ruin of standingRuins(state)) {
     if (ruin.wokeOn === undefined) continue;
     if (guarded(state, ruin)) continue;
-    const holder = state.units.find(
-      (u) => u.owner === playerId && u.x === ruin.x && u.y === ruin.y,
-    );
+    const holder = unitAt(state, ruin.x, ruin.y, (u) => u.owner === playerId);
     if (!holder) continue;
     ruin.takenOn = state.turn;
     ruin.takenBy = playerId;

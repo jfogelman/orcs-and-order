@@ -8,7 +8,7 @@ import { STANDING, adjustStanding } from './diplomacy';
 import { noteFound } from './detection';
 import { isDisguised, uncover } from './disguise';
 import { endingFor, endingWorks, isEndingPiece } from './endings';
-import { log, withRng } from './gamestate';
+import { log, unitsAt, withRng } from './gamestate';
 import { seenBy } from './burrow';
 import { UNSEEN_TRACE, hiddenFrom, unseenOdds } from './unseen';
 
@@ -977,7 +977,7 @@ export function lastReading(
 
 /** Everything a reading reports, gathered off the city as it stands. */
 function readingOf(state: GameState, city: City): CityReading {
-  const garrison = state.units.filter((u) => u.x === city.x && u.y === city.y);
+  const garrison = unitsAt(state, city.x, city.y);
   const strongest = garrison.reduce<Unit | null>((best, u) => {
     if (!best) return u;
     return unitType(u.type).defense >= unitType(best.type).defense ? u : best;

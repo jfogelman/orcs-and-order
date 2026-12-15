@@ -16,7 +16,7 @@ import { availableRaces } from '../model/citizens';
 import type { UnitTypeDef } from '../model/units';
 import type { BuildingDef } from '../model/buildings';
 import type { City, GameState, ProductionItem, Unit, AutoBuild, Player, UnitTypeId } from '../model/types';
-import { cityAt, log, nextCityName, recomputeVisibility, spawnUnit, unitAt, withRng } from './gamestate';
+import { cityAt, log, nextCityName, recomputeVisibility, spawnUnit, unitAt, unitsAt, withRng } from './gamestate';
 import { upgradeForNewUnit } from './upgrading';
 import { BEAKERS_PER_TRADE, TRADE_STEPS, splitTrade, tradeRates } from './research';
 import { unlockedBuildings, unlockedUnits } from './research';
@@ -447,9 +447,7 @@ export function isGarrisoned(state: GameState, city: City): boolean {
  * city is not held by somebody passing through with a shovel.
  */
 export function garrisonSize(state: GameState, city: City): number {
-  return state.units.filter(
-    (u) => u.owner === city.owner && u.x === city.x && u.y === city.y && holdsGround(unitType(u.type)),
-  ).length;
+  return unitsAt(state, city.x, city.y, (u) => u.owner === city.owner && holdsGround(unitType(u.type))).length;
 }
 
 /**
@@ -693,13 +691,7 @@ function baseCostIn(state: GameState, city: City, item: ProductionItem): number 
  * about, and hiding it inside the city is how it gets forgotten.
  */
 export function garrisonOf(state: GameState, city: City): Unit[] {
-  return state.units.filter(
-    (u) =>
-      u.owner === city.owner &&
-      u.x === city.x &&
-      u.y === city.y &&
-      (u.order === 'fortified' || u.order === 'sentry'),
-  );
+  return unitsAt(state, city.x, city.y, (u) => u.owner === city.owner && (u.order === 'fortified' || u.order === 'sentry'));
 }
 
 /**
@@ -712,9 +704,7 @@ export function garrisonOf(state: GameState, city: City): Unit[] {
  * list is the way back to it.
  */
 export function unitsInCity(state: GameState, city: City): Unit[] {
-  return state.units.filter(
-    (u) => u.owner === city.owner && u.x === city.x && u.y === city.y,
-  );
+  return unitsAt(state, city.x, city.y, (u) => u.owner === city.owner);
 }
 
 export function capitalOf(state: GameState, playerId: number): City | null {

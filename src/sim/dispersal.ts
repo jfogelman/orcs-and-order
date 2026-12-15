@@ -7,7 +7,7 @@ import { CREATURES, unitType } from '../model/units';
 import { exorcises } from './exorcism';
 import { clingsOn, reformDelayFor, shutsTheDoor } from './upgradeEffects';
 import { empireBonus } from './follyEffects';
-import { log, spawnUnit, withRng } from './gamestate';
+import { anyUnitAt, log, spawnUnit, withRng } from './gamestate';
 import { hasFlag } from './rules';
 
 /**
@@ -296,9 +296,7 @@ export function reformSites(
     // sections and 24 games, the owner shut this door 670 times and an enemy
     // six.
     if (
-      state.units.some(
-        (u) => u.x === c.x && u.y === c.y && (DISPERSAL.ownUnitsBlock || u.owner !== playerId),
-      )
+      anyUnitAt(state, c.x, c.y, (u) => DISPERSAL.ownUnitsBlock || u.owner !== playerId)
     )
       continue;
     circles.push(c);
