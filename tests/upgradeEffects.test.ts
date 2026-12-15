@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { UPGRADES, UPGRADE_DEFS } from '../src/model/upgrades';
 import {
   DREAD,
@@ -486,11 +486,11 @@ describe('Jeremy’s two rulings of 2026-10-29', () => {
     expect(coveringFor(state, peon)?.id, 'adjacent and covering').toBe(guard.id);
     // Moved away, and no longer covering anybody: checked at the moment of
     // the blow rather than trusted from when the order was given.
-    guard.x = 12;
-    guard.y = 12;
+    moveUnitTo(guard, 12, guard.y);
+    moveUnitTo(guard, guard.x, 12);
     expect(coveringFor(state, peon)).toBeNull();
-    guard.x = 5;
-    guard.y = 5;
+    moveUnitTo(guard, 5, guard.y);
+    moveUnitTo(guard, guard.x, 5);
     guard.hp = 0;
     expect(coveringFor(state, peon), 'a dead orc covers nobody').toBeNull();
   });
@@ -1160,8 +1160,8 @@ describe('the last two', () => {
     const rider = put(state, 0, 'dragon', 5, 5, 'dragon-rider');
     const orc = put(state, 0, 'orc', 6, 5);
     board(state, orc, rider);
-    rider.x = 12;
-    rider.y = 12;
+    moveUnitTo(rider, 12, rider.y);
+    moveUnitTo(rider, rider.x, 12);
     orc.moves = 1;
     const spots = landingTiles(state, rider);
     expect(spots.length, 'open ground all round it').toBeGreaterThan(0);

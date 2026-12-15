@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { foundCity } from '../src/sim/city';
 import {
   RISK_BANDS,
@@ -52,7 +52,7 @@ describe('reading a town', () => {
     expect(canRead(spy, mine).reason).toMatch(/your own/i);
 
     // Not from across the map.
-    spy.x = 2;
+    moveUnitTo(spy, 2, spy.y);
     expect(canRead(spy, city).ok).toBe(false);
     expect(canRead(spy, city).reason).toMatch(/far away/i);
   });

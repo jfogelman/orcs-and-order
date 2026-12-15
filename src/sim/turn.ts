@@ -37,7 +37,7 @@ import {
 } from './city';
 import { destroyUnit, rearm } from './combat';
 import { FREEZE_SLOW, hasStatus, tickStatuses } from './status';
-import { contenders, log, playerCities, playerUnits, recomputeVisibility, withRng } from './gamestate';
+import { contenders, log, playerCities, playerUnits, recomputeVisibility, tilesChanged, withRng } from './gamestate';
 import { noticeStrangers } from './noticing';
 import { UNSEEN_TRACE, forgetSpotted, goesUnseen } from './unseen';
 import { reportSightings, runRaiders, spawnWave } from './barbarians';
@@ -686,6 +686,7 @@ function checkElimination(state: GameState): void {
     p.alive = false;
     for (let i = state.units.length - 1; i >= 0; i--) {
       if (state.units[i].owner === p.id) state.units.splice(i, 1);
+      tilesChanged();
     }
     log(state, `${p.name} has no cities left. What remains of them disperses.`, 'bad');
   }

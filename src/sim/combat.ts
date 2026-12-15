@@ -42,7 +42,7 @@ import { hasPerk } from '../model/perks';
 import { defenseOf } from '../model/terrain';
 import { headcount, needsAmmo, unitType, maxHp } from '../model/units';
 import type { DamageKind, City, GameState, Unit } from '../model/types';
-import { cityAt, log, unitAt, withRng } from './gamestate';
+import { cityAt, log, tilesChanged, unitAt, withRng } from './gamestate';
 import { militiaStrength, supplyQuality, workingBuildings, SUPPLY } from './city';
 import { hasFlag } from './rules';
 import { COWED, SPELL_TURNS, applyStatus, hasStatus } from './status';
@@ -1285,6 +1285,7 @@ export function disband(state: GameState, unit: Unit): number {
   }
   const i = state.units.indexOf(unit);
   if (i >= 0) state.units.splice(i, 1);
+  tilesChanged();
   return refund;
 }
 
@@ -1314,6 +1315,7 @@ export function destroyUnit(state: GameState, unit: Unit, cause: string, killer?
   if (unitType(unit.type).spy) noteDied(state, unit, cause, killer);
   const i = state.units.indexOf(unit);
   if (i >= 0) state.units.splice(i, 1);
+  tilesChanged();
   // A ship that goes down takes its passengers with it. Before the scatter
   // below, because the passengers are a separate question and are answered
   // the same way whichever of the two happens to their ship.

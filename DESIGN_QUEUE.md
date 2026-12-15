@@ -21934,3 +21934,64 @@ One caution for when it runs: six games is a small timing sample, and the two
 sets differ by 2x in seconds a game on board size alone. If the index is worth
 a few percent, six games will not resolve it and the A/B will need more.
 
+### The index, and the three ways a write can make it lie
+
+`unitAt` now reads a `Map` from square to units, rebuilt lazily when the board
+has changed. The list order is preserved -- it is built by walking
+`state.units` forwards and pushing -- so `unitAt` still returns the *first*
+match in list order and `unitsAt` still returns them in list order. That is
+what makes it a drop-in rather than a rewrite of 35 call sites' semantics.
+
+**The whole risk is invalidation, and nothing in the type system covers it.**
+A new `state.units.push` without a `tilesChanged()` compiles, reviews clean,
+and then answers one question about one square wrongly, in one game, at one
+turn. So there are three defences, and building them took longer than the
+index did:
+
+1. **`moveUnitTo(u, x, y)`** is now the only way to move a unit. The nine
+   position writes in `src/` went through it; so did 56 more in the tests.
+2. **`tilesChanged()`** after each of the 12 list mutations in `src/`.
+3. **The index also compares the array's identity**, which catches
+   `state.units = state.units.filter(...)` -- a shape no rule uses and
+   twenty-eight test files do.
+
+And over the top of all three, **`TILE_INDEX.verify` answers every lookup both
+ways and throws on a disagreement**, with `tests/tileIndex.test.ts` playing a
+whole real game with it on. That test is the regression guard for write sites
+that do not exist yet.
+
+**It was checked against broken code, which is the only way to know a
+verification test verifies anything.** Deleting the bump from `moveUnitTo`
+makes it fail with `tile index disagrees at 53,8: index says 2, the list says
+nobody`. The first version of the targeted move test passed under that same
+sabotage, because the index is built lazily and the test never did a lookup
+before the move -- so it was rewritten to look first.
+
+### What the suite found that review did not
+
+Three tests failed on the first full run, and both root causes were write
+shapes I had not thought of, both in tests rather than in `src/`:
+
+- `state.units = state.units.filter(...)` -- fixed in the index, by comparing
+  the array reference. Twenty-eight files do this and patching them all would
+  have been the wrong fix.
+- `holder.x -= 1` -- a direct position write. Fixed by converting all 56 such
+  writes in `tests/` and `tools/` to `moveUnitTo`.
+
+The second is worth naming as a cost: **the index makes every direct `u.x =`
+a latent bug**, and about thirty of those test sites were passing by luck
+rather than by correctness -- the index is lazy, so a write with no lookup
+before it has no stale copy to be wrong about. They would have started failing
+later, one at a time, for reasons that looked unrelated.
+
+**139 files, 1,923 tests, all passing, and `fixtures/` regenerates byte for
+byte.** The index produces the same games.
+
+### The A/B is built but not run
+
+`npm run tileprobe` now runs both arms on the same seeds in one process, one
+flag apart, and prints the wall clock for each. The counters are on in both,
+which biases the comparison towards finding no difference rather than towards
+finding one. Twelve games rather than six; not run yet, because games cost
+time and those wait for a yes.
+

@@ -16,7 +16,7 @@ import { availableRaces } from '../model/citizens';
 import type { UnitTypeDef } from '../model/units';
 import type { BuildingDef } from '../model/buildings';
 import type { City, GameState, ProductionItem, Unit, AutoBuild, Player, UnitTypeId } from '../model/types';
-import { cityAt, log, nextCityName, recomputeVisibility, spawnUnit, unitAt, unitsAt, withRng } from './gamestate';
+import { cityAt, log, nextCityName, recomputeVisibility, spawnUnit, tilesChanged, unitAt, unitsAt, withRng } from './gamestate';
 import { upgradeForNewUnit } from './upgrading';
 import { BEAKERS_PER_TRADE, TRADE_STEPS, splitTrade, tradeRates } from './research';
 import { unlockedBuildings, unlockedUnits } from './research';
@@ -1376,6 +1376,7 @@ export function foundCity(state: GameState, unit: Unit): City | null {
   // The settlers become the city.
   const i = state.units.indexOf(unit);
   if (i >= 0) state.units.splice(i, 1);
+  tilesChanged();
 
   log(state, `${city.name} is founded.`, 'good', city.owner, 'city-founded');
   // Section 125: the first Hive is built around her, so she arrives with it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import {
   RISK_BANDS,
   SPY,
@@ -91,7 +91,7 @@ describe('searching the ground', () => {
   it('cannot find what it cannot see', () => {
     const { state, ours, theirs } = board();
     // Out of sight is out of reach, whatever the dice say.
-    theirs.x = 25;
+    moveUnitTo(theirs, 25, theirs.y);
     expect(sweepUntilFound(state, ours, 40)).toBe(false);
 
     // And fog counts, not merely distance: this goes through `seenBy`, the same
@@ -101,7 +101,7 @@ describe('searching the ground', () => {
     // hider, which was the first draft -- a spy cannot burrow, so `sink` was a
     // no-op and the test was asserting that an ordinary visible unit could not
     // be found. It failed, correctly, and the code was right all along.
-    theirs.x = 12;
+    moveUnitTo(theirs, 12, theirs.y);
     state.players[0].visible[idx(theirs.x, theirs.y, state.width)] = 0;
     expect(sweepUntilFound(state, ours, 60), 'it found somebody it could not see').toBe(false);
   });

@@ -12,7 +12,7 @@ import {
   rushBuy,
   rushCost,
 } from '../src/sim/city';
-import { createGame, playerCities, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, playerCities, spawnUnit } from '../src/sim/gamestate';
 import { attackStrength, defenseStrength } from '../src/sim/combat';
 import { unlockedBuildings } from '../src/sim/research';
 import {
@@ -296,15 +296,15 @@ describe('the Broken Catapult', () => {
   it('does not help a unit attacking from open ground', () => {
     const armed = skirmish(['catapult']);
     // Same orc, same target, but standing outside the city.
-    armed.garrison.x = 9;
-    armed.garrison.y = 11;
-    armed.besieger.x = 10;
-    armed.besieger.y = 11;
+    moveUnitTo(armed.garrison, 9, armed.garrison.y);
+    moveUnitTo(armed.garrison, armed.garrison.x, 11);
+    moveUnitTo(armed.besieger, 10, armed.besieger.y);
+    moveUnitTo(armed.besieger, armed.besieger.x, 11);
     const bare = skirmish([]);
-    bare.garrison.x = 9;
-    bare.garrison.y = 11;
-    bare.besieger.x = 10;
-    bare.besieger.y = 11;
+    moveUnitTo(bare.garrison, 9, bare.garrison.y);
+    moveUnitTo(bare.garrison, bare.garrison.x, 11);
+    moveUnitTo(bare.besieger, 10, bare.besieger.y);
+    moveUnitTo(bare.besieger, bare.besieger.x, 11);
     expect(attackStrength(armed.state, armed.garrison, armed.besieger).total).toBe(
       attackStrength(bare.state, bare.garrison, bare.besieger).total,
     );

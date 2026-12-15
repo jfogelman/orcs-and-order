@@ -3,7 +3,7 @@ import { idx } from '../src/engine/grid';
 import type { City, GameState } from '../src/model/types';
 import { AI_TUNING, PERSONALITIES, runAiTurn } from '../src/ai/ai';
 import { CALM, contentLimit } from '../src/sim/city';
-import { createGame, spawnUnit } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { POSTS, canBuildPost, hasPost, mannedPosts, startPost } from '../src/sim/posts';
 import { PILLAGE, pillage } from '../src/sim/roads';
 import { deserialize, serialize } from '../src/persist/save';
@@ -106,8 +106,8 @@ describe('building a post', () => {
     peon.y = city.y;
     expect(canBuildPost(state, peon).ok).toBe(false);
 
-    peon.x = 12;
-    peon.y = 10;
+    moveUnitTo(peon, 12, peon.y);
+    moveUnitTo(peon, peon.x, 10);
     state.terrain[idx(12, 10, state.width)] = 'water';
     expect(canBuildPost(state, peon).ok).toBe(false);
   });

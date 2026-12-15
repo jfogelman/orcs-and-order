@@ -4,7 +4,7 @@ import { FACTIONS } from '../model/factions';
 import { TERRAIN } from '../model/terrain';
 import { UNIT_TYPES, unitType } from '../model/units';
 import type { FactionId, GameState, Ruin, RuinPrize, Unit, UnitTypeId } from '../model/types';
-import { anyUnitAt, contenders, log, spawnUnit, unitAt } from './gamestate';
+import { anyUnitAt, contenders, log, spawnUnit, tilesChanged, unitAt } from './gamestate';
 import { ensureWilds } from './barbarians';
 import { researchableTechs } from './research';
 import { XP, awardXp } from './combat';
@@ -534,6 +534,7 @@ export function sleepRuins(state: GameState): void {
     for (const warden of standing) {
       const at = state.units.indexOf(warden);
       if (at >= 0) state.units.splice(at, 1);
+      tilesChanged();
     }
     delete ruin.wokeOn;
     delete ruin.wokenBy;

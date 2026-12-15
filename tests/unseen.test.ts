@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createGame, spawnUnit, unitAt } from '../src/sim/gamestate';
+import { createGame, moveUnitTo, spawnUnit, unitAt } from '../src/sim/gamestate';
 import { foundCity } from '../src/sim/city';
 import { seenBy } from '../src/sim/burrow';
 import { appearsTo, canDisguise, uncover, wearDisguise } from '../src/sim/disguise';
@@ -222,8 +222,8 @@ describe('the leaks that would have thrown it away', () => {
     state.units = state.units.filter((u) => u.id === spy.id || u.owner === 1);
     for (const u of state.units) {
       if (u.owner === 1) {
-        u.x = 28;
-        u.y = 18;
+        moveUnitTo(u, 28, u.y);
+        moveUnitTo(u, u.x, 18);
       }
     }
     checkContacts(state, 1);

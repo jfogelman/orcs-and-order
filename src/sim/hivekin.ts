@@ -4,7 +4,7 @@ import type { BroodBonus, City, GameState, Player, Unit } from '../model/types';
 import { TERRAIN } from '../model/terrain';
 import { unitType } from '../model/units';
 import { arrivalTurnFor, dueNow, latecomers } from './arrivals';
-import { anyUnitAt, contenders, log, makePlayer, playerCities, spawnUnit, unitAt, unitsAt } from './gamestate';
+import { anyUnitAt, contenders, log, makePlayer, playerCities, spawnUnit, tilesChanged, unitAt, unitsAt } from './gamestate';
 import { ensureWilds } from './barbarians';
 import { tileYield } from './city';
 import { fatCrossIndices, idx, inBounds } from '../engine/grid';
@@ -682,6 +682,7 @@ export function tickSuccession(state: GameState, playerId: number): void {
 function growQueen(state: GameState, seat: City, waiting: Unit[]): void {
   const [heir, ...spare] = waiting;
   state.units.splice(state.units.indexOf(heir), 1);
+  tilesChanged();
   spawnUnit(state, seat.owner, 'queen', seat.x, seat.y);
   log(
     state,
@@ -694,6 +695,7 @@ function growQueen(state: GameState, seat: City, waiting: Unit[]): void {
   );
   for (const extra of spare) {
     state.units.splice(state.units.indexOf(extra), 1);
+    tilesChanged();
     const kind = state.players[seat.owner].controller === 'human' ? null : bestBonusFor(state, seat);
     seat.brood = [...(seat.brood ?? []), kind ?? 'pending'];
   }
@@ -736,6 +738,7 @@ function abandonSeat(state: GameState, seat: City): void {
       u.order = 'none';
     } else {
       state.units.splice(state.units.indexOf(u), 1);
+      tilesChanged();
     }
   }
   state.cities.splice(state.cities.indexOf(seat), 1);

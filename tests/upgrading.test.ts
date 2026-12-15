@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createGame, findCity, spawnUnit } from '../src/sim/gamestate';
+import { createGame, findCity, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { foundCity } from '../src/sim/city';
 import { deserialize, serialize } from '../src/persist/save';
 import {
@@ -154,11 +154,11 @@ describe('paying for one already standing', () => {
   it('refuses it in the field, and refuses it without the gold', () => {
     const { state, unitId } = town();
     const orc = state.units.find((u) => u.id === unitId)!;
-    orc.x = 12;
-    orc.y = 12;
+    moveUnitTo(orc, 12, orc.y);
+    moveUnitTo(orc, orc.x, 12);
     expect(upgradeBlocked(state, orc), 'no city of its own').toMatch(/city/i);
-    orc.x = 5;
-    orc.y = 5;
+    moveUnitTo(orc, 5, orc.y);
+    moveUnitTo(orc, orc.x, 5);
     state.players[0].gold = 0;
     expect(upgradeBlocked(state, orc)).toMatch(/gold/i);
     expect(buyUpgrade(state, orc)).toBe(false);

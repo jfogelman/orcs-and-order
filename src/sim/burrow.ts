@@ -4,7 +4,7 @@ import { distance } from '../engine/grid';
 import { unitType } from '../model/units';
 import { TERRAIN } from '../model/terrain';
 import { idx, inBounds } from '../engine/grid';
-import { anyUnitAt, cityAt, log, unitAt } from './gamestate';
+import { anyUnitAt, cityAt, log, moveUnitTo, tilesChanged, unitAt } from './gamestate';
 import { hostile } from './diplomacy';
 import { hasFlag } from './rules';
 import { hiddenFrom } from './unseen';
@@ -229,14 +229,14 @@ export function disturbedBy(state: GameState, mover: Unit): boolean {
   const spot = freeGroundNear(state, below);
   if (!spot) {
     state.units.splice(state.units.indexOf(below), 1);
+    tilesChanged();
     log(state, 'Something was under there. It is still under there.', 'bad', below.owner, undefined, [
       below.x,
       below.y,
     ]);
     return true;
   }
-  below.x = spot[0];
-  below.y = spot[1];
+  moveUnitTo(below, spot[0], spot[1]);
   surface(state, below, true);
   below.moves = 0;
   log(
@@ -332,8 +332,7 @@ export function burrow(state: GameState, unit: Unit, x: number, y: number): bool
   if (burrowBlocked(state, unit) !== null) return false;
   if (!burrowTargets(state, unit).some(([tx, ty]) => tx === x && ty === y)) return false;
   const wasSunk = isSunk(unit);
-  unit.x = x;
-  unit.y = y;
+  moveUnitTo(unit, x, y);
   unit.order = 'none';
   delete unit.sinkMark;
   unit.moves = 0;

@@ -3,7 +3,7 @@ import { idx } from '../src/engine/grid';
 import type { City, GameState } from '../src/model/types';
 import { AI_TUNING, runAiTurn } from '../src/ai/ai';
 import { runRaiders } from '../src/sim/barbarians';
-import { barbarianOf, createGame, spawnUnit } from '../src/sim/gamestate';
+import { barbarianOf, createGame, moveUnitTo, spawnUnit } from '../src/sim/gamestate';
 import { PILLAGE, canPillage, hasRoad, pillage } from '../src/sim/roads';
 import { tradeLinks, updateTradeLinks } from '../src/sim/trade';
 
@@ -98,8 +98,8 @@ describe('tearing up a road', () => {
     // A city counts as a road for movement and trade, and is not one: wrecking a
     // city is sacking it, which is section 95 and a different rule.
     const inTown = spawnUnit(state, 1, 'footman', cities[0].x, cities[0].y + 1, false);
-    inTown.x = cities[0].x;
-    inTown.y = cities[0].y;
+    moveUnitTo(inTown, cities[0].x, inTown.y);
+    moveUnitTo(inTown, inTown.x, cities[0].y);
     expect(canPillage(state, inTown).ok).toBe(false);
   });
 

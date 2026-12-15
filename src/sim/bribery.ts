@@ -5,7 +5,7 @@ import { capitalOf, unitsInCity } from './city';
 import { adjustStanding, noteCityTaken } from './diplomacy';
 import { uncover } from './disguise';
 import { hasFlag } from './rules';
-import { cityAt, log, recomputeVisibility, unitAt, withRng } from './gamestate';
+import { cityAt, log, moveUnitTo, recomputeVisibility, unitAt, withRng } from './gamestate';
 import { costFnFor } from './movement';
 import { SPY, SPY_ACTIONS, SPY_TRACE, bareExposure, canReach } from './spying';
 import { talkingAlready } from './unrest';
@@ -313,8 +313,7 @@ function turnOut(state: GameState, unit: Unit, city: City): 'home' | 'gate' | 's
     }
   }
   if (best) {
-    unit.x = best.x;
-    unit.y = best.y;
+    moveUnitTo(unit, best.x, best.y);
     unit.moves = 0;
     unit.order = 'none';
     unit.goto = null;
@@ -334,8 +333,7 @@ function turnOut(state: GameState, unit: Unit, city: City): 'home' | 'gate' | 's
     if (step === null || !Number.isFinite(step)) continue;
     if (unitAt(state, x, y)) continue;
     if (cityAt(state, x, y)) continue;
-    unit.x = x;
-    unit.y = y;
+    moveUnitTo(unit, x, y);
     unit.moves = 0;
     unit.order = 'none';
     unit.goto = null;

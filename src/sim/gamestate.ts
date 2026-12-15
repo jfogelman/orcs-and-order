@@ -63,29 +63,165 @@ export interface NewGameOptions {
 // ------------------------------------------------------------- accessors
 
 /**
- * Section 207: what the tile lookups cost.
+ * Section 207: what the tile lookups cost, and the index behind them.
  *
- * Every lookup below walks the whole unit list to answer a question about one
- * square. That is the shape of an N+1: work done per item that could be done
- * once. There were 35 of these open-coded around the simulation and this
- * helper already existed, so the first job was routing them through it -- an
- * index from tile to units can only be added at a seam everybody uses.
+ * Every lookup here answers a question about one square. Without an index it
+ * answers by walking the whole unit list, which is the shape of an N+1: work
+ * done per item that could be done once. There were 35 of these open-coded
+ * around the simulation and this helper already existed, so the first job was
+ * routing them through it -- an index from tile to units can only be added at
+ * a seam everybody uses.
  *
  * `calls` is how many lookups were asked for, `visited` how many units were
  * actually compared (a `find` stops at the first hit, a `filter` never stops),
  * and `units` the size of the list each time, so the mean board is
- * `units / calls`. **An index would take `visited` down to roughly `calls`, so
+ * `units / calls`. **An index takes `visited` down to roughly `calls`, so
  * `visited - calls` is what it is worth.** Counted rather than reasoned about,
  * because the arithmetic for "how much is this costing" is exactly the kind
  * that reads convincingly and comes out wrong.
+ *
+ * `hits` and `hitDepth` are the scan's own answer to a question the first
+ * probe could only guess at. A mean depth of four fifths of the list implied
+ * that most calls were finding nothing and paying the whole array -- but only
+ * under an assumption about where hits sit. `hits / calls` measures it.
+ *
+ * `rebuilds` and `rebuilt` are the index's cost: how many times it was built
+ * and how many units were walked doing it. An index that is rebuilt on every
+ * lookup is slower than no index at all, and these two columns are how that
+ * shows up rather than being argued about.
  */
-export const TILE_TRACE = { calls: 0, visited: 0, units: 0 };
+export const TILE_TRACE = {
+  calls: 0,
+  visited: 0,
+  units: 0,
+  hits: 0,
+  hitDepth: 0,
+  rebuilds: 0,
+  rebuilt: 0,
+};
 
 /** Zero the counters, for a probe that wants one game at a time. */
 export function resetTileTrace(): void {
   TILE_TRACE.calls = 0;
   TILE_TRACE.visited = 0;
   TILE_TRACE.units = 0;
+  TILE_TRACE.hits = 0;
+  TILE_TRACE.hitDepth = 0;
+  TILE_TRACE.rebuilds = 0;
+  TILE_TRACE.rebuilt = 0;
+}
+
+/**
+ * The index, and whether to check it against the thing it replaces.
+ *
+ * `enabled` off restores the linear scan exactly, which is what makes the A/B
+ * possible: the same seeds, the same process, one flag apart. It is also the
+ * only path that can fill in `visited`, `hits` and `hitDepth`, since an index
+ * does not compare units to find them.
+ *
+ * `verify` answers every lookup **both ways** and throws if they disagree. It
+ * is how a missed invalidation gets caught, and it is on in the suite rather
+ * than in a run anybody pays for.
+ */
+export const TILE_INDEX = { enabled: true, verify: false };
+
+/**
+ * Bumped by every write that could move a unit between squares, or add or
+ * remove one. A cached index is valid only while this has not moved.
+ *
+ * It is one counter for all states rather than one per state. A game that
+ * nobody is touching then rebuilds its index on the next lookup for a change
+ * made in a different game, which is wasteful and never wrong -- and the
+ * alternative, a stamp per state, is one more thing a new write site can
+ * forget. Only one game is ever being stepped.
+ */
+let generation = 0;
+
+/**
+ * Tell the index that the board changed.
+ *
+ * Call it after any write to `state.units`, and use `moveUnitTo` rather than
+ * assigning `x` and `y` by hand. **A write that forgets this hands out stale
+ * answers, silently** -- which is what `TILE_INDEX.verify` and
+ * `tests/tileIndex.test.ts` exist to catch, since no type can.
+ */
+export function tilesChanged(): void {
+  generation++;
+}
+
+/** Move a unit to a square, and tell the index. */
+export function moveUnitTo(u: Unit, x: number, y: number): void {
+  u.x = x;
+  u.y = y;
+  generation++;
+}
+
+type TileIndex = { gen: number; arr: Unit[]; at: Map<number, Unit[]> };
+
+const INDEX = new WeakMap<GameState, TileIndex>();
+
+/**
+ * One number per square. The stride is a fixed 4096 rather than the map's own
+ * width, so the key cannot collide whatever the map is; `rebuild` asserts the
+ * bound instead of every lookup paying to check it.
+ */
+function tileKey(x: number, y: number): number {
+  return y * 4096 + x;
+}
+
+/**
+ * Tile to units, in the order the unit list holds them.
+ *
+ * Built by walking `state.units` forwards and pushing, so each square's list
+ * is in list order. That is what makes the index a drop-in: `unitAt` returned
+ * the *first* match in list order and still does.
+ */
+function indexFor(state: GameState): Map<number, Unit[]> {
+  const got = INDEX.get(state);
+  // Two checks, because they catch different things. `gen` catches a write
+  // through `moveUnitTo` or a splice into the list that is already there.
+  // `arr` catches the whole list being swapped for another one -- which no
+  // rule in `src/` does and twenty-odd tests do, with
+  // `state.units = state.units.filter(...)`. A reference compare is cheap
+  // enough to pay on every lookup and it means that shape cannot go stale.
+  if (got !== undefined && got.gen === generation && got.arr === state.units) {
+    return got.at;
+  }
+  const at = new Map<number, Unit[]>();
+  for (const u of state.units) {
+    if (u.x < 0 || u.x >= 4096 || u.y < 0 || u.y >= 4096) {
+      throw new Error(`unit ${u.id} is at ${u.x},${u.y}, outside the index`);
+    }
+    const key = tileKey(u.x, u.y);
+    const list = at.get(key);
+    if (list === undefined) at.set(key, [u]);
+    else list.push(u);
+  }
+  INDEX.set(state, { gen: generation, arr: state.units, at });
+  TILE_TRACE.rebuilds++;
+  TILE_TRACE.rebuilt += state.units.length;
+  return at;
+}
+
+/** The scan the index replaces. Kept whole, because the A/B needs it. */
+function scanForUnitAt(
+  state: GameState,
+  x: number,
+  y: number,
+  also?: (u: Unit) => boolean,
+): Unit | undefined {
+  let seen = 0;
+  for (const u of state.units) {
+    seen++;
+    if (u.x === x && u.y === y && (also === undefined || also(u))) {
+      TILE_TRACE.visited += seen;
+      TILE_TRACE.hits++;
+      TILE_TRACE.hitDepth += seen;
+      return u;
+    }
+  }
+  TILE_TRACE.visited += seen;
+  return undefined;
 }
 
 /**
@@ -104,16 +240,25 @@ export function unitAt(
 ): Unit | undefined {
   TILE_TRACE.calls++;
   TILE_TRACE.units += state.units.length;
-  let seen = 0;
-  for (const u of state.units) {
-    seen++;
-    if (u.x === x && u.y === y && (also === undefined || also(u))) {
-      TILE_TRACE.visited += seen;
-      return u;
+  if (!TILE_INDEX.enabled) return scanForUnitAt(state, x, y, also);
+  const list = indexFor(state).get(tileKey(x, y));
+  const found =
+    list === undefined
+      ? undefined
+      : also === undefined
+        ? list[0]
+        : list.find(also);
+  if (TILE_INDEX.verify) {
+    const want = scanByHand(state, x, y, also);
+    if (found !== want) {
+      throw new Error(
+        `tile index disagrees at ${x},${y}: index says ${found?.id ?? 'nobody'}, ` +
+          `the list says ${want?.id ?? 'nobody'}`,
+      );
     }
   }
-  TILE_TRACE.visited += seen;
-  return undefined;
+  if (found !== undefined) TILE_TRACE.hits++;
+  return found;
 }
 
 /** Whether anybody (that `also` accepts) is standing on a tile. */
@@ -135,10 +280,47 @@ export function unitsAt(
 ): Unit[] {
   TILE_TRACE.calls++;
   TILE_TRACE.units += state.units.length;
-  TILE_TRACE.visited += state.units.length;
-  return state.units.filter(
-    (u) => u.x === x && u.y === y && (also === undefined || also(u)),
-  );
+  if (!TILE_INDEX.enabled) {
+    TILE_TRACE.visited += state.units.length;
+    const all = state.units.filter(
+      (u) => u.x === x && u.y === y && (also === undefined || also(u)),
+    );
+    if (all.length > 0) TILE_TRACE.hits++;
+    return all;
+  }
+  const list = indexFor(state).get(tileKey(x, y));
+  // A fresh array either way: callers sort and splice what they get back.
+  const all =
+    list === undefined ? [] : also === undefined ? list.slice() : list.filter(also);
+  if (TILE_INDEX.verify) {
+    const want = state.units.filter(
+      (u) => u.x === x && u.y === y && (also === undefined || also(u)),
+    );
+    const same =
+      all.length === want.length && all.every((u, i) => u === want[i]);
+    if (!same) {
+      throw new Error(
+        `tile index disagrees at ${x},${y}: index says ` +
+          `[${all.map((u) => u.id).join(',')}], the list says ` +
+          `[${want.map((u) => u.id).join(',')}]`,
+      );
+    }
+  }
+  if (all.length > 0) TILE_TRACE.hits++;
+  return all;
+}
+
+/** The scan again, without touching the counters -- for `verify` only. */
+function scanByHand(
+  state: GameState,
+  x: number,
+  y: number,
+  also?: (u: Unit) => boolean,
+): Unit | undefined {
+  for (const u of state.units) {
+    if (u.x === x && u.y === y && (also === undefined || also(u))) return u;
+  }
+  return undefined;
 }
 
 
@@ -278,6 +460,7 @@ export function spawnUnit(
     disarmed: false,
   };
   state.units.push(u);
+  tilesChanged();
   return u;
 }
 

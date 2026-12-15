@@ -19,14 +19,7 @@ import {
 import { ADVISORS, advisorConcern, crises } from '../src/model/advisors';
 import type { Situation } from '../src/model/advisors';
 import { assignWorkers } from '../src/sim/city';
-import {
-  barbarianOf,
-  contenders,
-  createGame,
-  playerUnits,
-  recomputeVisibility,
-  spawnUnit,
-} from '../src/sim/gamestate';
+import { barbarianOf, contenders, createGame, moveUnitTo, playerUnits, recomputeVisibility, spawnUnit } from '../src/sim/gamestate';
 import { endPlayerTurn, isOver, playerScore } from '../src/sim/turn';
 
 function game(over: { barbarians?: boolean; turn?: number } = {}): GameState {
@@ -229,15 +222,15 @@ describe('spotting raiders, which is a different thing from them existing', () =
     sight(state, 0);
     const raider = playerUnits(state, barbarianOf(state)!.id)[0];
 
-    raider.x = 20;
-    raider.y = 14;
+    moveUnitTo(raider, 20, raider.y);
+    moveUnitTo(raider, raider.x, 14);
     recomputeVisibility(state, 0);
     reportSightings(state, 0);
     expect(sightings(state, 0), 'walking off is not a sighting').toHaveLength(1);
 
     const me = playerUnits(state, 0)[0] ?? state.cities.find((c) => c.owner === 0)!;
-    raider.x = me.x + 1;
-    raider.y = me.y;
+    moveUnitTo(raider, me.x + 1, raider.y);
+    moveUnitTo(raider, raider.x, me.y);
     recomputeVisibility(state, 0);
     reportSightings(state, 0);
     expect(sightings(state, 0), 'coming back is a second sighting').toHaveLength(2);
@@ -256,8 +249,8 @@ describe('spotting raiders, which is a different thing from them existing', () =
     const state = game();
     sight(state, 0);
     const raider = playerUnits(state, barbarianOf(state)!.id)[0];
-    raider.x = 20;
-    raider.y = 14;
+    moveUnitTo(raider, 20, raider.y);
+    moveUnitTo(raider, raider.x, 14);
     recomputeVisibility(state, 0);
     reportSightings(state, 0);
     expect(state.players[0].sightedRaiders).toEqual([]);
