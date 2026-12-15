@@ -21687,6 +21687,91 @@ and towns read *against us* are where it would show.
 A fall in the latecomers' towns-read or a rise in their losses, with the big
 two unmoved, is this risk landing -- and it would not show in `wins` at all.
 
+### The run: 324 games, 105.8 minutes, and the canary passed on all 108
+
+`sweep-results/2026-12-15T04-01-24-918Z.txt`. The harness said "about 97
+minutes (58-126)"; it took 105.8, inside the band.
+
+**The canary passed on every one of arm 1's 108 games, not the six bases.**
+203's run used the same 18 seeds a base, so the comparison is the whole arm:
+every column of every `as shipped` row is identical, the one header change
+being 203's `agentsLost` renamed to `spyLost`. 207's seam and 206b's prose
+changed nothing the simulation can see, and the default really is inert.
+
+### The registered reads, in the order they were registered
+
+**1. Reads, the agent's job. Confirmed, on both sets, and not small.**
+
+| arm | reads, tuned | reads, held-out | delta a game (t) |
+|---|---|---|---|
+| `as shipped` | 793 | 704 | -- |
+| `two abroad` | 1,195 (+51%) | 1,132 (+61%) | +7.4 (5.4) / +7.9 (5.5) |
+| `three abroad` | 1,387 (+75%) | 1,240 (+76%) | +11.0 (7.4) / +9.9 (5.1) |
+
+Paired by seed, two abroad raises reads in 41 of 54 tuned games and 40 of 54
+held-out. The smoke's +84%/+130% was the right sign and too large, which is
+what an 18-game read of a long-tailed column usually is.
+
+**2. What the fall in finds costs: nothing that has a column.** Sweeps fall
+from 124,533 to 62,276 to 35,232 across the two sets pooled -- two thirds gone
+-- and finds fall with them, 247 to 198 to 118. Works `wrecked` does not move
+on either set at either setting (|t| <= 1.9, and the two sets disagree on which
+arm is higher). This was registered as a result rather than a null, and it is
+the result: **the home watch was spending 504 sweeps a find, and removing two
+thirds of it cost nothing measurable.** 199 had already measured 482 real
+sweeps that caught nobody; this is that finding at 324 games.
+
+**2b. Agents lost. Rises, as registered, on both sets.** +1.31 and +0.98 a
+game at two abroad (t = 3.8, 2.3), +1.65 and +1.57 at three (t = 4.1, 3.5).
+The exchange rate is close to flat: 5.6, 5.6, 6.0 reads an agent lost on
+tuned; 5.1, 5.9, 5.5 on held-out. Reach is bought at a constant price rather
+than a rising or falling one.
+
+**3. Towns read is read 1** -- `reads` is the column, and it is global. There
+is no per-side reads column, which is why the per-faction half of the risk
+below cannot be read at all.
+
+**4. The sinks. Towns bought does not move, and soldiers turned has no
+column.** Pooled over all five sides: 0.94 a game shipped, 0.83 at two, 0.91
+at three on tuned; 0.80, 1.00, 0.98 on held-out. Paired, every |t| < 1. Banked
+gold falls on held-out (-369 and -389, t = -3.1 and -2.8) and does not move on
+tuned, so by the two-sets rule that is not a finding.
+
+**This is a clean negative for 154's item 1.** More agents abroad is the most
+direct test of the gold sink available, and the sink does not respond to it.
+Whatever is stopping the hoard being spent, it is not a shortage of agents in
+position to spend it.
+
+And `soldiers turned` was registered as half of read 4 with **no column in the
+harness to answer it**. The note from 180 says to grep `sweep.ts` before paying
+for the run. I did not, and the run cannot answer half of its own fourth read.
+
+**5. Wins. Nothing.** Pooled over both sets, 108 games an arm: Kingdom 30 /
+28 / 33, Hive 31 / 30 / 29, Unbound 10 / 13 / 9, Horde 4 / 9 / 6, Wandering
+2 / 1 / 0. The Horde's 4 to 9 is the largest swing and it is not monotone --
+Fisher p = 0.25. Games decided: 77 / 81 / 77.
+
+### The risk did not land
+
+It was that the lever disarms the small sides' home ground hardest. It does
+not: `agentsGone` rises for all five sides and roughly in proportion -- Horde
+1.5x and 1.8x, Kingdom 1.8x and 2.3x, Hive 1.3x and 1.4x, Wandering 1.8x and
+2.1x, Unbound 1.5x and 2.2x at two and three abroad. Peak `agents` barely
+moves anywhere. The asymmetry I expected would have shown as the latecomers'
+losses rising while the big two held, and the opposite of that is closer to
+what happened: the two biggest fielders lost the most.
+
+### What this leaves
+
+The lever does what the corrected reading said and buys nothing at outcome
+level. `abroad: 2` is a behaviour change, not a balance change: half again as
+many towns read, one more agent lost a game, two thirds fewer sweeps, wins and
+sinks flat. Whether that ships is a taste question about what agents should be
+seen doing, not a balance one, and it goes to Jeremy.
+
+`abroad: 3` adds a further 24 points of reads over two for another half an
+agent a game and halves finds again. Diminishing, and the arm to drop.
+
 ## 206b. The writing linter, and who keeps which beat
 
 `gwl lint orcs-and-order` scored the game's player-facing text at **1.12
