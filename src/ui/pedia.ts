@@ -811,7 +811,7 @@ export const HIVE_RULES = topicPane(
       body: `
   <p class="flavor">The Queen sits in the first Hive and never
   leaves it. That Hive <em>makes nothing at all</em> while she is not in it &mdash;
-  production there is a thing she is doing, not a thing it is doing.</p>`,
+  the work was always hers, and it leaves when she does.</p>`,
     },
     {
       title: 'Losing her is not the end, but it is a clock',
@@ -823,7 +823,7 @@ export const HIVE_RULES = topicPane(
   instructions and starts wandering about on its own.</p>
   <p class="flavor"><strong>Spare Princesses are not wasted.</strong> Any others waiting when a new
   Queen is grown become part of that Hive instead, as shields, calm, study or coin
-  &mdash; and <em>which</em> is decided then, not when they were built.</p>`,
+  &mdash; and <em>which</em> is settled at that moment, whatever they were built for.</p>`,
     },
     {
       title: 'A Burrower-caste goes under the ground',
@@ -1351,7 +1351,7 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
           <em>${RISK_BANDS[RISK_BANDS.length - 1].label}</em> &mdash; and the words are
           read off the real odds rather than written on by hand, so they cannot drift
           from the rules. The figure quoted is the chance the order ends with your agent
-          uncovered, not the chance it fails: those are two different rolls, and failing
+          uncovered. Whether it works at all is a separate roll, and failing
           quietly costs you a turn and nothing else.
         </p>
         <p class="flavor">
