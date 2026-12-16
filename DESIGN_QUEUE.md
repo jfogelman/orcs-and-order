@@ -22538,3 +22538,63 @@ that the agent is worthless, because every one of those nulls was measured on
 agents that had already failed to find work. The honest next question is what
 share of an agent's whole career -- not of its idle turns -- is spent on
 anything at all, and 196's census already answers it for the agents abroad.
+
+### The whole career, which turns out to be the question
+
+Three nulls in a row said the destination of an idle turn does not matter. The
+next question was what share of an agent's *whole* career is spent on anything,
+and 196's census already holds it -- no new run needed, only the arithmetic
+nobody had done. Splitting the census three ways: a **rung fired** (wrecked,
+bought, turned, incited, asked, read), **walked**, or **wasted** (stuck, or
+nowhere to go).
+
+| arm | acted | walked | wasted | reads alone |
+|---|---|---|---|---|
+| tuned, filter only | 14.0% | 48.6% | 37.4% | 4.7% |
+| tuned, crosses | 18.4% | 59.6% | 22.0% | 6.0% |
+| held-out, filter only | 19.0% | 64.6% | 16.4% | 6.6% |
+| held-out, crosses | 20.2% | 69.1% | 10.7% | 7.0% |
+
+**An agent abroad does something on one turn in five at best.** And the bulk of
+the rest is not the idleness three sections have now attacked -- it is
+**walking, at half to two thirds of a career**.
+
+#### Ten turns of walking a town read, and it agrees everywhere
+
+| | walked ÷ reads |
+|---|---|
+| tuned, filter only | 10.3 |
+| tuned, crosses | 9.9 |
+| held-out, filter only | 9.7 |
+| held-out, crosses | 9.9 |
+
+**Four arms, two seed sets, two different rules, and the ratio does not move.**
+That is the first figure in this whole arc that agrees across the seed sets,
+and it survives a rule that halves the idle share and puts 108 agents on
+foreign soil -- which is itself the explanation of why 209 landed agents and
+changed nothing. Crossing moves an agent from the waste column to the walking
+column. The walking column is where a career already went.
+
+#### What it argues, and what it does not
+
+198's option 3 was "do not build the agent", on the premise that an agent with
+nothing reachable is hammers wasted. The census says the premise is wrong in
+its particulars: the agent is not idle, it is **in transit**, and a shorter
+walk rather than a smaller establishment is what ten-turns-a-read points at.
+The levers that set that distance already exist and have never been moved
+together -- `SPY.travelWeight` (1.5), which prices distance against staleness
+in `worth()`, and `SPY.remembers` (12), which decides how often a town is worth
+revisiting at all.
+
+**This is not a finding about the agent's value**, and nothing here should be
+read as one. Every figure in the table is a *share*, and a share says nothing
+about whether the acting fifth is worth the establishment. 183 priced the
+agents in gold and 206 priced their coverage; what has never been measured is
+an arm with fewer agents and the gold spent elsewhere, which is option 3 done
+properly rather than as an inference from these percentages.
+
+**And the census only sees agents abroad** -- up to `SPY.abroad` of them a
+side. The majority stay home and sweep, and their career has never been
+counted at all. A claim about "an agent's career" from this table is a claim
+about the two that went out, which is the denominator 196 built and 203's
+census-share mistake is a reminder to say out loud.
