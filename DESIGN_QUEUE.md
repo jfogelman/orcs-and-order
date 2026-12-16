@@ -22258,13 +22258,33 @@ Both the share and the count rose. Pooled, `comesHome` now hands
 **4,155 sweeps** to agents standing on their own ground, up from 1,961, and
 they catch **nobody** on either seed set.
 
-**At the last measured per-sweep find rate -- 0.21%, section 201 -- that is
-8.7 expected catches and P(zero) about 0.0002.** The rate is the weak link in
-that sentence and it is itself dated: see [[a-report-on-disk-is-dated]], which
-exists because this very arithmetic was once quoted off a file twelve commits
-stale. Refreshing it costs one `npm run spyprobe`. What does not depend on the
-rate is the direction: the destination got twice as much traffic and returned
-the same zero.
+### The rate, refreshed rather than quoted
+
+Section 201's per-sweep find rate was the weak link, and it was itself dated:
+see [[a-report-on-disk-is-dated]], which exists because this very arithmetic
+was once quoted off a file twelve commits stale. So `npm run spyprobe` was
+re-run, 24 games, rather than its old report believed.
+
+| | 201's report | refreshed at 208 |
+|---|---|---|
+| sweeps | 27,119 | **13,950** |
+| found by searching | 57 | 48 |
+| **per-sweep rate** | 0.2102% | **0.3441%** |
+| towns read | 307 | **503** |
+| agents caught | 50 | 80 |
+| reads attempted | 409 | 664 |
+
+**The rate went up, so the zero got harder to explain.** At 0.3441% the 4,155
+idle sweeps expect **14.3 catches**, P(zero) = **6e-7**; at the low end of the
+rate's own 95% interval (0.2469%) it is 10.3 and **3.5e-5**. The earlier
+figure off 201's report, 8.7 and 0.0002, was the conservative one.
+
+**And the refresh replicates 206 on an instrument 206 never used.** Sweeps
+halved while finds held, which is the home watch emptying out; and towns read
+went 307 to 503, **+64%**, against the +51% and +61% the 324-game sweep
+measured on its two seed sets. Two instruments, one answer. It also says
+*which* sweeps 206 removed: the per-sweep rate rising by two thirds means what
+it took out was the worthless end.
 
 **And the mechanism was already confirmed at scale.** Section 206 cut home
 sweeps by two thirds across 324 games and `works wrecked` did not move on

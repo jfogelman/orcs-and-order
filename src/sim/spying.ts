@@ -336,8 +336,10 @@ export const SPY = {
    * 199 gave them to `watchOurOwnGround` and they caught nobody: 1,961 sweeps,
    * 0 finds, both seed sets. Section 208 re-ran it at `SPY.abroad: 2`, where
    * the waste is larger -- **3,105 idle turns on tuned (34%) and 1,052 on
-   * held-out (12%), 4,155 sweeps between them, still 0 finds.** At section
-   * 201's per-sweep rate that is P(zero) about 0.0002.
+   * held-out (12%), 4,155 sweeps between them, still 0 finds.** 208 refreshed
+   * the per-sweep find rate rather than quoting 201's -- 48 finds over 13,950
+   * sweeps, **0.344%** -- so those 4,155 expect **14.3 catches** and P(zero)
+   * is **6e-7**, or 3.5e-5 at the low end of the rate's own interval.
    *
    * The mechanism is in what chose the ground: these turns happen where the
    * agent fell back *because it could reach no foreign town*, which is the
