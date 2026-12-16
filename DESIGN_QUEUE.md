@@ -22318,3 +22318,114 @@ turns are there to be spent.
 
 Each of these was a sentence asserting a fact the program could have read.
 That is the same defect as the lever comments above, in a different file.
+
+## 209. The agent gets on a boat
+
+Section 198's option 2, deferred by 199 and left standing by 208. 199 wrote the
+condition for choosing it: "if the agent is better at home than it was at the
+coast, option 3 gets harder to argue, and if it is no better, option 2 is the
+one left." It is no better at home. 4,155 idle sweeps across 199 and 208 caught
+nobody.
+
+### It is not the naval rewrite the queue called it
+
+198 wrote "this is the fix that makes the agent *good*, and it is a long way
+from one line." The first half is the claim worth testing. The second was
+wrong, and reading the code rather than the note is what shows it:
+
+- **`seekPassage`** (`ai/naval.ts:250`) already does the whole job. It flags
+  `wantsPassage`, walks the unit to the nearest carrier with room, boards it
+  when alongside, and returns false only when no hull exists anywhere.
+- **`passageWanted`** already reports that flag to `shipToBuild`, so asking is
+  what puts a carrier in a yard.
+- **`canBoard`** already admits an agent: a ground unit that does not fly.
+- **`actShip`** already sails and unloads, and `board()` takes the passenger off
+  the map, so `actSpy` never runs for one in transit. No interference.
+
+So the section is a branch that calls what exists, about twenty lines, and the
+long way from one line was the *instrument*, not the rule.
+
+### The rule
+
+In the `turnNoTarget` branch of `actSpy`, before the home watch:
+
+```
+if (SPY.crosses && NAVAL.enabled && crossingWanted(state, unit)) { ... }
+```
+
+`crossingWanted` is a `some()` and deliberately not a sort. **The agent does
+not choose where to sail**, because it does not choose where the carrier goes
+-- `actShip` picks the voyage for its own reasons and the agent is a passenger
+of opportunity. The only question is whether any foreign landmass holds news
+old enough to be worth the fare.
+
+**`SPY.crossStaleness`, default 2.** A multiple of `SPY.remembers` rather than
+a second scale. A crossing spends a carrier's turns and a yard's hammers as
+well as the agent's, none of which are the agent's to spend, so the bar is
+twice the walking one. The tests pin the window this lives in: fresher than
+`remembers` and the errand gate sends the agent sweeping before this branch is
+reached at all, so the lever only has an effect between `remembers` and
+`remembers * crossStaleness`.
+
+**Requires `reachableWants`.** That is the point rather than an awkwardness:
+198 said its filter "should ship as part of whichever of the three above is
+built, or not at all", and this is the one being built. Without the filter the
+stalest town in the world wins the sort from across an ocean and every agent
+queues for a hull on turn one -- 198's pathology with a boat bolted on.
+
+**One at a time, copied from the settler branch at `ai.ts:2345`.** And honestly
+labelled: `wantsPassage` is cleared at the top of every AI turn and each unit
+asks again, so this is "whoever asked first this turn" and not a standing
+priority. The settler branch has exactly the same property. A test pins the
+consequence: two agents beside a hull both board, because boarding clears the
+flag and a raft takes three -- what the rule stops is two agents *waiting* for
+one hull, which is one travelling and one standing still.
+
+### The instrument, which is the part that took the work
+
+Four counters on the branch, because it has four outcomes and three of them
+look identical from outside: `crossAsked`, `crossWaited`, `crossNoHull`,
+`crossYielded`. The report asserts they partition.
+
+`crossLanded` is counted in `ai/naval.ts` at the unload, as a *difference*
+across `unloadAll` rather than from its return, because a passenger with
+nowhere to step stays aboard and that is the case the counter has to be able to
+miss. It lives there and not in `ships.ts` because `ships.ts` cannot import
+`spying.ts` without closing the cycle `combat.ts` already opens -- the same
+constraint `detection.ts` was built around at 204.
+
+**And a ships column, which nothing in the harness had.** `NAVAL_TRACE`
+counts hulls `shipToBuild` asks for, and the subset asked for with somebody
+waiting on a shore. Neither the sweep nor the probe could see a hull before
+this, and the bill for this lever is paid in hammers. **Fourth instance of
+[[pre-registered-read-needs-a-column]], and the first one caught before the
+run rather than after it.**
+
+### Pre-registered, in order
+
+1. **`crossLanded`.** Does anybody arrive? This is the whole section. 199's
+   mistake was reading a destination without reading whether anybody got there.
+2. **`crossAsked` against `crossLanded`.** Turns spent asking per agent landed.
+   A large ratio is an agent that lives on a beach, which is worse than the
+   standing still it replaced.
+3. **Hulls, arm against arm.** The cost. Settlers ask for carriers too, so only
+   the difference between arms is attributable.
+4. **`read a town`** in the census, and the per-side reads. The work it is for.
+5. Only then a sweep, and only if 1 and 4 both move.
+
+### Three-game smoke, before anything is paid for
+
+107 asked, 54 waited, 0 no-hull, 53 yielded -- which partitions. **3 agents put
+ashore**, so the mechanism does fire end to end. Two things already visible and
+both want the real run before they are believed: **half of all asks are
+yields**, which is `SPY.abroad: 2` putting two agents on the same shore, and
+**36 asked turns per landing**, which is the ratio read 2 exists to judge.
+
+### The risk, written down first
+
+**An agent in a hold is an agent not reading anything**, and the crossing is
+ten to twenty turns of its life plus the wait on the shore. If `reads` does not
+rise, this is 198's expensive lie in a new place -- turns converted from
+standing still into sailing, which looks busier and is not better. `landed`
+without `reads` is exactly that, and is the result this section should be
+read as failing on.

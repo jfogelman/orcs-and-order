@@ -7,6 +7,7 @@ import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
 import { HIVEKIN } from '../src/sim/hivekin';
+import { NAVAL_TRACE } from '../src/ai/naval';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
 import type { GameState } from '../src/model/types';
@@ -217,7 +218,7 @@ describe('agents', () => {
      */
     const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0, watchSwept: 0, watchFound: 0 };
     /** Section 209: the crossing branch, which is also an overlay on `turnNoTarget`. */
-    const sea = { asked: 0, waited: 0, noHull: 0, yielded: 0, landed: 0 };
+    const sea = { asked: 0, waited: 0, noHull: 0, yielded: 0, landed: 0, hulls: 0, hullsForPassage: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -240,6 +241,11 @@ describe('agents', () => {
       // `spyprobe` zeroes it generically too.
       const counters = SPY_TRACE as unknown as Record<string, number>;
       for (const k of Object.keys(counters)) counters[k] = 0;
+      // Section 209's hull counter, by the same rule and for the same reason:
+      // a module global nothing resets grows down the run and the last game
+      // looks like a finding.
+      NAVAL_TRACE.carriersChosen = 0;
+      NAVAL_TRACE.carriersForPassage = 0;
       // Instrument state, keyed by unit id, so it must not cross games.
       resetSpyWants();
 
@@ -341,6 +347,8 @@ describe('agents', () => {
       sea.noHull += SPY_TRACE.crossNoHull;
       sea.yielded += SPY_TRACE.crossYielded;
       sea.landed += SPY_TRACE.crossLanded;
+      sea.hulls += NAVAL_TRACE.carriersChosen;
+      sea.hullsForPassage += NAVAL_TRACE.carriersForPassage;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -566,6 +574,16 @@ describe('agents', () => {
     out.push(`| — walked to a hull, or stood by for one | ${sea.waited} | ${seaShare(sea.waited)} |`);
     out.push(`| — asked, but no hull is built yet | ${sea.noHull} | ${seaShare(sea.noHull)} |`);
     out.push(`| — stood down for a settler or another agent | ${sea.yielded} | ${seaShare(sea.yielded)} |`);
+    out.push('');
+    out.push('');
+    out.push(
+      `**Hulls the yards were asked for: ${sea.hulls}, of which ${sea.hullsForPassage} ` +
+        'with somebody waiting on a shore.** This is the bill, and read it arm ' +
+        'against arm rather than on its own -- settlers and a blind coastline ' +
+        'ask for carriers too, and an agent cannot be told from a settler in ' +
+        'this number. A rise between arms is what the lever cost in hammers, ' +
+        'at 35 to 40 shields a hull.',
+    );
     out.push('');
     out.push(
       `**Put ashore on another landmass: ${sea.landed}.** That is the number ` +

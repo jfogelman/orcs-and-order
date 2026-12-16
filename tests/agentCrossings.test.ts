@@ -21,14 +21,14 @@ import { NAVAL, actShip } from '../src/ai/naval';
 import { SPY, SPY_TRACE, lastReading, readCity, resetSpyWants } from '../src/sim/spying';
 import { idx } from '../src/engine/grid';
 import { unitType } from '../src/model/units';
-import type { GameState, Unit } from '../src/model/types';
+import type { City, GameState, Unit } from '../src/model/types';
 
 /**
  * Our ground on the left, a rival town on an island on the right, deep water
  * between. Nothing of theirs on our side, so the on-foot list is empty by
  * construction and the crossing branch is the only one that can fire.
  */
-function island(): { state: GameState; spy: Unit; town: { id: number; x: number; y: number } } {
+function island(): { state: GameState; spy: Unit; town: City } {
   const state = createGame({ seed: 23, width: 40, height: 24, barbarians: false });
   state.terrain.fill('grass');
   state.units.length = 0;

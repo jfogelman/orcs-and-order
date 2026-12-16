@@ -10,6 +10,17 @@ import { canBoard, isCoastal, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
 
 /**
+ * Section 209: what the yards were asked for, because nothing counted it.
+ *
+ * `carriersChosen` is every time `shipToBuild` returns a hull; the `-ForPassage`
+ * half is the subset where somebody was actually waiting on a shore, which is
+ * the only route an agent can reach this decision by. Not a per-side record --
+ * the question is what a lever costs an empire in hammers, and arm against arm
+ * answers that with one number.
+ */
+export const NAVAL_TRACE = { carriersChosen: 0, carriersForPassage: 0 };
+
+/**
  * The AI at sea.
  *
  * Deliberately a thin layer over the land AI rather than a second brain. A land
@@ -652,7 +663,18 @@ export function shipToBuild(
   if (carrier && (waiting > 0 || lost || blind)) {
     const want = Math.min(NAVAL.maxCarriers, Math.max(1, Math.ceil(waiting / carrier.carries)));
     const have = carriers(state, city.owner).length + building((t) => t.carries > 0);
-    if (have < want) return { kind: 'unit', id: carrier.id };
+    if (have < want) {
+      // Section 209: the lever's bill, which nothing else in the harness could
+      // read. An agent asking for passage raises `waiting`, so it can put a
+      // hull in a yard -- and a hull is 35 to 40 shields that did not go into
+      // a garrison. The sweep and the probe both had **no ships column at
+      // all**, which is the fourth time a pre-registered read has gone looking
+      // for one; see `a-pre-registered-read-needs-a-column`. Caught before the
+      // run this time rather than after it.
+      NAVAL_TRACE.carriersChosen++;
+      if (waiting > 0) NAVAL_TRACE.carriersForPassage++;
+      return { kind: 'unit', id: carrier.id };
+    }
   }
   if (warship) {
     const viewer = state.players[city.owner];
