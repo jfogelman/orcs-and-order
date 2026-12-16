@@ -22318,3 +22318,283 @@ turns are there to be spent.
 
 Each of these was a sentence asserting a fact the program could have read.
 That is the same defect as the lever comments above, in a different file.
+
+## 209. The agent gets on a boat
+
+Section 198's option 2, deferred by 199 and left standing by 208. 199 wrote the
+condition for choosing it: "if the agent is better at home than it was at the
+coast, option 3 gets harder to argue, and if it is no better, option 2 is the
+one left." It is no better at home. 4,155 idle sweeps across 199 and 208 caught
+nobody.
+
+### It is not the naval rewrite the queue called it
+
+198 wrote "this is the fix that makes the agent *good*, and it is a long way
+from one line." The first half is the claim worth testing. The second was
+wrong, and reading the code rather than the note is what shows it:
+
+- **`seekPassage`** (`ai/naval.ts:250`) already does the whole job. It flags
+  `wantsPassage`, walks the unit to the nearest carrier with room, boards it
+  when alongside, and returns false only when no hull exists anywhere.
+- **`passageWanted`** already reports that flag to `shipToBuild`, so asking is
+  what puts a carrier in a yard.
+- **`canBoard`** already admits an agent: a ground unit that does not fly.
+- **`actShip`** already sails and unloads, and `board()` takes the passenger off
+  the map, so `actSpy` never runs for one in transit. No interference.
+
+So the section is a branch that calls what exists, about twenty lines, and the
+long way from one line was the *instrument*, not the rule.
+
+### The rule
+
+In the `turnNoTarget` branch of `actSpy`, before the home watch:
+
+```
+if (SPY.crosses && NAVAL.enabled && crossingWanted(state, unit)) { ... }
+```
+
+`crossingWanted` is a `some()` and deliberately not a sort. **The agent does
+not choose where to sail**, because it does not choose where the carrier goes
+-- `actShip` picks the voyage for its own reasons and the agent is a passenger
+of opportunity. The only question is whether any foreign landmass holds news
+old enough to be worth the fare.
+
+**`SPY.crossStaleness`, default 2.** A multiple of `SPY.remembers` rather than
+a second scale. A crossing spends a carrier's turns and a yard's hammers as
+well as the agent's, none of which are the agent's to spend, so the bar is
+twice the walking one. The tests pin the window this lives in: fresher than
+`remembers` and the errand gate sends the agent sweeping before this branch is
+reached at all, so the lever only has an effect between `remembers` and
+`remembers * crossStaleness`.
+
+**Requires `reachableWants`.** That is the point rather than an awkwardness:
+198 said its filter "should ship as part of whichever of the three above is
+built, or not at all", and this is the one being built. Without the filter the
+stalest town in the world wins the sort from across an ocean and every agent
+queues for a hull on turn one -- 198's pathology with a boat bolted on.
+
+**One at a time, copied from the settler branch at `ai.ts:2345`.** And honestly
+labelled: `wantsPassage` is cleared at the top of every AI turn and each unit
+asks again, so this is "whoever asked first this turn" and not a standing
+priority. The settler branch has exactly the same property. A test pins the
+consequence: two agents beside a hull both board, because boarding clears the
+flag and a raft takes three -- what the rule stops is two agents *waiting* for
+one hull, which is one travelling and one standing still.
+
+### The instrument, which is the part that took the work
+
+Four counters on the branch, because it has four outcomes and three of them
+look identical from outside: `crossAsked`, `crossWaited`, `crossNoHull`,
+`crossYielded`. The report asserts they partition.
+
+`crossLanded` is counted in `ai/naval.ts` at the unload, as a *difference*
+across `unloadAll` rather than from its return, because a passenger with
+nowhere to step stays aboard and that is the case the counter has to be able to
+miss. It lives there and not in `ships.ts` because `ships.ts` cannot import
+`spying.ts` without closing the cycle `combat.ts` already opens -- the same
+constraint `detection.ts` was built around at 204.
+
+**And a ships column, which nothing in the harness had.** `NAVAL_TRACE`
+counts hulls `shipToBuild` asks for, and the subset asked for with somebody
+waiting on a shore. Neither the sweep nor the probe could see a hull before
+this, and the bill for this lever is paid in hammers. **Fourth instance of
+[[pre-registered-read-needs-a-column]], and the first one caught before the
+run rather than after it.**
+
+### Pre-registered, in order
+
+1. **`crossLanded`.** Does anybody arrive? This is the whole section. 199's
+   mistake was reading a destination without reading whether anybody got there.
+2. **`crossAsked` against `crossLanded`.** Turns spent asking per agent landed.
+   A large ratio is an agent that lives on a beach, which is worse than the
+   standing still it replaced.
+3. **Hulls, arm against arm.** The cost. Settlers ask for carriers too, so only
+   the difference between arms is attributable.
+4. **`read a town`** in the census, and the per-side reads. The work it is for.
+5. Only then a sweep, and only if 1 and 4 both move.
+
+### Three-game smoke, before anything is paid for
+
+107 asked, 54 waited, 0 no-hull, 53 yielded -- which partitions. **3 agents put
+ashore**, so the mechanism does fire end to end. Two things already visible and
+both want the real run before they are believed: **half of all asks are
+yields**, which is `SPY.abroad: 2` putting two agents on the same shore, and
+**36 asked turns per landing**, which is the ratio read 2 exists to judge.
+
+### The risk, written down first
+
+**An agent in a hold is an agent not reading anything**, and the crossing is
+ten to twenty turns of its life plus the wait on the shore. If `reads` does not
+rise, this is 198's expensive lie in a new place -- turns converted from
+standing still into sailing, which looks busier and is not better. `landed`
+without `reads` is exactly that, and is the result this section should be
+read as failing on.
+
+### Measured: it works, and it buys nothing
+
+Four probe arms, 18 games each, both seed sets, everything at `SPY.abroad: 2`.
+The baseline is the filter alone, so the only difference between the columns is
+the crossing.
+
+**Tuned**
+
+| | filter only | + crosses | |
+|---|---|---|---|
+| agent-abroad turns | 9,194 | 7,623 | −17% |
+| nowhere to go | 3,113 (34%) | **1,529 (20%)** | −51% |
+| could not get there | 325 | 147 | −55% |
+| **read a town** | 433 | **460** | **+6%** |
+| turned a soldier | 626 | 713 | +14% |
+| bought a town | 22 | 29 | +7 |
+| **put ashore** | 0 | **78** | |
+
+**Held-out**
+
+| | filter only | + crosses | |
+|---|---|---|---|
+| agent-abroad turns | 8,544 | 7,804 | −9% |
+| nowhere to go | 1,052 (12%) | **514 (7%)** | −51% |
+| could not get there | 345 | 320 | −7% |
+| **read a town** | 567 | **545** | **−4%** |
+| turned a soldier | 730 | 713 | −2% |
+| bought a town | 33 | 31 | −2 |
+| **put ashore** | 0 | **30** | |
+
+#### Read 1: does anybody arrive? Yes, decisively
+
+**78 agents on tuned and 30 on held-out**, against 0 in both baselines. The
+mechanism fires end to end -- ask, wait, board, sail, step ashore -- and the
+four branch counters partition `asked` exactly on both sets. This is the one
+thing 199 never established about its own destination.
+
+#### Read 2: at what price per arrival
+
+1,529 asked turns for 78 landings and 514 for 30: **about 18 to 20 turns of
+asking per agent put ashore**, agreeing across the sets. Of the asks, 42% and
+28% are *yields* -- `SPY.abroad: 2` puts two agents on the same shore and one
+of them stands down. That is the single largest inefficiency in the branch and
+it is a consequence of 206, not of this section.
+
+#### Read 3: the cost, and a column named for the wrong thing
+
+City-turns answered with a carrier went **612 → 603 on tuned and 199 → 301 on
+held-out**: flat one way, half again the other. The sets disagree, so there is
+no cost finding here either -- and on tuned the baseline already spends 612
+of them, because settlers and a blind coastline ask for hulls with no agent
+anywhere near a beach.
+
+**The counter was called `carriersChosen` and the report called it "hulls the
+yards were asked for". Both were wrong.** `chooseProduction` re-runs every turn
+for every city, so a raft under construction is counted once a turn until it
+finishes; 612 over 18 games is about 34 a game on a 250-turn game, which is
+plainly decisions and not a navy. Renamed to `carrierCityTurns` before any of
+it was quoted -- see [[a-column-can-be-named-for-the-wrong-field]], which is
+the same defect at the same distance from the same kind of number. The honest
+hammer column is a counter on the carrier that *completes*, and nothing has
+one yet.
+
+#### Read 4: the work it is for, which does not move
+
+**Reads go +6% on tuned and −4% on held-out.** The two seed sets disagree in
+sign, which by the house rule is not a finding
+([[sweep-noise-at-108-games]]). `turned a soldier` does the same thing, +14%
+and −2%. `bought a town` the same, +7 and −2. Every column the section was
+built to move either disagrees between the sets or sits inside noise.
+
+Note the denominator also shrinks -- 9,194 to 7,623 turns -- because an agent
+in a hold takes no turn at all. Reads *per available turn* therefore rise on
+both sets (4.7% → 6.0%, 6.6% → 7.0%). That is a real observation and it is not
+the one that matters: an empire is told how many towns were read, not how
+efficiently the reading was spread over the turns its agents were awake.
+
+### Verdict: the risk written down first is the result
+
+198's option 2 was predicted here to fail in exactly one way, and it did:
+
+> If `reads` does not rise, this is 198's expensive lie in a new place -- turns
+> converted from standing still into sailing, which looks busier and is not
+> better. `landed` without `reads` is exactly that.
+
+So `SPY.crosses` **stays false**, and the branch stays in the source with the
+measurement beside it. What the section did buy is knowledge that was not
+available before: the idle share halves on both sets, agents genuinely cross,
+and the price is 18 to 20 turns of asking each. **Three destinations for those
+turns have now been priced and all three came back at nothing** -- standing
+still (198), the home watch (199, 208) and a boat (209).
+
+### What that pattern suggests, and what it does not
+
+The turns are not the problem. An agent abroad with nothing to walk to has
+been given a better and better thing to do and the empire has not noticed any
+of it, which points at the **number of agents** rather than at what they do
+with their afternoons. That is 198's option 3 -- do not build the agent --
+and it is the only one of the three never tried. It is a `buildOptions` lever
+and a different seam, and it is the one with a production consequence rather
+than an espionage one.
+
+It should not be built on the strength of this section alone. Three nulls in a
+row are evidence that the *destination* does not matter; they are not evidence
+that the agent is worthless, because every one of those nulls was measured on
+agents that had already failed to find work. The honest next question is what
+share of an agent's whole career -- not of its idle turns -- is spent on
+anything at all, and 196's census already answers it for the agents abroad.
+
+### The whole career, which turns out to be the question
+
+Three nulls in a row said the destination of an idle turn does not matter. The
+next question was what share of an agent's *whole* career is spent on anything,
+and 196's census already holds it -- no new run needed, only the arithmetic
+nobody had done. Splitting the census three ways: a **rung fired** (wrecked,
+bought, turned, incited, asked, read), **walked**, or **wasted** (stuck, or
+nowhere to go).
+
+| arm | acted | walked | wasted | reads alone |
+|---|---|---|---|---|
+| tuned, filter only | 14.0% | 48.6% | 37.4% | 4.7% |
+| tuned, crosses | 18.4% | 59.6% | 22.0% | 6.0% |
+| held-out, filter only | 19.0% | 64.6% | 16.4% | 6.6% |
+| held-out, crosses | 20.2% | 69.1% | 10.7% | 7.0% |
+
+**An agent abroad does something on one turn in five at best.** And the bulk of
+the rest is not the idleness three sections have now attacked -- it is
+**walking, at half to two thirds of a career**.
+
+#### Ten turns of walking a town read, and it agrees everywhere
+
+| | walked ÷ reads |
+|---|---|
+| tuned, filter only | 10.3 |
+| tuned, crosses | 9.9 |
+| held-out, filter only | 9.7 |
+| held-out, crosses | 9.9 |
+
+**Four arms, two seed sets, two different rules, and the ratio does not move.**
+That is the first figure in this whole arc that agrees across the seed sets,
+and it survives a rule that halves the idle share and puts 108 agents on
+foreign soil -- which is itself the explanation of why 209 landed agents and
+changed nothing. Crossing moves an agent from the waste column to the walking
+column. The walking column is where a career already went.
+
+#### What it argues, and what it does not
+
+198's option 3 was "do not build the agent", on the premise that an agent with
+nothing reachable is hammers wasted. The census says the premise is wrong in
+its particulars: the agent is not idle, it is **in transit**, and a shorter
+walk rather than a smaller establishment is what ten-turns-a-read points at.
+The levers that set that distance already exist and have never been moved
+together -- `SPY.travelWeight` (1.5), which prices distance against staleness
+in `worth()`, and `SPY.remembers` (12), which decides how often a town is worth
+revisiting at all.
+
+**This is not a finding about the agent's value**, and nothing here should be
+read as one. Every figure in the table is a *share*, and a share says nothing
+about whether the acting fifth is worth the establishment. 183 priced the
+agents in gold and 206 priced their coverage; what has never been measured is
+an arm with fewer agents and the gold spent elsewhere, which is option 3 done
+properly rather than as an inference from these percentages.
+
+**And the census only sees agents abroad** -- up to `SPY.abroad` of them a
+side. The majority stay home and sweep, and their career has never been
+counted at all. A claim about "an agent's career" from this table is a claim
+about the two that went out, which is the denominator 196 built and 203's
+census-share mistake is a reminder to say out loud.

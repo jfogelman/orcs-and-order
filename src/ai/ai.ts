@@ -1958,6 +1958,53 @@ export function agentsAbroad(state: GameState, owner: number): Unit[] {
   return order.slice(0, Math.max(1, SPY.abroad));
 }
 
+/**
+ * Section 209: is there a foreign town worth crossing water for?
+ *
+ * Asked only once the on-foot list is already empty, so this is not a rival to
+ * the walk -- it is what is left when there is no walk. Deliberately a
+ * `some()` and not a sort: the agent is not choosing *which* town to sail to,
+ * because it does not get to choose where the carrier goes. `actShip` picks
+ * the voyage for its own reasons and the agent is a passenger; the only
+ * question here is whether any foreign landmass holds news old enough to be
+ * worth the fare.
+ *
+ * That is also why the staleness bar is `crossStaleness` times the walking
+ * one. A crossing spends a carrier's turns and a yard's hammers as well as the
+ * agent's, and none of those are the agent's to spend.
+ */
+function crossingWanted(state: GameState, unit: Unit): boolean {
+  const bar = SPY.remembers * SPY.crossStaleness;
+  return state.cities.some(
+    (c) =>
+      c.owner !== unit.owner &&
+      !state.players[c.owner]?.barbarian &&
+      state.players[unit.owner].explored[idx(c.x, c.y, state.width)] &&
+      staleness(state, unit.owner, c) >= bar &&
+      acrossTheWater(state, unit, c.x, c.y),
+  );
+}
+
+/**
+ * Section 209: somebody more useful is already waiting on the shore.
+ *
+ * The settler half is `ai.ts`'s own rule, one line up the file: a queue of
+ * settlers on the shore is an empire that has stopped working, and a carrier
+ * crosses with one passenger anyway. The agent half is the same argument
+ * applied to itself -- two agents waiting for one hull is one agent waiting
+ * and one agent standing still, and standing still is what this section exists
+ * to stop.
+ */
+function queuedForPassage(state: GameState, unit: Unit): boolean {
+  return state.units.some(
+    (u) =>
+      u.id !== unit.id &&
+      u.owner === unit.owner &&
+      u.wantsPassage &&
+      (unitType(u.type).settler || unitType(u.type).spy),
+  );
+}
+
 function actSpy(state: GameState, unit: Unit): void {
   if (!SPY.enabled) return;
 
@@ -2182,6 +2229,28 @@ function actSpy(state: GameState, unit: Unit): void {
     .sort((a, b) => worth(b) - worth(a) || a.id - b.id)[0];
   if (!want) {
     SPY_TRACE.turnNoTarget++;
+    // Section 209: nothing it can walk to -- but perhaps something it can sail
+    // to. Asked before the home watch because 208 priced the home watch at
+    // nothing: 4,155 of those sweeps caught nobody across two measurements.
+    // A turn spent walking to a hull is a turn spent on the only destination
+    // left.
+    if (SPY.crosses && NAVAL.enabled && crossingWanted(state, unit)) {
+      SPY_TRACE.crossAsked++;
+      if (queuedForPassage(state, unit)) {
+        SPY_TRACE.crossYielded++;
+        // Falls through to the home watch, which is worth nothing but is also
+        // what this agent was doing before the section existed.
+      } else if (seekPassage(state, unit)) {
+        SPY_TRACE.crossWaited++;
+        return;
+      } else {
+        // No hull anywhere. `seekPassage` has left `wantsPassage` standing,
+        // which is exactly what `passageWanted` reports to the yards, so the
+        // turn bought a request even though it moved nobody.
+        SPY_TRACE.crossNoHull++;
+        return;
+      }
+    }
     // Section 199: there is nothing out there it can walk to, so it does the
     // job every agent that stayed home is already doing. Same call as the
     // seniority branch above, which is the point: no new behaviour, just a

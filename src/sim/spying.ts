@@ -355,6 +355,72 @@ export const SPY = {
    */
   comesHome: false,
   /**
+   * Section 209: **nothing on foot, but something across the water -- so ask
+   * for a boat.**
+   *
+   * Section 198's option 2, which 199 deferred and 208 left as the only one
+   * standing: "if the agent is better at home than it was at the coast, option
+   * 3 gets harder to argue, and if it is no better, option 2 is the one left."
+   * It is no better at home. 4,155 idle sweeps across 199 and 208 caught
+   * nobody.
+   *
+   * **It is not the naval rewrite the queue called it.** `seekPassage` in
+   * `ai/naval.ts` already does the whole job for settlers and soldiers -- it
+   * flags `wantsPassage`, walks the unit to the nearest carrier with room, and
+   * returns false only when no hull exists, which is the signal the yards read
+   * to build one. An agent is a ground unit that does not fly, so `canBoard`
+   * already admits it. This lever is the branch that calls it, not a new
+   * system.
+   *
+   * **Requires `reachableWants`**, and that is the point rather than an
+   * awkwardness: 198 said its filter "should ship as part of whichever of the
+   * three above is built, or not at all", and this is the one being built. The
+   * filter is what makes the empty list mean *nothing on foot* instead of
+   * *nothing found yet*. Without it the stalest town in the world wins the
+   * sort from across an ocean and every agent queues for a hull on turn one,
+   * which is the pathology 198 was written about, with a boat bolted to it.
+   *
+   * **One at a time, and settlers first.** Copied from the settler branch at
+   * `ai.ts:2345` -- "a queue of settlers on the shore is an empire that has
+   * stopped working" -- because a carrier crosses with one passenger anyway
+   * and an agent is the least urgent thing on the beach.
+   */
+  /**
+   * **Measured, and it stays false.** Four probe arms, 18 games each, both
+   * seed sets, against the filter alone as the baseline:
+   *
+   * | | tuned | held-out |
+   * |---|---|---|
+   * | put ashore | **78** vs 0 | **30** vs 0 |
+   * | nowhere to go | 3,113 to 1,529 | 1,052 to 514 |
+   * | **read a town** | 433 to 460 (+6%) | 567 to 545 (**-4%**) |
+   * | turned a soldier | +14% | -2% |
+   *
+   * The mechanism fires -- agents ask, wait, board, sail and step ashore, 78
+   * and 30 of them, at about 18 to 20 asked turns each -- and **the work it
+   * was for does not move**: reads, soldiers turned and towns bought all
+   * disagree in sign between the seed sets. 209 wrote the failure mode down
+   * before the run and then met it: "landed without reads is 198's expensive
+   * lie in a new place."
+   *
+   * Three destinations for an idle agent-turn have now been priced and all
+   * three came back at nothing: standing still (198), the home watch (199,
+   * 208) and a boat (209). What is left is 198's option 3, which is about how
+   * many agents get built rather than what they do, and lives in a different
+   * seam.
+   */
+  crosses: false,
+  /**
+   * Section 209: how stale a foreign town must be to be worth a crossing.
+   *
+   * A multiple of `SPY.remembers`, not a second staleness scale. At 1 it is
+   * the same bar as walking next door, which would send an agent to sea for a
+   * town it read forty turns ago; the crossing costs a carrier's turn, the
+   * yard that built it, and ten to twenty turns of the agent's life, so the
+   * bar is **2** and the arm can ask whether that matters.
+   */
+  crossStaleness: 2,
+  /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *
    * Under a half on purpose. A sweep that reliably found everybody would make
@@ -673,6 +739,27 @@ export const SPY_TRACE = {
    * one, and that is only legible against the idle total.
    */
   noTargetWatched: 0,
+  /**
+   * Section 209: of the `turnNoTarget` turns, the ones spent getting on a boat.
+   *
+   * Four counters because the branch has four outcomes and three of them look
+   * identical from outside: `asked` is turns where something across the water
+   * was worth crossing for, `waited` is turns `seekPassage` spent walking to a
+   * hull or standing by for one, `noHull` is turns the request stood with no
+   * carrier built yet, and `yielded` is turns an agent stood down because a
+   * settler or another agent was already in the queue.
+   *
+   * `asked` is the denominator the section lives or dies by. 199's mistake was
+   * reading a destination without reading whether anybody arrived; `landed`
+   * lives in `ai/naval.ts` at the unload, because `ships.ts` cannot import
+   * this file without closing the cycle `combat.ts` already opens.
+   */
+  crossAsked: 0,
+  crossWaited: 0,
+  crossNoHull: 0,
+  crossYielded: 0,
+  /** Section 209: agents actually put ashore on another landmass. */
+  crossLanded: 0,
   /**
    * Section 199: and what those turns did, which is the only thing that makes
    * coming home worth anything.
