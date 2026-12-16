@@ -22318,3 +22318,97 @@ turns are there to be spent.
 
 Each of these was a sentence asserting a fact the program could have read.
 That is the same defect as the lever comments above, in a different file.
+
+## 210. What a tile of walking costs, and how long a report is believed
+
+209's census found the one figure in the espionage arc that agrees everywhere:
+**about ten turns of walking behind every town read**, 10.3 / 9.9 / 9.7 / 9.9
+across four arms and both seed sets. The two levers that price that walk are
+`SPY.travelWeight` (1.5), the cost of a tile in `worth()`, and `SPY.remembers`
+(12), how soon a town is worth walking to again. Neither has ever moved.
+
+### Two gaps closed before anything moves
+
+**A column.** `SPY_TRACE.read` counts *reports*. Raising `travelWeight` makes a
+near town win the sort -- which is the point of raising it -- and the failure
+mode is an agent that re-reads the two towns next door for the rest of the
+game, which the old counter scores as a success. `SPY_COVERAGE` keys
+`owner|cityId`, and `readsBy` gives the per-side numerator, because
+`SPY_TRACE.read` pools every side and a ratio across two populations is 196's
+mistake in its other form. **Fifth instance of
+[[pre-registered-read-needs-a-column]]**, second caught before the run.
+
+**Two pins.** Neither lever was pinned in `control()`. An arm that moved either
+would have left it moved for every arm after it in the same run, with no column
+to say so -- the leak [[two-arms-one-game]] is about, which the identity guard
+cannot see because it compares settings and not outcomes. Both pinned, with a
+test that asserts it.
+
+### `remembers` has two jobs, and they pull opposite ways
+
+This is the thing that makes the pair awkward, and it was not visible from
+209's census. `SPY.remembers` is read in four places and they are not one
+mechanism:
+
+| | what it decides |
+|---|---|
+| `ai.ts:2178`, `2200` | whether a town is stale enough to be an errand at all |
+| `ai.ts:2221` | the cap on staleness in `worth()`, at `remembers * 3` |
+| `ai.ts:893` via `lastReading` | **whether the army still believes the file** |
+| `pedia.ts:1615` | the prose, which interpolates the lever and so cannot rot |
+
+The third is the one that matters here. A report is what replaces "assume
+middling" with a number when the army picks a target, so:
+
+- **Lower `remembers`** -- the agent re-reads sooner, which is the shorter walk
+  this section wants, **and the army throws files away sooner**, so more towns
+  read as *no idea* and it marches on the nearest rather than the weakest.
+- **Higher `remembers`** -- the army trusts files for longer, **and the agent
+  stops bothering to refresh them**, so what it trusts is older and more often
+  wrong.
+
+So the pair is not a clean gradient. `travelWeight` is purely the walk;
+`remembers` is the walk *and* the army's memory, in opposite directions.
+
+### The ladder, and why there is an attribution arm in it
+
+| arm | `travelWeight` | `remembers` | |
+|---|---|---|---|
+| 1 | 1.5 | 12 | as shipped |
+| 2 | 3.0 | 12 | **travel alone** -- the clean walking lever |
+| 3 | 3.0 | 6 | near and often, the pair as asked for |
+| 4 | 0.75 | 24 | far and seldom, the pair reversed |
+
+Arm 2 exists for the reason 199's filter-only arm existed: without it, anything
+arm 3 does is attributable to either lever, and one of the two also moves what
+the army believes. Four arms a seed set, 18 games each, is 144 games.
+
+**Three arms would drop arm 4** and still answer "does the pair matter, and
+which half did it". Arm 4 is the one that asks whether the shipped values are
+near a peak or on a slope, which is a different and less urgent question.
+
+### Pre-registered, in order
+
+1. **walked ÷ reports.** The 10.0 that agrees everywhere. If the pair cannot
+   move this, nothing downstream of it is worth reading.
+2. **towns covered**, per side. The risk column, and the reason it was built:
+   arm 3 should raise reports, and if it lowers coverage it has bought reports
+   with knowledge.
+3. **reports ÷ covered.** The re-read rate directly. 1.0 is a side that never
+   went back, a large number is one that never went anywhere.
+4. **reports**, absolute.
+5. The gold rungs and `wins`, and only on a sweep, and only if 1 and 2 both
+   move and agree across the seed sets.
+
+### The risk, written down first
+
+**Coverage is probably what play cares about and reports are the proxy that
+will look good.** An army plans off `lastReading`; knowing one town perfectly
+and nine not at all is worse than knowing ten roughly, and read 4 cannot tell
+those apart while read 2 can. If arm 3 raises reports and drops coverage, that
+is a worse game reported as a better one, and it is the specific way this
+section fails.
+
+A second one, smaller: every figure here is still about **agents abroad**, up
+to `SPY.abroad` of them a side. The agents at home have never been counted, and
+`travelWeight` does not apply to them at all.
