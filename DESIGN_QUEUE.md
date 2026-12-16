@@ -22412,3 +22412,67 @@ section fails.
 A second one, smaller: every figure here is still about **agents abroad**, up
 to `SPY.abroad` of them a side. The agents at home have never been counted, and
 `travelWeight` does not apply to them at all.
+
+### Measured: the pair works by the wrong mechanism, and one arm surprised me
+
+Four arms, 18 games each, both seed sets, 144 games. Pooled over all five
+sides, per game, against the shipped arm. `AGREE` means the two seed sets moved
+the same way, which is [[sweep-noise-at-108-games]]'s bar.
+
+| vs shipped | walked ÷ read | towns covered | reports | re-reads per town |
+|---|---|---|---|---|
+| `travelWeight` 3.0 alone | −2% / −8% | **+14% / −4%** | +15% / +9% | +1% / +13% |
+| the pair, 3.0 / 6 | −22% / −24% | **+10% / −1%** | +60% / +43% | +46% / +44% |
+| reversed, 0.75 / 24 | +6% / +3% | **+8% / +10%** | −6% / −0.4% | −13% / −9% |
+
+#### The pair does what 210 feared, and it replicates
+
+Reports up **60% and 43%**, re-reads per town up **46% and 44%**, and the
+walking ratio down **22% and 24%** -- all four of those agree across the seed
+sets. And coverage does not move. So the ratio this section set out to improve
+*did* improve, by the one mechanism that makes it worthless: the agent walks
+less per report because it is walking to the same towns again, not because it
+is reaching new ones sooner.
+
+Isolating the second lever says it is the culprit. Against the `travelWeight`
+arm rather than the shipped one, adding `remembers 6` is +40% / +32% reports,
++45% / +27% re-reads, −20% / −17% on the ratio, and nothing on coverage. **The
+whole of the pair's effect is `remembers`, and all of it is revisiting.**
+
+On the old counter arm 3 is the best arm in the ladder by a distance. The
+coverage column is the only reason it is not the shipped setting.
+
+#### A correction: travelWeight's coverage gain was one seed set
+
+The tuned arm read **+14% coverage at an unchanged re-read rate**, and that was
+reported here as the useful half of the pair. **The held-out arm reads −4%.**
+Opposite signs, so it is not a finding, and the re-read rate it was paired with
+moves +1% on one set and +13% on the other. What survives for `travelWeight`
+3.0 alone is a few more reports and no reliable gain in how much of the map is
+known -- which is the same shape as everything else in this arc.
+
+#### The surprise: the only replicating coverage gain is the other direction
+
+**`travelWeight` 0.75 with `remembers` 24 covers 8% and 10% more towns, on both
+seed sets, at the lowest re-read rate in the ladder** (1.16 on both, agreeing to
+two figures) and with reports flat. The same quantity of intelligence, spread
+over about a tenth more of the map.
+
+That is the opposite of the direction 209's ten-turns-a-read implied, and it is
+the only coverage movement in 144 games that both seed sets support. It is also
+modest, bought a 3-6% worse walking ratio, and **says nothing about wins** --
+no arm here touches the result of a game. Three sections of nulls are reason
+not to assume a coverage gain is worth anything until a sweep says so.
+
+#### What ships
+
+Nothing. `SPY.travelWeight` stays 1.5 and `SPY.remembers` stays 12. The
+coverage column and the two `control()` pins ship, because both are
+instrument faults that were live before this section and would mislead the next
+arm that touches either lever.
+
+The unmeasured cost of `remembers 6` is worth repeating, since arm 3 would
+otherwise look tempting on volume: it also halves how long the **army** trusts
+a file, so a share of those extra reports are re-reads of towns whose previous
+report the planner had already thrown away. No column in this ladder can see
+that, and the paired arm cannot be read as a pure espionage change.

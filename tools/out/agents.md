@@ -1,32 +1,44 @@
 # why the hoarding sides field one agent, tuned (18 games)
 
-*18 games, tuned seeds — measured 2026-12-09 20:53 UTC at `cdf2a32` + uncommitted changes on `probe/stamp-agentprobe`.*
+*18 games, tuned seeds — measured 2026-12-16 16:32 UTC at `25c7400` + uncommitted changes on `probe/travel-and-memory`.*
 
-*True as of that commit and no later. Before quoting these figures, run `git log cdf2a32..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
+*True as of that commit and no later. Before quoting these figures, run `git log 25c7400..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
 
-Every faction's cheap agent arrives on one 60-beaker advance, `someone-elses-business`, and `buildOptions` offers only `unlockedUnits`. `SPY.aiWants` is **2**.
+Every faction's cheap agent arrives on one 60-beaker advance, `someone-elses-business`, and `buildOptions` offers only `unlockedUnits`. `SPY.aiWants` is **2** and `SPY.abroad` is **2**.
 
-**Two things to read this against.** This runs on `main`, so the latecomers play the game *before* section 192 moved their arrival off the Hive's doorstep -- their columns here are the old, shorter lives, and the three hoarders this is about are the Hive, the Unbound and the Wandering Folk, only one of which 192 leaves alone. And in the want table below, a row with **0 `live`** is a want this faction can never be offered at all (the Burrower is a Hive caste, the exorcist needs an Unbound to face), which is a different thing from an advance arriving late -- `blocked` counts both, and only a row with some `live` in it is about timing.
+**Two things to read this against.** The latecomers arrive clear of everybody's towns when `HIVEKIN.clearOfCountsHive` is on, which it **is** here -- so their columns are the longer lives section 192 shipped, and the three hoarders this is about are the Hive, the Unbound and the Wandering Folk, only one of which 192 leaves alone. And in the want table below, a row with **0 `live`** is a want this faction can never be offered at all (the Burrower is a Hive caste, the exorcist needs an Unbound to face), which is a different thing from an advance arriving late -- `blocked` counts both, and only a row with some `live` in it is about timing.
 
 ## the advance, which is the thing this probe is for
 
 | side | knew it | turn learned (mean / median) | turns left after | techs at end | gold at end |
 |---|---|---|---|---|---|
-| orc | **100%** | 38.2 / 39.5 | 205.6 | 27.6 | 92.8 |
-| human | **100%** | 41.1 / 38.5 | 202.7 | 28.8 | 536.9 |
-| unbound | **83%** | 86.0 / 80 | 159.3 | 17.8 | 425.8 |
-| wandering | **67%** | 100.5 / 98.5 | 155.9 | 18.7 | 444.0 |
-| hivekin | **83%** | 91.5 / 93 | 155.0 | 19.0 | 423.9 |
+| orc | **100%** | 38.2 / 39.5 | 207.1 | 29.0 | 234.1 |
+| human | **100%** | 41.1 / 38.5 | 204.3 | 27.9 | 596.3 |
+| unbound | **89%** | 87.9 / 82.5 | 158.4 | 18.1 | 466.7 |
+| wandering | **67%** | 100.9 / 97.5 | 140.8 | 16.5 | 430.7 |
+| hivekin | **89%** | 90.4 / 92.5 | 153.1 | 18.8 | 425.7 |
 
 ## agents built, lost, and held
 
 | side | built | lost | peak held | at end | ever went abroad | first abroad (turn) |
 |---|---|---|---|---|---|---|
-| orc | 13.4 | 11.2 | 4.1 | 2.2 | **100%** | 51.7 |
-| human | 13.2 | 10.2 | 4.6 | 2.9 | **100%** | 73.2 |
-| unbound | 6.6 | 4.7 | 2.9 | 1.9 | **61%** | 111.9 |
-| wandering | 7.2 | 5.1 | 2.9 | 2.1 | **50%** | 112.7 |
-| hivekin | 6.8 | 5.8 | 2.2 | 1.1 | **56%** | 104.0 |
+| orc | 16.7 | 14.4 | 4.7 | 2.2 | **100%** | 49.8 |
+| human | 17.1 | 14.2 | 4.6 | 2.9 | **100%** | 78.3 |
+| unbound | 7.8 | 5.9 | 2.8 | 1.8 | **61%** | 104.4 |
+| wandering | 8.6 | 7.0 | 2.7 | 1.6 | **44%** | 108.5 |
+| hivekin | 8.1 | 6.8 | 2.3 | 1.3 | **61%** | 105.1 |
+
+## how much of the map, as against how many reports
+
+Section 210. `read a town` in the census counts **reports**, and a side that re-reads the two towns next door all game scores well on it while knowing almost nothing. `covered` is distinct towns read at least once; `per town` is reports divided by that, so **1.0 is a side that never went back and a large number is a side that never went anywhere**. This is the column `SPY.travelWeight` moves and the one that was missing when 209 proposed moving it.
+
+| side | reports | towns covered | per town |
+|---|---|---|---|
+| orc | 8.1 | 5.7 | 1.4 |
+| human | 5.5 | 3.7 | 1.5 |
+| unbound | 2.3 | 1.9 | 1.2 |
+| wandering | 1.4 | 1.3 | 1.1 |
+| hivekin | 1.9 | 1.7 | 1.1 |
 
 ## the licence to spend, which is the second door
 
@@ -34,11 +46,11 @@ Both sinks test `hasFlag(player, 'turning')`, from `everyone-has-a-price` -- 110
 
 | side | had the agent advance | **had `turning`** | turn it arrived | turns left after |
 |---|---|---|---|---|
-| orc | 100% | **100%** | 56.3 / 59 | 187.5 |
-| human | 100% | **100%** | 52.2 / 49 | 191.6 |
-| unbound | 83% | **61%** | 137.1 / 133 | 112.5 |
-| wandering | 67% | **67%** | 134.3 / 128.5 | 122.2 |
-| hivekin | 83% | **67%** | 139.9 / 127 | 109.9 |
+| orc | 100% | **100%** | 56.4 / 59 | 188.9 |
+| human | 100% | **100%** | 52.2 / 49 | 193.1 |
+| unbound | 89% | **56%** | 129.6 / 130 | 118.0 |
+| wandering | 67% | **67%** | 133.5 / 128 | 108.3 |
+| hivekin | 89% | **61%** | 146.5 / 138 | 106.5 |
 
 ## and what the sinks were actually asked for
 
@@ -46,27 +58,27 @@ Every side together, not per faction, because `SPY_TRACE` is one set of counters
 
 | sink | attempts | taken | refused | gold spent | per game |
 |---|---|---|---|---|---|
-| a town (184) | 35 | 21 | 14 | 9015 | 1.9 attempts |
-| a soldier (136) | 488 | 266 | 222 | 30719 | 27.1 attempts |
+| a town (184) | 23 | 12 | 11 | 6305 | 1.3 attempts |
+| a soldier (136) | 595 | 363 | 232 | 35611 | 33.1 attempts |
 
 ## what the agent abroad did with its turns
 
-One rung per turn, one agent abroad a side, and the two sinks sit third and fourth. **This is the denominator section 195 did not have**: the census was written when the ladder was wreck-read-sweep-walk and the four rungs built on top of it were counted nowhere, so a share of it would have been a share of the wrong thing.
+One rung per turn, up to 2 agents abroad a side, and the two sinks sit third and fourth. **This is the denominator section 195 did not have**: the census was written when the ladder was wreck-read-sweep-walk and the four rungs built on top of it were counted nowhere, so a share of it would have been a share of the wrong thing.
 
 | what it did | turns | per game | share |
 |---|---|---|---|
-| wrecked works | 1 | 0.1 | 0% |
-| **bought a town** | 35 | 1.9 | 1% |
-| **turned a soldier** | 488 | 27.1 | 9% |
-| incited a town | 74 | 4.1 | 1% |
-| asked around | 87 | 4.8 | 2% |
-| read a town | 288 | 16.0 | 5% |
-| could not get there | 1832 | 101.8 | 34% |
+| wrecked works | 5 | 0.3 | 0% |
+| **bought a town** | 23 | 1.3 | 0% |
+| **turned a soldier** | 595 | 33.1 | 6% |
+| incited a town | 111 | 6.2 | 1% |
+| asked around | 84 | 4.7 | 1% |
+| read a town | 445 | 24.7 | 5% |
+| could not get there | 4066 | 225.9 | 43% |
 | nowhere to go | 0 | 0.0 | 0% |
-| walked | 2588 | 143.8 | 48% |
-| **all of them** | **5393** | **299.6** | |
+| walked | 4086 | 227.0 | 43% |
+| **all of them** | **9415** | **523.1** | |
 
-Of the walking turns, **22** (1.2 a game) were spent at the town it had chosen, with a file too fresh to read again -- `turnFresh`, which does not `return` and so is also counted as walked or stuck. It is an overlay on the rows above, not a row of its own.
+Of the walking turns, **57** (3.2 a game) were spent at the town it had chosen, with a file too fresh to read again -- `turnFresh`, which does not `return` and so is also counted as walked or stuck. It is an overlay on the rows above, not a row of its own.
 
 ## why it could not get there
 
@@ -74,13 +86,13 @@ Section 196 found this is the biggest single thing an agent does with its turns,
 
 | | turns | share of stuck |
 |---|---|---|
-| every ring tile occupied or water | 198 | 11% |
-| a free tile, but `routeTo` found no way | 1634 | 89% |
-| **`turnStuck`, which must be their sum** | **1832** | sums |
-| — of those, the town was on another landmass | 1599 | 87% |
-| — of those, it was on ours and the path was blocked | 35 | 2% |
+| every ring tile occupied or water | 318 | 8% |
+| a free tile, but `routeTo` found no way | 3748 | 92% |
+| **`turnStuck`, which must be their sum** | **4066** | sums |
+| — of those, the town was on another landmass | 3705 | 91% |
+| — of those, it was on ours and the path was blocked | 43 | 1% |
 
-Of those stuck turns, **1749** (95%) chose the **same town as the turn before**, which is the difference between an agent that is slow and one that is stuck forever. Across all turns the agent re-chose its previous town 3172 times. The towns it could not reach averaged **15.8 tiles** away.
+Of those stuck turns, **3891** (96%) chose the **same town as the turn before**, which is the difference between an agent that is slow and one that is stuck forever. Across all turns the agent re-chose its previous town 6195 times. The towns it could not reach averaged **15.7 tiles** away.
 
 Of the **0** turns with nowhere to go, **0** (--) were spent watching our own ground instead of standing still -- `SPY.comesHome`. The rest are turns the agent spent doing nothing at all, which is what 198 left behind.
 
@@ -92,48 +104,48 @@ Of those, **0** actually swept (the others were walking home, which takes the tu
 
 | side | want | off | met | live | **blocked** | blocked share |
 |---|---|---|---|---|---|---|
-| orc | burrower | 0 | 0 | 0 | **16335** | 100% |
-| orc | spy | 0 | 14331 | 839 | **1165** | 58% |
-| orc | unseen-agent | 0 | 5945 | 524 | **9866** | 95% |
-| orc | exorcist | 4966 | 515 | 138 | **10716** | 99% |
-| orc | reform-doorway | 16335 | 0 | 0 | **0** | 0% |
-| orc | reform-site | 16335 | 0 | 0 | **0** | 0% |
-| human | burrower | 0 | 0 | 0 | **18699** | 100% |
-| human | spy | 0 | 16703 | 731 | **1265** | 63% |
-| human | unseen-agent | 0 | 10534 | 1047 | **7118** | 87% |
-| human | exorcist | 5392 | 3968 | 478 | **8861** | 95% |
-| human | reform-doorway | 18699 | 0 | 0 | **0** | 0% |
-| human | reform-site | 18699 | 0 | 0 | **0** | 0% |
-| unbound | burrower | 0 | 0 | 0 | **10069** | 100% |
-| unbound | spy | 0 | 8048 | 555 | **1466** | 73% |
-| unbound | unseen-agent | 0 | 3585 | 110 | **6374** | 98% |
-| unbound | exorcist | 10069 | 0 | 0 | **0** | 0% |
-| unbound | reform-doorway | 0 | 5070 | 1266 | **3733** | 75% |
-| unbound | reform-site | 0 | 6851 | 2700 | **518** | 16% |
-| wandering | burrower | 0 | 67 | 0 | **10067** | 100% |
-| wandering | spy | 0 | 7921 | 633 | **1580** | 71% |
-| wandering | unseen-agent | 0 | 5634 | 162 | **4338** | 96% |
-| wandering | exorcist | 2627 | 5736 | 1226 | **545** | 31% |
-| wandering | reform-doorway | 10134 | 0 | 0 | **0** | 0% |
-| wandering | reform-site | 10134 | 0 | 0 | **0** | 0% |
-| hivekin | burrower | 0 | 4091 | 952 | **2422** | 72% |
-| hivekin | spy | 0 | 4418 | 1353 | **1694** | 56% |
-| hivekin | unseen-agent | 0 | 3448 | 148 | **3869** | 96% |
-| hivekin | exorcist | 1891 | 1309 | 286 | **3979** | 93% |
-| hivekin | reform-doorway | 7465 | 0 | 0 | **0** | 0% |
-| hivekin | reform-site | 7465 | 0 | 0 | **0** | 0% |
+| orc | burrower | 0 | 0 | 0 | **16730** | 100% |
+| orc | spy | 0 | 14385 | 1180 | **1165** | 50% |
+| orc | unseen-agent | 0 | 7805 | 413 | **8512** | 95% |
+| orc | exorcist | 5781 | 1037 | 88 | **9824** | 99% |
+| orc | reform-doorway | 16730 | 0 | 0 | **0** | 0% |
+| orc | reform-site | 16730 | 0 | 0 | **0** | 0% |
+| human | burrower | 0 | 0 | 0 | **18551** | 100% |
+| human | spy | 0 | 16151 | 1134 | **1266** | 53% |
+| human | unseen-agent | 0 | 10855 | 1037 | **6659** | 87% |
+| human | exorcist | 5853 | 3283 | 375 | **9040** | 96% |
+| human | reform-doorway | 18551 | 0 | 0 | **0** | 0% |
+| human | reform-site | 18551 | 0 | 0 | **0** | 0% |
+| unbound | burrower | 0 | 0 | 0 | **10102** | 100% |
+| unbound | spy | 0 | 7770 | 806 | **1526** | 65% |
+| unbound | unseen-agent | 0 | 3962 | 137 | **6003** | 98% |
+| unbound | exorcist | 10102 | 0 | 0 | **0** | 0% |
+| unbound | reform-doorway | 0 | 5170 | 1294 | **3638** | 74% |
+| unbound | reform-site | 0 | 7101 | 2493 | **508** | 17% |
+| wandering | burrower | 0 | 0 | 0 | **9576** | 100% |
+| wandering | spy | 0 | 7099 | 739 | **1738** | 70% |
+| wandering | unseen-agent | 0 | 4499 | 86 | **4991** | 98% |
+| wandering | exorcist | 2996 | 5231 | 857 | **492** | 36% |
+| wandering | reform-doorway | 9576 | 0 | 0 | **0** | 0% |
+| wandering | reform-site | 9576 | 0 | 0 | **0** | 0% |
+| hivekin | burrower | 0 | 4612 | 820 | **2559** | 76% |
+| hivekin | spy | 0 | 4573 | 1731 | **1687** | 49% |
+| hivekin | unseen-agent | 0 | 3885 | 150 | **3956** | 96% |
+| hivekin | exorcist | 2580 | 1147 | 205 | **4059** | 95% |
+| hivekin | reform-doorway | 7991 | 0 | 0 | **0** | 0% |
+| hivekin | reform-site | 7991 | 0 | 0 | **0** | 0% |
 
 ## the games a side ended with no town, against the rest
 
 | side | outcome | n | knew the advance | built | gold at end |
 |---|---|---|---|---|---|
-| orc | survived | 16 | 100% | 13.3 | 90.4 |
-| orc | gone | 2 | 100% | 15.0 | 112.5 |
-| human | survived | 18 | 100% | 13.2 | 536.9 |
-| unbound | survived | 11 | 100% | 9.3 | 602.2 |
-| unbound | gone | 7 | 57% | 2.4 | 148.7 |
-| wandering | survived | 11 | 100% | 11.1 | 694.2 |
-| wandering | gone | 7 | 14% | 1.0 | 50.9 |
-| hivekin | survived | 16 | 88% | 6.9 | 452.6 |
-| hivekin | gone | 2 | 50% | 6.5 | 194.0 |
+| orc | survived | 15 | 100% | 15.9 | 270.3 |
+| orc | gone | 3 | 100% | 20.7 | 53.3 |
+| human | survived | 15 | 100% | 16.8 | 692.5 |
+| human | gone | 3 | 100% | 18.7 | 115.7 |
+| unbound | survived | 10 | 100% | 11.2 | 665.6 |
+| unbound | gone | 8 | 75% | 3.5 | 218.1 |
+| wandering | survived | 10 | 100% | 13.8 | 672.9 |
+| wandering | gone | 8 | 25% | 2.1 | 128.0 |
+| hivekin | survived | 18 | 89% | 8.1 | 425.7 |
 
