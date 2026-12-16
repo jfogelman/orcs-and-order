@@ -22210,3 +22210,111 @@ a seed goes the other way.
 `deadline-in-thirty`, all the ones played far enough in for agents to diverge.
 Expected: the game changed. 139 files, 1,926 tests.
 
+
+## 208. The two cancelled levers, re-asked at two agents abroad
+
+Jeremy asked for the `reachableWants` and `comesHome` sweep arms. They were
+already built and **already cancelled**, at section 199, and that was not
+written down in the two places anybody looks first.
+
+### The documentation conflict, which is the reason this section exists
+
+Three sites described the same two levers and two of them were wrong:
+
+| | said |
+|---|---|
+| `tools/sweep.run.test.ts:888` | "Section 199's three arms were cancelled before they ran ... that verdict stands and both levers stay pinned false" |
+| `src/sim/spying.ts` | "`false` until an arm says what it does" |
+| `tools/control.ts:216` | "Off until an arm says what fixing it does -- which is why they sweep as a pair with a filter-only arm between them" |
+
+The release notes for v0.12.0 were written off the second and third, and so
+called both levers "waiting for a sweep arm" when the arm had been declined
+seven days earlier. A lever's comment is the thing that rots: it is written
+when the lever is built and nobody goes back to it when the measurement lands
+somewhere else. **The verdict belongs next to the lever, not only next to the
+arm that was cancelled.**
+
+### But the premise was genuinely stale, so the probe was worth running
+
+Every number behind 198 and 199 was measured with **one** agent abroad. Section
+206 shipped two on 15 December, five weeks later, and the stamp on
+`agents-comeshome.md` said so when it was asked: `git log cdf2a32..HEAD --
+src/sim/spying.ts ...` names `fd1dbad Section 206: ship SPY.abroad at two`.
+That is the stamp protocol doing exactly what it was added for.
+
+So `PROBE_COMES_HOME=1 npm run agents` was re-run on both seed sets, 18 games
+each, at `SPY.abroad: 2`.
+
+### Measured: the waste doubled and still catches nobody
+
+| | tuned @1 | tuned @2 | held-out @1 | held-out @2 |
+|---|---|---|---|---|
+| agent-abroad turns | 5,315 | **9,183** | 5,097 | **8,544** |
+| nowhere to go | 1,480 (28%) | **3,105 (34%)** | 482 (9%) | **1,052 (12%)** |
+| of those, swept | 1,479 | 3,103 | 482 | 1,052 |
+| **caught** | **0** | **0** | **0** | **0** |
+
+Both the share and the count rose. Pooled, `comesHome` now hands
+**4,155 sweeps** to agents standing on their own ground, up from 1,961, and
+they catch **nobody** on either seed set.
+
+### The rate, refreshed rather than quoted
+
+Section 201's per-sweep find rate was the weak link, and it was itself dated:
+see [[a-report-on-disk-is-dated]], which exists because this very arithmetic
+was once quoted off a file twelve commits stale. So `npm run spyprobe` was
+re-run, 24 games, rather than its old report believed.
+
+| | 201's report | refreshed at 208 |
+|---|---|---|
+| sweeps | 27,119 | **13,950** |
+| found by searching | 57 | 48 |
+| **per-sweep rate** | 0.2102% | **0.3441%** |
+| towns read | 307 | **503** |
+| agents caught | 50 | 80 |
+| reads attempted | 409 | 664 |
+
+**The rate went up, so the zero got harder to explain.** At 0.3441% the 4,155
+idle sweeps expect **14.3 catches**, P(zero) = **6e-7**; at the low end of the
+rate's own 95% interval (0.2469%) it is 10.3 and **3.5e-5**. The earlier
+figure off 201's report, 8.7 and 0.0002, was the conservative one.
+
+**And the refresh replicates 206 on an instrument 206 never used.** Sweeps
+halved while finds held, which is the home watch emptying out; and towns read
+went 307 to 503, **+64%**, against the +51% and +61% the 324-game sweep
+measured on its two seed sets. Two instruments, one answer. It also says
+*which* sweeps 206 removed: the per-sweep rate rising by two thirds means what
+it took out was the worthless end.
+
+**And the mechanism was already confirmed at scale.** Section 206 cut home
+sweeps by two thirds across 324 games and `works wrecked` did not move on
+either seed set. A home sweep is not a cheap version of a sweep abroad: these
+turns happen on ground the agent fell back to *because it could reach no
+foreign town*, which is the last place a foreign agent is standing.
+
+### Verdict
+
+**Both levers stay false and the sweep is not bought.** Three arms over 324
+games would put an interval around a zero that two independent instruments
+now agree on, and the 108-game noise floor is five wins
+([[sweep-noise-at-108-games]]).
+
+### What this does strengthen
+
+A third of a tuned agent-abroad's turns -- 34%, up from 28% -- have no
+reachable foreign town in the world. `comesHome` is the cheap destination for
+them and it is worthless. The expensive one is a boat, which is already in the
+queue as the naval rewrite, and this is the second measurement that says the
+turns are there to be spent.
+
+### Rot fixed in the probe, which printed three stale sentences
+
+- It claimed "this runs on `main`, so the latecomers play the game *before*
+  section 192" -- false since 192 merged. Now reads
+  `HIVEKIN.clearOfCountsHive` off the live lever.
+- It never printed `SPY.abroad`, the one setting that invalidated its own
+  figures. Now in the header beside `SPY.aiWants`.
+- The census preamble said "one agent abroad a side". Now reads the lever.
+
+Each of these was a sentence asserting a fact the program could have read.
+That is the same defect as the lever comments above, in a different file.

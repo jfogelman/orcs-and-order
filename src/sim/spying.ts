@@ -274,7 +274,11 @@ export const SPY = {
   /**
    * Section 198: **an agent will not choose a town it cannot walk to.**
    *
-   * `false` until an arm says what it does. `worth()` is staleness minus
+   * **`false`, and section 208 says it stays there.** This comment read "false
+   * until an arm says what it does" for seven days after section 199 cancelled
+   * that arm, which is how v0.12.0's notes came to call it a pending lever.
+   * The arm is not pending: it was declined, and 208 re-confirmed the decline
+   * at `SPY.abroad: 2`. `worth()` is staleness minus
    * straight-line distance and asks nothing about reachability, so a town
    * across water is maximally stale, discounted only by distance, and wins the
    * sort **every turn for the rest of the game**. Sections 196 and 197
@@ -304,8 +308,8 @@ export const SPY = {
   /**
    * Section 199: **nothing reachable, so watch our own ground.**
    *
-   * `false` until an arm says what it does, and **useless without
-   * `reachableWants`**, which is the whole reason it exists. 198 shipped the
+   * **`false`, measured twice, declined twice.** Useless without
+   * `reachableWants`, which is the whole reason it exists. 198 shipped the
    * filter above and measured it inert: off-land routing failures went 1,599
    * to 0 on tuned and 559 to 0 on held-out, and **1,499 of those 1,599 turns
    * became `turnNoTarget`** -- a bare `return` that spends the turn standing
@@ -328,9 +332,26 @@ export const SPY = {
    * colours and sweeps our fields for somebody else's agent, which is a thing
    * it could already do, on turns it was previously standing still.
    *
-   * It is still a behaviour change and it is still unmeasured, so it sweeps
-   * with a **filter-only arm beside it**: 198 is inert on 36 games of probe
-   * turns, which is not the same as inert on 108 games of wins.
+   * **What those turns actually bought, which is why this is off.** Section
+   * 199 gave them to `watchOurOwnGround` and they caught nobody: 1,961 sweeps,
+   * 0 finds, both seed sets. Section 208 re-ran it at `SPY.abroad: 2`, where
+   * the waste is larger -- **3,105 idle turns on tuned (34%) and 1,052 on
+   * held-out (12%), 4,155 sweeps between them, still 0 finds.** 208 refreshed
+   * the per-sweep find rate rather than quoting 201's -- 48 finds over 13,950
+   * sweeps, **0.344%** -- so those 4,155 expect **14.3 catches** and P(zero)
+   * is **6e-7**, or 3.5e-5 at the low end of the rate's own interval.
+   *
+   * The mechanism is in what chose the ground: these turns happen where the
+   * agent fell back *because it could reach no foreign town*, which is the
+   * last place a foreign agent is standing. Section 206 confirmed it at scale
+   * from the other direction -- home sweeps cut by two thirds over 324 games,
+   * `works wrecked` unmoved on both sets. An idle sweep at home is not a cheap
+   * sweep abroad.
+   *
+   * So the three arms are **not pending**; they were cancelled at 199 and the
+   * cancellation holds. The turns are real and still unspent: a third of a
+   * tuned agent's career abroad has nothing it can walk to, and the only
+   * destination left is a boat.
    */
   comesHome: false,
   /**
