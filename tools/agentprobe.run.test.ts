@@ -244,8 +244,8 @@ describe('agents', () => {
       // Section 209's hull counter, by the same rule and for the same reason:
       // a module global nothing resets grows down the run and the last game
       // looks like a finding.
-      NAVAL_TRACE.carriersChosen = 0;
-      NAVAL_TRACE.carriersForPassage = 0;
+      NAVAL_TRACE.carrierCityTurns = 0;
+      NAVAL_TRACE.carrierCityTurnsForPassage = 0;
       // Instrument state, keyed by unit id, so it must not cross games.
       resetSpyWants();
 
@@ -347,8 +347,8 @@ describe('agents', () => {
       sea.noHull += SPY_TRACE.crossNoHull;
       sea.yielded += SPY_TRACE.crossYielded;
       sea.landed += SPY_TRACE.crossLanded;
-      sea.hulls += NAVAL_TRACE.carriersChosen;
-      sea.hullsForPassage += NAVAL_TRACE.carriersForPassage;
+      sea.hulls += NAVAL_TRACE.carrierCityTurns;
+      sea.hullsForPassage += NAVAL_TRACE.carrierCityTurnsForPassage;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -577,12 +577,13 @@ describe('agents', () => {
     out.push('');
     out.push('');
     out.push(
-      `**Hulls the yards were asked for: ${sea.hulls}, of which ${sea.hullsForPassage} ` +
-        'with somebody waiting on a shore.** This is the bill, and read it arm ' +
-        'against arm rather than on its own -- settlers and a blind coastline ' +
-        'ask for carriers too, and an agent cannot be told from a settler in ' +
-        'this number. A rise between arms is what the lever cost in hammers, ' +
-        'at 35 to 40 shields a hull.',
+      `**City-turns answered with a carrier: ${sea.hulls}, of which ${sea.hullsForPassage} ` +
+        'with somebody waiting on a shore.** Turns, **not hulls**: ' +
+        '`chooseProduction` re-runs every turn for every city, so one raft ' +
+        'under construction is counted once a turn until it finishes. A proxy ' +
+        'for production attention and nothing more. Read it arm against arm -- ' +
+        'settlers and a blind coastline ask for carriers too, and an agent ' +
+        'cannot be told from a settler in it.',
     );
     out.push('');
     out.push(

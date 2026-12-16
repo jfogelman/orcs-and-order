@@ -10,15 +10,24 @@ import { canBoard, isCoastal, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
 
 /**
- * Section 209: what the yards were asked for, because nothing counted it.
+ * Section 209: how much production attention went to carriers.
  *
- * `carriersChosen` is every time `shipToBuild` returns a hull; the `-ForPassage`
- * half is the subset where somebody was actually waiting on a shore, which is
- * the only route an agent can reach this decision by. Not a per-side record --
- * the question is what a lever costs an empire in hammers, and arm against arm
- * answers that with one number.
+ * **These are city-turns, not hulls, and the difference matters.**
+ * `chooseProduction` is re-run every turn for every city (`ai.ts:3597`), so a
+ * city that spends six turns building a raft answers "carrier" up to six times
+ * and is counted each time. 612 of these over 18 games is about 34 a game
+ * across a 250-turn game -- plainly decisions and not a navy.
+ *
+ * It was called `carriersChosen` and described as "hulls the yards were asked
+ * for" when it was written, which is the defect
+ * [[a-column-can-be-named-for-the-wrong-field]] is about: the figure was right
+ * and the name turned it into a claim about ships. Renamed before any of it
+ * was quoted.
+ *
+ * Read arm against arm and as a proxy only. The honest column for hammers is a
+ * counter on the carrier that actually *completes*, which nothing has yet.
  */
-export const NAVAL_TRACE = { carriersChosen: 0, carriersForPassage: 0 };
+export const NAVAL_TRACE = { carrierCityTurns: 0, carrierCityTurnsForPassage: 0 };
 
 /**
  * The AI at sea.
@@ -671,8 +680,8 @@ export function shipToBuild(
       // all**, which is the fourth time a pre-registered read has gone looking
       // for one; see `a-pre-registered-read-needs-a-column`. Caught before the
       // run this time rather than after it.
-      NAVAL_TRACE.carriersChosen++;
-      if (waiting > 0) NAVAL_TRACE.carriersForPassage++;
+      NAVAL_TRACE.carrierCityTurns++;
+      if (waiting > 0) NAVAL_TRACE.carrierCityTurnsForPassage++;
       return { kind: 'unit', id: carrier.id };
     }
   }

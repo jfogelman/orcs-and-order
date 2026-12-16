@@ -385,6 +385,30 @@ export const SPY = {
    * stopped working" -- because a carrier crosses with one passenger anyway
    * and an agent is the least urgent thing on the beach.
    */
+  /**
+   * **Measured, and it stays false.** Four probe arms, 18 games each, both
+   * seed sets, against the filter alone as the baseline:
+   *
+   * | | tuned | held-out |
+   * |---|---|---|
+   * | put ashore | **78** vs 0 | **30** vs 0 |
+   * | nowhere to go | 3,113 to 1,529 | 1,052 to 514 |
+   * | **read a town** | 433 to 460 (+6%) | 567 to 545 (**-4%**) |
+   * | turned a soldier | +14% | -2% |
+   *
+   * The mechanism fires -- agents ask, wait, board, sail and step ashore, 78
+   * and 30 of them, at about 18 to 20 asked turns each -- and **the work it
+   * was for does not move**: reads, soldiers turned and towns bought all
+   * disagree in sign between the seed sets. 209 wrote the failure mode down
+   * before the run and then met it: "landed without reads is 198's expensive
+   * lie in a new place."
+   *
+   * Three destinations for an idle agent-turn have now been priced and all
+   * three came back at nothing: standing still (198), the home watch (199,
+   * 208) and a boat (209). What is left is 198's option 3, which is about how
+   * many agents get built rather than what they do, and lives in a different
+   * seam.
+   */
   crosses: false,
   /**
    * Section 209: how stale a foreign town must be to be worth a crossing.
