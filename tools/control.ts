@@ -214,13 +214,16 @@ export const control = () => {
   // order, the game as it was before, and an arm wanting that has to say so.
   SPY.aiListAt = 5;
   // Section 198: the agent still chooses towns it cannot walk to, which is
-  // 34% and 19% of its turns on the two seed sets. Off until an arm says what
-  // fixing it does.
+  // 34% and 19% of its turns on the two seed sets. Off, and **not awaiting an
+  // arm** -- this comment said it was for seven days after section 199
+  // cancelled the arm, and section 208 is the cleanup.
   SPY.reachableWants = false;
   // Section 199: and when it has nothing it can walk to, it stands still
-  // rather than watching our own ground. Off, and only meaningful with the
-  // filter above on -- which is why they sweep as a pair with a filter-only
-  // arm between them.
+  // rather than watching our own ground. Off, because watching our own ground
+  // is worth nothing: 4,155 such sweeps across sections 199 and 208 caught
+  // **nobody**, on both seed sets, at one agent abroad and at two. The three
+  // arms were cancelled rather than run and the cancellation holds. See the
+  // note on `SPY.comesHome` for the mechanism.
   SPY.comesHome = false;
   // Slice 5: and agents wreck what somebody is building, both sides.
   SABOTAGE.enabled = true;

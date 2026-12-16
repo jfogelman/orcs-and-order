@@ -6,6 +6,7 @@ import { reportStamp } from './stamp';
 import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
 import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
+import { HIVEKIN } from '../src/sim/hivekin';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
 import type { GameState } from '../src/model/types';
@@ -353,15 +354,18 @@ describe('agents', () => {
     out.push(
       'Every faction\'s cheap agent arrives on one 60-beaker advance, ' +
         `\`${SPY_TECH}\`, and \`buildOptions\` offers only \`unlockedUnits\`. ` +
-        `\`SPY.aiWants\` is **${SPY.aiWants}**.`,
+        `\`SPY.aiWants\` is **${SPY.aiWants}** and \`SPY.abroad\` is ` +
+        `**${SPY.abroad}**.`,
     );
     out.push('');
     out.push(
-      '**Two things to read this against.** This runs on `main`, so the ' +
-        'latecomers play the game *before* section 192 moved their arrival off ' +
-        "the Hive's doorstep -- their columns here are the old, shorter lives, " +
-        'and the three hoarders this is about are the Hive, the Unbound and the ' +
-        'Wandering Folk, only one of which 192 leaves alone. And in the want ' +
+      '**Two things to read this against.** The latecomers arrive clear of ' +
+        'everybody\'s towns when `HIVEKIN.clearOfCountsHive` is on, which it ' +
+        `**${HIVEKIN.clearOfCountsHive ? 'is' : 'is not'}** here -- so their ` +
+        'columns are the ' +
+        `${HIVEKIN.clearOfCountsHive ? 'longer lives section 192 shipped' : 'old, shorter lives'}` +
+        ', and the three hoarders this is about are the Hive, the Unbound and ' +
+        'the Wandering Folk, only one of which 192 leaves alone. And in the want ' +
         'table below, a row with **0 `live`** is a want this faction can never ' +
         'be offered at all (the Burrower is a Hive caste, the exorcist needs an ' +
         'Unbound to face), which is a different thing from an advance arriving ' +
@@ -444,7 +448,8 @@ describe('agents', () => {
     out.push('## what the agent abroad did with its turns');
     out.push('');
     out.push(
-      'One rung per turn, one agent abroad a side, and the two sinks sit third ' +
+      `One rung per turn, up to ${SPY.abroad} agent${SPY.abroad === 1 ? '' : 's'} ` +
+        'abroad a side, and the two sinks sit third ' +
         'and fourth. **This is the denominator section 195 did not have**: the ' +
         'census was written when the ladder was wreck-read-sweep-walk and the ' +
         'four rungs built on top of it were counted nowhere, so a share of it ' +
