@@ -5,7 +5,7 @@ import { estimate, HELD_OUT_BASES, NEW_GAME, playGame, seedSet, TUNED_BASES } fr
 import { reportStamp } from './stamp';
 import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
-import { SPY, SPY_TRACE, resetSpyWants } from '../src/sim/spying';
+import { SPY, SPY_TRACE, readsBy, resetSpyCoverage, resetSpyWants, townsCovered } from '../src/sim/spying';
 import { HIVEKIN } from '../src/sim/hivekin';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
@@ -89,6 +89,10 @@ interface Side {
    * move. Counted rather than argued, because a zero explains nothing.
    */
   turningOn: number;
+  /** Section 210: distinct towns this side read at least once, all game. */
+  covered: number;
+  /** Section 210: successful reads this side made, coverage's numerator. */
+  reads: number;
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -140,6 +144,20 @@ describe('agents', () => {
       SPY.reachableWants = true;
       SPY.comesHome = true;
     }
+    // Section 210: the pair that prices the walk. Moved together because they
+    // are the same question asked from two ends -- `travelWeight` is what a
+    // tile of walking costs in the sort, `remembers` is how soon a town is
+    // worth walking to again -- and 209's census put ten turns of walking
+    // behind every town read, on all four of its arms and both seed sets.
+    //
+    // **A paired arm answers "does the pair matter", not "which of them did
+    // it".** That is deliberate and it is the cheap question; a 2x2 is four
+    // probe arms a seed set and nobody should pay for it before the pair has
+    // shown it moves anything at all.
+    const travel = process.env.PROBE_TRAVEL;
+    if (travel !== undefined) SPY.travelWeight = Number(travel);
+    const memory = process.env.PROBE_REMEMBERS;
+    if (memory !== undefined) SPY.remembers = Number(memory);
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -152,7 +170,9 @@ describe('agents', () => {
     console.log(
       `${estimate(seeds.length)} -- agents, ${which}${researching ? ', researching' : ''}${
         listAt === null ? '' : `, listAt ${listAt}`
-      }${reachable && !comesHome ? ', reachable' : ''}${comesHome ? ', comesHome' : ''}`,
+      }${reachable && !comesHome ? ', reachable' : ''}${comesHome ? ', comesHome' : ''}`
+        + `${travel === undefined ? '' : `, travelWeight ${SPY.travelWeight}`}`
+        + `${memory === undefined ? '' : `, remembers ${SPY.remembers}`}`,
     );
 
     const rows: Side[] = [];
@@ -229,6 +249,9 @@ describe('agents', () => {
       for (const k of Object.keys(counters)) counters[k] = 0;
       // Instrument state, keyed by unit id, so it must not cross games.
       resetSpyWants();
+      // Section 210: coverage is per game too, and it is a `Record` rather
+      // than a number, so the generic zeroing above cannot reach it.
+      resetSpyCoverage();
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -254,6 +277,8 @@ describe('agents', () => {
             firstAbroad: -1,
             techs: 0,
             turningOn: -1,
+            covered: 0,
+            reads: 0,
           });
 
           if (side.knewOn < 0 && p.techs.includes(SPY_TECH)) {
@@ -298,6 +323,8 @@ describe('agents', () => {
         side.goldAtEnd = p?.gold ?? 0;
         side.techs = p?.techs.length ?? 0;
         side.turnsWith = side.knewOn < 0 ? 0 : (last?.turn ?? 0) - side.knewOn;
+        side.covered = p === undefined ? 0 : townsCovered(p.id);
+        side.reads = p === undefined ? 0 : readsBy(p.id);
         rows.push(side);
       }
       for (const [k, v] of Object.entries(WANT_TRACE.counts)) wants[k] = (wants[k] ?? 0) + v;
@@ -400,6 +427,29 @@ describe('agents', () => {
           `${f1(mean(rs.map((r) => r.peak)))} | ${f1(mean(rs.map((r) => r.atEnd)))} | ` +
           `**${share(rs.map((r) => r.firstAbroad >= 0))}%** | ` +
           `${ab.length ? f1(mean(ab.map((r) => r.firstAbroad))) : '--'} |`,
+      );
+    }
+    out.push('');
+    out.push('## how much of the map, as against how many reports');
+    out.push('');
+    out.push(
+      'Section 210. `read a town` in the census counts **reports**, and a side ' +
+        'that re-reads the two towns next door all game scores well on it while ' +
+        'knowing almost nothing. `covered` is distinct towns read at least ' +
+        'once; `per town` is reports divided by that, so **1.0 is a side that ' +
+        'never went back and a large number is a side that never went ' +
+        'anywhere**. This is the column `SPY.travelWeight` moves and the one ' +
+        'that was missing when 209 proposed moving it.',
+    );
+    out.push('');
+    out.push('| side | reports | towns covered | per town |');
+    out.push('|---|---|---|---|');
+    for (const f of sides) {
+      const rs = rows.filter((r) => r.faction === f);
+      const reports = mean(rs.map((r) => r.reads));
+      const cov = mean(rs.map((r) => r.covered));
+      out.push(
+        `| ${f} | ${f1(reports)} | ${f1(cov)} | ${cov === 0 ? '--' : f1(reports / cov)} |`,
       );
     }
     out.push('');
@@ -587,7 +637,8 @@ describe('agents', () => {
       `${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}` +
       `${researching ? '-researching' : ''}` +
       `${listAt === null ? '' : `-at${listAt}`}` +
-      `${reachable && !comesHome ? '-reachable' : ''}${comesHome ? '-comeshome' : ''}`;
+      `${reachable && !comesHome ? '-reachable' : ''}${comesHome ? '-comeshome' : ''}` +
+      `${travel === undefined ? '' : `-tw${travel}`}${memory === undefined ? '' : `-rem${memory}`}`;
     const name = reportName(`agents${arm}.md`, perBase, 6);
     writeFileSync(`tools/out/${name}`, `${report}\n`, 'utf8');
     WANT_TRACE.on = false;
