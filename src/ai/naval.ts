@@ -7,6 +7,7 @@ import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { playerCities } from '../sim/gamestate';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, roomAboard, unloadAll } from '../sim/ships';
+import { SPY_TRACE } from '../sim/spying';
 
 /**
  * The AI at sea.
@@ -453,7 +454,15 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       if (step.kind === 'blocked' && !routeTo(state, ship, v.x, v.y)) delete ship.voyage;
       if (!(ship.x === v.x && ship.y === v.y)) return;
     }
+    // Section 209: who actually got ashore, which is the number 199 forgot to
+    // ask for. Counted here and not in `ships.ts`, which cannot import
+    // `spying.ts` without closing the cycle `combat.ts` already opens, and
+    // counted as a *difference* across the call because `unloadAll` returns a
+    // total rather than a manifest -- a passenger with nowhere to step stays
+    // aboard, and that is the case this counter has to be able to miss.
+    const spiesAboard = (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
     unloadAll(state, ship, v.tx, v.ty);
+    SPY_TRACE.crossLanded += spiesAboard - (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
     if (!ship.cargo?.length) delete ship.voyage;
     return;
   }

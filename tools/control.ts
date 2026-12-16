@@ -225,6 +225,12 @@ export const control = () => {
   // arms were cancelled rather than run and the cancellation holds. See the
   // note on `SPY.comesHome` for the mechanism.
   SPY.comesHome = false;
+  // Section 209: and the destination 208 left standing -- a boat. Off until an
+  // arm says what it does, which this time is a live question and not a
+  // cancelled one: `landed` is the read, and it has never been measured.
+  // Implies `reachableWants`, so an arm must set both.
+  SPY.crosses = false;
+  SPY.crossStaleness = 2;
   // Slice 5: and agents wreck what somebody is building, both sides.
   SABOTAGE.enabled = true;
   SABOTAGE.ai = true;

@@ -140,6 +140,15 @@ describe('agents', () => {
       SPY.reachableWants = true;
       SPY.comesHome = true;
     }
+    // Section 209: and the destination 208 left as the only one standing. Also
+    // implies the filter, for the reason 198 gave and 209 repeats: without it
+    // the stalest town in the world wins the sort from across an ocean and
+    // every agent queues for a hull on turn one.
+    const crosses = process.env.PROBE_CROSSES === '1';
+    if (crosses) {
+      SPY.reachableWants = true;
+      SPY.crosses = true;
+    }
     if (raiders) NEW_GAME.barbarians = true;
     const held = process.env.PROBE_SEEDS === 'held-out';
     const which = held ? 'held-out' : 'tuned';
@@ -152,7 +161,9 @@ describe('agents', () => {
     console.log(
       `${estimate(seeds.length)} -- agents, ${which}${researching ? ', researching' : ''}${
         listAt === null ? '' : `, listAt ${listAt}`
-      }${reachable && !comesHome ? ', reachable' : ''}${comesHome ? ', comesHome' : ''}`,
+      }${reachable && !comesHome && !crosses ? ', reachable' : ''}${
+        comesHome ? ', comesHome' : ''
+      }${crosses ? ', crosses' : ''}`,
     );
 
     const rows: Side[] = [];
@@ -205,6 +216,8 @@ describe('agents', () => {
      * agent keeps re-choosing the same town it cannot reach.
      */
     const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0, watchSwept: 0, watchFound: 0 };
+    /** Section 209: the crossing branch, which is also an overlay on `turnNoTarget`. */
+    const sea = { asked: 0, waited: 0, noHull: 0, yielded: 0, landed: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -323,6 +336,11 @@ describe('agents', () => {
       stuck.watched += SPY_TRACE.noTargetWatched;
       stuck.watchSwept += SPY_TRACE.noTargetSwept;
       stuck.watchFound += SPY_TRACE.noTargetFound;
+      sea.asked += SPY_TRACE.crossAsked;
+      sea.waited += SPY_TRACE.crossWaited;
+      sea.noHull += SPY_TRACE.crossNoHull;
+      sea.yielded += SPY_TRACE.crossYielded;
+      sea.landed += SPY_TRACE.crossLanded;
     }
 
     const sides = [...new Set(rows.map((r) => r.faction))];
@@ -532,6 +550,40 @@ describe('agents', () => {
         'that never catches anybody is a turn wasted more tidily than before.',
     );
     out.push('');
+    out.push('## and the ones that went to sea');
+    out.push('');
+    out.push(
+      'Section 209, `SPY.crosses`. The same `turnNoTarget` denominator: these ' +
+        'are idle turns the agent spent getting itself across water instead, ' +
+        'asked before the home watch because 208 priced the home watch at ' +
+        'nothing.',
+    );
+    out.push('');
+    out.push('| | turns | share of idle |');
+    out.push('|---|---|---|');
+    const seaShare = (n: number): string => (idle === 0 ? '--' : `${Math.round((n / idle) * 100)}%`);
+    out.push(`| something across the water was worth it | ${sea.asked} | ${seaShare(sea.asked)} |`);
+    out.push(`| — walked to a hull, or stood by for one | ${sea.waited} | ${seaShare(sea.waited)} |`);
+    out.push(`| — asked, but no hull is built yet | ${sea.noHull} | ${seaShare(sea.noHull)} |`);
+    out.push(`| — stood down for a settler or another agent | ${sea.yielded} | ${seaShare(sea.yielded)} |`);
+    out.push('');
+    out.push(
+      `**Put ashore on another landmass: ${sea.landed}.** That is the number ` +
+        'this section lives or dies by, and the one 199 did not ask for -- it ' +
+        'read a destination without reading whether anybody arrived. A large ' +
+        '`asked` with a small `landed` is an agent that spends its life on a ' +
+        'beach, which is worse than the standing still it replaced; the three ' +
+        'rows above say which of the three ways that happened.',
+    );
+    if (sea.asked > 0 && sea.waited + sea.noHull + sea.yielded !== sea.asked) {
+      out.push('');
+      out.push(
+        `**The three rows do not sum to \`asked\` (${sea.waited + sea.noHull + sea.yielded} ` +
+          `against ${sea.asked}).** They are meant to partition it, so this is ` +
+          'an instrument fault and not a finding.',
+      );
+    }
+    out.push('');
     out.push('## what the standing want was doing, per decision');
     out.push('');
     out.push(
@@ -587,7 +639,8 @@ describe('agents', () => {
       `${held ? '-held-out' : ''}${raiders ? '-raiders' : ''}` +
       `${researching ? '-researching' : ''}` +
       `${listAt === null ? '' : `-at${listAt}`}` +
-      `${reachable && !comesHome ? '-reachable' : ''}${comesHome ? '-comeshome' : ''}`;
+      `${reachable && !comesHome && !crosses ? '-reachable' : ''}` +
+      `${comesHome ? '-comeshome' : ''}${crosses ? '-crosses' : ''}`;
     const name = reportName(`agents${arm}.md`, perBase, 6);
     writeFileSync(`tools/out/${name}`, `${report}\n`, 'utf8');
     WANT_TRACE.on = false;
