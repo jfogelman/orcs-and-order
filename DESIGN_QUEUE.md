@@ -22476,3 +22476,64 @@ otherwise look tempting on volume: it also halves how long the **army** trusts
 a file, so a share of those extra reports are re-reads of towns whose previous
 report the planner had already thrown away. No column in this ladder can see
 that, and the paired arm cannot be read as a pure espionage change.
+
+### Swept: the canary passed, the wins did not move
+
+216 games, two arms, both seed sets. The sweep's own estimate was 65 minutes.
+
+| | as shipped → far and seldom |
+|---|---|
+| **towns covered**, tuned | 16.22 → **17.74 (+9.4%)** |
+| **towns covered**, held-out | 16.63 → **18.59 (+11.8%)** |
+| reports, tuned | 22.13 → 20.65 (−6.7%) |
+| reports, held-out | 20.96 → 20.69 (−1.3%) |
+
+**Read 1 passed, and passed on an instrument that had never measured it.** The
+probe said +8% and +10% coverage with reports flat; the sweep says +9.4% and
++11.8% with reports flat, on 216 games of a different harness. The lever
+reached the mechanism and did the thing it was supposed to do. After 206's
+canary and 204's trip back for one, this is the first time the question was
+settled before the result was read rather than after.
+
+#### And the wins did not move
+
+| wins | tuned, ship → far | held-out, ship → far |
+|---|---|---|
+| Horde | 5 → 4 | 4 → 3 |
+| Kingdom | 16 → 17 | 12 → 14 |
+| Hivekin | 10 → 9 | 20 → 18 |
+| Wandering Folk | 0 → 2 | 1 → 0 |
+| Unbound | 8 → 6 | 5 → 7 |
+| **all** | **39 → 38** | **42 → 42** |
+
+Two of five sides move in opposite directions between the seed sets. The three
+that agree move by one or two games in 54, against
+[[sweep-noise-at-108-games]]'s bar of five. Captures go 17.3 → 17.5 and 16.8 →
+17.3; fights 470 → 491 and 475 → 479. Nothing here is a result.
+
+#### What that means, which is more than "another null"
+
+Every null in this arc so far could be explained away as the lever not
+reaching: 198's agent had nowhere to go, 199's and 208's home watch caught
+nobody, 209's boat landed agents but changed no reads. **This one reached.**
+The AI genuinely knows a tenth more of the map, measured twice on two
+instruments, and the game does not care.
+
+So the thing being optimised is not a thing the game rewards. An army plans off
+`lastReading` at `ai.ts:893`, and knowing 18 towns instead of 16 does not
+change which one it marches on often enough to matter -- plausibly because
+`nearestEnemyTarget` is dominated by distance and grudge, with hardness only
+one factor of several. **Four destinations for an espionage improvement are now
+priced at nothing: where the agent stands (198), what it watches (199, 208),
+whether it can cross water (209), and how much of the map it knows (210).**
+
+The next question in this arc, if there is one, is not about the agent at all.
+It is whether a *read* changes the army's behaviour enough to be worth having,
+which is a question about `nearestEnemyTarget`'s weights and not about spying.
+Nothing here recommends asking it.
+
+#### Shipped
+
+Nothing but the instrument. `SPY.travelWeight` stays 1.5, `SPY.remembers` stays
+12, and the coverage column, the two `control()` pins and the sweep canary
+stay, because all three were faults that predate this section.
