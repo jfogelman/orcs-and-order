@@ -82,7 +82,7 @@ export const DOUBLE_TRACE = {
   /** Offers refused -- and every one of these names the buyer. */
   refused: 0,
   /**
-   * Section 211: turns on which a side *could* have made the offer.
+   * Section 211: side-half-turns on which a side *could* have made the offer.
    *
    * **Availability, not uptake, and it is nobody's rate but the board's.** The
    * rung is player-only in its first slice, so no probe can measure how often
@@ -97,6 +97,14 @@ export const DOUBLE_TRACE = {
    * and measured as nothing for that reason alone.
    */
   couldHave: 0,
+  /**
+   * Side-half-turns that could have had one: the denominator.
+   *
+   * A side with no agent, or without the advance, is not a side that declined
+   * the offer -- it is a side the question was never put to. Counting those in
+   * would be 196's mistake, a share of the wrong denominator.
+   */
+  couldHaveOf: 0,
 };
 
 // The count of reports a double actually filed for its buyer lives in
@@ -266,14 +274,38 @@ export function makeDouble(
  * Whether the board is presenting the offer to this side anywhere.
  *
  * Counted for the probe, and read as **availability** -- see `couldHave`.
+ *
+ * `ignoreMoves` exists because of *when* a probe looks. `canDouble` requires
+ * movement left, which is right for an order and wrong for a sample: a probe
+ * reads the board at one fixed moment of the turn, and if every unit has
+ * already moved by then the count is zero for a reason that has nothing to do
+ * with the rung. **A counter that reads zero for the wrong reason is worse
+ * than no counter**, so the probe asks the question without that gate and the
+ * report says which question it asked.
  */
-export function doublesAvailable(state: GameState, playerId: number): number {
+export function doublesAvailable(state: GameState, playerId: number, ignoreMoves = false): number {
   let n = 0;
   for (const spy of state.units) {
     if (spy.owner !== playerId || !unitType(spy.type).spy) continue;
+    if (!ignoreMoves && spy.moves <= 0) continue;
+    const had = spy.moves;
+    if (ignoreMoves) spy.moves = Math.max(spy.moves, 1);
     for (const other of state.units) {
       if (canDouble(state, spy, other).ok) n++;
     }
+    spy.moves = had;
   }
   return n;
+}
+
+/**
+ * Whether this side is one the question can even be put to.
+ *
+ * It needs an agent of its own to make the approach and the advance that pays
+ * for it. Without both, a zero is an absence and not a refusal.
+ */
+export function couldBeOffered(state: GameState, playerId: number): boolean {
+  if (!DOUBLE.enabled || !SPY.enabled) return false;
+  if (!hasFlag(state.players[playerId], 'turning')) return false;
+  return state.units.some((u) => u.owner === playerId && unitType(u.type).spy);
 }

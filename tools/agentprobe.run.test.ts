@@ -7,6 +7,7 @@ import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
 import { SPY, SPY_TRACE, readsBy, resetSpyCoverage, resetSpyWants, townsCovered } from '../src/sim/spying';
 import { HIVEKIN } from '../src/sim/hivekin';
+import { DOUBLE_TRACE, couldBeOffered, doublesAvailable, resetDoubleTrace } from '../src/sim/double';
 import { NAVAL_TRACE } from '../src/ai/naval';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
@@ -239,6 +240,8 @@ describe('agents', () => {
     const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0, watchSwept: 0, watchFound: 0 };
     /** Section 209: the crossing branch, which is also an overlay on `turnNoTarget`. */
     const sea = { asked: 0, waited: 0, noHull: 0, yielded: 0, landed: 0, hulls: 0, hullsForPassage: 0 };
+    /** Section 211: side-turns the board offered a double, and side-turns it could have. */
+    const dbl = { could: 0, of: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -271,6 +274,7 @@ describe('agents', () => {
       // Section 210: coverage is per game too, and it is a `Record` rather
       // than a number, so the generic zeroing above cannot reach it.
       resetSpyCoverage();
+      resetDoubleTrace();
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -279,6 +283,24 @@ describe('agents', () => {
 
       playGame(seed, undefined, (s: GameState) => {
         end = s;
+        // Section 211: availability, sampled once a side a **half-turn**.
+        //
+        // **Not uptake.** The rung is player-only, and there is no player in a
+        // probe, so nothing here can say how often it is taken. What it says
+        // is how often the board put the offer in front of somebody at all,
+        // asked without the movement gate for the reason `doublesAvailable`
+        // gives. `playGame` calls this after every half-turn, so the unit here
+        // is a side-half-turn and not a side-turn -- naming it the other thing
+        // would halve the rate and be a column named for the wrong field. A player searching deliberately will beat an AI searching
+        // incidentally, so this is a floor under a player's chances and must
+        // never be quoted as a player's rate.
+        for (const p of s.players) {
+          if (p.barbarian) continue;
+          if (couldBeOffered(s, p.id)) {
+            DOUBLE_TRACE.couldHaveOf++;
+            if (doublesAvailable(s, p.id, true) > 0) DOUBLE_TRACE.couldHave++;
+          }
+        }
         for (const p of s.players) {
           if (p.barbarian) continue;
           const f = p.faction as string;
@@ -346,6 +368,8 @@ describe('agents', () => {
         side.reads = p === undefined ? 0 : readsBy(p.id);
         rows.push(side);
       }
+      dbl.could += DOUBLE_TRACE.couldHave;
+      dbl.of += DOUBLE_TRACE.couldHaveOf;
       for (const [k, v] of Object.entries(WANT_TRACE.counts)) wants[k] = (wants[k] ?? 0) + v;
       sinks.townOffers += SPY_TRACE.townOffers;
       sinks.townsBought += SPY_TRACE.townsBought;
@@ -455,6 +479,38 @@ describe('agents', () => {
           `${ab.length ? f1(mean(ab.map((r) => r.firstAbroad))) : '--'} |`,
       );
     }
+    out.push('');
+    out.push('## was the offer ever on the table');
+    out.push('');
+    out.push(
+      'Section 211, and **availability rather than uptake**. The double is ' +
+        'player-only, and a probe has no player, so nothing here says how often ' +
+        'it is taken. It says how often the board put an uncovered enemy agent ' +
+        "next to one of a side's own, asked once a side a **half-turn** and " +
+        'without the ' +
+        'movement gate -- a probe looks at one fixed moment and a unit that has ' +
+        'already moved would read as no opportunity. The denominator is ' +
+        'side-half-turns where that side **had an agent and the advance**, because a ' +
+        'side that could never ask did not decline.',
+    );
+    out.push('');
+    out.push(
+      `Side-half-turns the offer was on the table: **${dbl.could}** of ${dbl.of} ` +
+        `(**${dbl.of === 0 ? '--' : ((100 * dbl.could) / dbl.of).toFixed(1)}%**).`,
+    );
+    out.push('');
+    out.push(
+      dbl.could === 0
+        ? '**Zero, which decides it.** The board never arranged the situation in ' +
+            'these games, so a rung that needs it is a corridor nobody walks ' +
+            'down -- 203 shipped a lever with a reach of one agent in twenty and ' +
+            'measured nothing for that reason alone. A player who searches on ' +
+            'purpose will do better than an AI that does not, so this is a floor ' +
+            'and not a verdict on the player. But a floor of nothing is a floor.'
+        : 'A player searching deliberately beats an AI searching incidentally, ' +
+            'so read this as a **floor** under a player\'s chances and never as ' +
+            "a player's rate.",
+    );
     out.push('');
     out.push('## how much of the map, as against how many reports');
     out.push('');

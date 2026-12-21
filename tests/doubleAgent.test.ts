@@ -13,6 +13,7 @@ import {
   DOUBLE_TRACE,
   askingPrice,
   canDouble,
+  couldBeOffered,
   doubleOdds,
   doublesAvailable,
   makeDouble,
@@ -260,6 +261,25 @@ describe('availability, which is the board and not the player', () => {
     uncover(theirs, 0);
     ours.moves = 0;
     expect(doublesAvailable(state, 0)).toBe(0);
+  });
+
+  it('still counts it for a probe, which looks at one fixed moment', () => {
+    const { state, ours, theirs } = pair();
+    uncover(theirs, 0);
+    ours.moves = 0;
+    // The sampling question, and the reason it is a separate one: a probe
+    // reading the board after everybody has moved would see no opportunity
+    // anywhere and report a zero that is about the clock, not the rung.
+    expect(doublesAvailable(state, 0, true)).toBe(1);
+    expect(ours.moves, 'and it puts the unit back as it found it').toBe(0);
+  });
+
+  it('names the sides the question can even be put to', () => {
+    const { state } = pair();
+    expect(couldBeOffered(state, 0), 'an agent and the advance').toBe(true);
+    expect(couldBeOffered(state, 1), 'an agent but no advance').toBe(false);
+    state.units = state.units.filter((u) => u.owner !== 0);
+    expect(couldBeOffered(state, 0), 'the advance but no agent').toBe(false);
   });
 });
 
