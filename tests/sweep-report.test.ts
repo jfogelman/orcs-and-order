@@ -58,6 +58,7 @@ function outcome(over: Partial<Outcome> & { sides: FactionId[] }): Outcome {
     spyFinds: 2,
     spyFindsHidden: 1,
     spyReads: 1,
+    spyCovered: 1,
     spyWrecked: 0,
     spyLost: 0,
     agents: flat(1),
@@ -425,7 +426,14 @@ describe('the detection chain (section 203)', () => {
     // one -- and a NaN here would print as `NaN` and stop the column being
     // read at all.
     expect(row).not.toContain('NaN');
-    expect(row.trim().split(/\s+/).slice(-4)[0]).toBe('0');
+    // Found by name rather than by counting back from the end: this assertion
+    // read `slice(-4)[0]` until section 210 added a column to its right, and
+    // then silently started asserting about `reads` instead -- which is the
+    // same class of fault as a column named for the wrong field.
+    const cols = head.trim().split(/\s+/);
+    const at = cols.indexOf('when');
+    expect(at, 'the `when` column is still in the header').toBeGreaterThan(0);
+    expect(row.trim().split(/\s+/)[at]).toBe('0');
   });
 
   it('counts the agents a side lost, which is not the same as the ones it has', () => {

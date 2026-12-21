@@ -204,6 +204,12 @@ export const control = () => {
   // player ever uses measures as no mechanic at all.
   SPY.enabled = true;
   SPY.ai = true;
+  // Section 210: what the agent will walk for, and how long a report is worth
+  // believing. **Pinned because neither was**, which is the leak section 158's
+  // identity guard cannot see: an arm that moved either of these left it moved
+  // for every arm after it in the same run, and no column would have said so.
+  SPY.travelWeight = 1.5;
+  SPY.remembers = 12;
   // Section 194: the situational research branch, and the hoard that triggers
   // it. Pinned to the shipped values so an arm that is not asking about them
   // inherits the game rather than the previous arm.

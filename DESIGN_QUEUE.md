@@ -22598,3 +22598,221 @@ side. The majority stay home and sweep, and their career has never been
 counted at all. A claim about "an agent's career" from this table is a claim
 about the two that went out, which is the denominator 196 built and 203's
 census-share mistake is a reminder to say out loud.
+## 210. What a tile of walking costs, and how long a report is believed
+
+209's census found the one figure in the espionage arc that agrees everywhere:
+**about ten turns of walking behind every town read**, 10.3 / 9.9 / 9.7 / 9.9
+across four arms and both seed sets. The two levers that price that walk are
+`SPY.travelWeight` (1.5), the cost of a tile in `worth()`, and `SPY.remembers`
+(12), how soon a town is worth walking to again. Neither has ever moved.
+
+### Two gaps closed before anything moves
+
+**A column.** `SPY_TRACE.read` counts *reports*. Raising `travelWeight` makes a
+near town win the sort -- which is the point of raising it -- and the failure
+mode is an agent that re-reads the two towns next door for the rest of the
+game, which the old counter scores as a success. `SPY_COVERAGE` keys
+`owner|cityId`, and `readsBy` gives the per-side numerator, because
+`SPY_TRACE.read` pools every side and a ratio across two populations is 196's
+mistake in its other form. **Fifth instance of
+[[pre-registered-read-needs-a-column]]**, second caught before the run.
+
+**Two pins.** Neither lever was pinned in `control()`. An arm that moved either
+would have left it moved for every arm after it in the same run, with no column
+to say so -- the leak [[two-arms-one-game]] is about, which the identity guard
+cannot see because it compares settings and not outcomes. Both pinned, with a
+test that asserts it.
+
+### `remembers` has two jobs, and they pull opposite ways
+
+This is the thing that makes the pair awkward, and it was not visible from
+209's census. `SPY.remembers` is read in four places and they are not one
+mechanism:
+
+| | what it decides |
+|---|---|
+| `ai.ts:2178`, `2200` | whether a town is stale enough to be an errand at all |
+| `ai.ts:2221` | the cap on staleness in `worth()`, at `remembers * 3` |
+| `ai.ts:893` via `lastReading` | **whether the army still believes the file** |
+| `pedia.ts:1615` | the prose, which interpolates the lever and so cannot rot |
+
+The third is the one that matters here. A report is what replaces "assume
+middling" with a number when the army picks a target, so:
+
+- **Lower `remembers`** -- the agent re-reads sooner, which is the shorter walk
+  this section wants, **and the army throws files away sooner**, so more towns
+  read as *no idea* and it marches on the nearest rather than the weakest.
+- **Higher `remembers`** -- the army trusts files for longer, **and the agent
+  stops bothering to refresh them**, so what it trusts is older and more often
+  wrong.
+
+So the pair is not a clean gradient. `travelWeight` is purely the walk;
+`remembers` is the walk *and* the army's memory, in opposite directions.
+
+### The ladder, and why there is an attribution arm in it
+
+| arm | `travelWeight` | `remembers` | |
+|---|---|---|---|
+| 1 | 1.5 | 12 | as shipped |
+| 2 | 3.0 | 12 | **travel alone** -- the clean walking lever |
+| 3 | 3.0 | 6 | near and often, the pair as asked for |
+| 4 | 0.75 | 24 | far and seldom, the pair reversed |
+
+Arm 2 exists for the reason 199's filter-only arm existed: without it, anything
+arm 3 does is attributable to either lever, and one of the two also moves what
+the army believes. Four arms a seed set, 18 games each, is 144 games.
+
+**Three arms would drop arm 4** and still answer "does the pair matter, and
+which half did it". Arm 4 is the one that asks whether the shipped values are
+near a peak or on a slope, which is a different and less urgent question.
+
+### Pre-registered, in order
+
+1. **walked ÷ reports.** The 10.0 that agrees everywhere. If the pair cannot
+   move this, nothing downstream of it is worth reading.
+2. **towns covered**, per side. The risk column, and the reason it was built:
+   arm 3 should raise reports, and if it lowers coverage it has bought reports
+   with knowledge.
+3. **reports ÷ covered.** The re-read rate directly. 1.0 is a side that never
+   went back, a large number is one that never went anywhere.
+4. **reports**, absolute.
+5. The gold rungs and `wins`, and only on a sweep, and only if 1 and 2 both
+   move and agree across the seed sets.
+
+### The risk, written down first
+
+**Coverage is probably what play cares about and reports are the proxy that
+will look good.** An army plans off `lastReading`; knowing one town perfectly
+and nine not at all is worse than knowing ten roughly, and read 4 cannot tell
+those apart while read 2 can. If arm 3 raises reports and drops coverage, that
+is a worse game reported as a better one, and it is the specific way this
+section fails.
+
+A second one, smaller: every figure here is still about **agents abroad**, up
+to `SPY.abroad` of them a side. The agents at home have never been counted, and
+`travelWeight` does not apply to them at all.
+
+### Measured: the pair works by the wrong mechanism, and one arm surprised me
+
+Four arms, 18 games each, both seed sets, 144 games. Pooled over all five
+sides, per game, against the shipped arm. `AGREE` means the two seed sets moved
+the same way, which is [[sweep-noise-at-108-games]]'s bar.
+
+| vs shipped | walked ÷ read | towns covered | reports | re-reads per town |
+|---|---|---|---|---|
+| `travelWeight` 3.0 alone | −2% / −8% | **+14% / −4%** | +15% / +9% | +1% / +13% |
+| the pair, 3.0 / 6 | −22% / −24% | **+10% / −1%** | +60% / +43% | +46% / +44% |
+| reversed, 0.75 / 24 | +6% / +3% | **+8% / +10%** | −6% / −0.4% | −13% / −9% |
+
+#### The pair does what 210 feared, and it replicates
+
+Reports up **60% and 43%**, re-reads per town up **46% and 44%**, and the
+walking ratio down **22% and 24%** -- all four of those agree across the seed
+sets. And coverage does not move. So the ratio this section set out to improve
+*did* improve, by the one mechanism that makes it worthless: the agent walks
+less per report because it is walking to the same towns again, not because it
+is reaching new ones sooner.
+
+Isolating the second lever says it is the culprit. Against the `travelWeight`
+arm rather than the shipped one, adding `remembers 6` is +40% / +32% reports,
++45% / +27% re-reads, −20% / −17% on the ratio, and nothing on coverage. **The
+whole of the pair's effect is `remembers`, and all of it is revisiting.**
+
+On the old counter arm 3 is the best arm in the ladder by a distance. The
+coverage column is the only reason it is not the shipped setting.
+
+#### A correction: travelWeight's coverage gain was one seed set
+
+The tuned arm read **+14% coverage at an unchanged re-read rate**, and that was
+reported here as the useful half of the pair. **The held-out arm reads −4%.**
+Opposite signs, so it is not a finding, and the re-read rate it was paired with
+moves +1% on one set and +13% on the other. What survives for `travelWeight`
+3.0 alone is a few more reports and no reliable gain in how much of the map is
+known -- which is the same shape as everything else in this arc.
+
+#### The surprise: the only replicating coverage gain is the other direction
+
+**`travelWeight` 0.75 with `remembers` 24 covers 8% and 10% more towns, on both
+seed sets, at the lowest re-read rate in the ladder** (1.16 on both, agreeing to
+two figures) and with reports flat. The same quantity of intelligence, spread
+over about a tenth more of the map.
+
+That is the opposite of the direction 209's ten-turns-a-read implied, and it is
+the only coverage movement in 144 games that both seed sets support. It is also
+modest, bought a 3-6% worse walking ratio, and **says nothing about wins** --
+no arm here touches the result of a game. Three sections of nulls are reason
+not to assume a coverage gain is worth anything until a sweep says so.
+
+#### What ships
+
+Nothing. `SPY.travelWeight` stays 1.5 and `SPY.remembers` stays 12. The
+coverage column and the two `control()` pins ship, because both are
+instrument faults that were live before this section and would mislead the next
+arm that touches either lever.
+
+The unmeasured cost of `remembers 6` is worth repeating, since arm 3 would
+otherwise look tempting on volume: it also halves how long the **army** trusts
+a file, so a share of those extra reports are re-reads of towns whose previous
+report the planner had already thrown away. No column in this ladder can see
+that, and the paired arm cannot be read as a pure espionage change.
+
+### Swept: the canary passed, the wins did not move
+
+216 games, two arms, both seed sets. The sweep's own estimate was 65 minutes.
+
+| | as shipped → far and seldom |
+|---|---|
+| **towns covered**, tuned | 16.22 → **17.74 (+9.4%)** |
+| **towns covered**, held-out | 16.63 → **18.59 (+11.8%)** |
+| reports, tuned | 22.13 → 20.65 (−6.7%) |
+| reports, held-out | 20.96 → 20.69 (−1.3%) |
+
+**Read 1 passed, and passed on an instrument that had never measured it.** The
+probe said +8% and +10% coverage with reports flat; the sweep says +9.4% and
++11.8% with reports flat, on 216 games of a different harness. The lever
+reached the mechanism and did the thing it was supposed to do. After 206's
+canary and 204's trip back for one, this is the first time the question was
+settled before the result was read rather than after.
+
+#### And the wins did not move
+
+| wins | tuned, ship → far | held-out, ship → far |
+|---|---|---|
+| Horde | 5 → 4 | 4 → 3 |
+| Kingdom | 16 → 17 | 12 → 14 |
+| Hivekin | 10 → 9 | 20 → 18 |
+| Wandering Folk | 0 → 2 | 1 → 0 |
+| Unbound | 8 → 6 | 5 → 7 |
+| **all** | **39 → 38** | **42 → 42** |
+
+Two of five sides move in opposite directions between the seed sets. The three
+that agree move by one or two games in 54, against
+[[sweep-noise-at-108-games]]'s bar of five. Captures go 17.3 → 17.5 and 16.8 →
+17.3; fights 470 → 491 and 475 → 479. Nothing here is a result.
+
+#### What that means, which is more than "another null"
+
+Every null in this arc so far could be explained away as the lever not
+reaching: 198's agent had nowhere to go, 199's and 208's home watch caught
+nobody, 209's boat landed agents but changed no reads. **This one reached.**
+The AI genuinely knows a tenth more of the map, measured twice on two
+instruments, and the game does not care.
+
+So the thing being optimised is not a thing the game rewards. An army plans off
+`lastReading` at `ai.ts:893`, and knowing 18 towns instead of 16 does not
+change which one it marches on often enough to matter -- plausibly because
+`nearestEnemyTarget` is dominated by distance and grudge, with hardness only
+one factor of several. **Four destinations for an espionage improvement are now
+priced at nothing: where the agent stands (198), what it watches (199, 208),
+whether it can cross water (209), and how much of the map it knows (210).**
+
+The next question in this arc, if there is one, is not about the agent at all.
+It is whether a *read* changes the army's behaviour enough to be worth having,
+which is a question about `nearestEnemyTarget`'s weights and not about spying.
+Nothing here recommends asking it.
+
+#### Shipped
+
+Nothing but the instrument. `SPY.travelWeight` stays 1.5, `SPY.remembers` stays
+12, and the coverage column, the two `control()` pins and the sweep canary
+stay, because all three were faults that predate this section.

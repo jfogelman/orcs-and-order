@@ -11,7 +11,7 @@ import { bribeTally } from '../src/sim/bribery';
 import { CONTACT } from '../src/sim/contact';
 import { NEGOTIATION } from '../src/model/factions';
 import { DISGUISE } from '../src/sim/disguise';
-import { SPY, SPY_TRACE } from '../src/sim/spying';
+import { SPY, SPY_TRACE, resetSpyCoverage, townsCovered } from '../src/sim/spying';
 import { UNSEEN, UNSEEN_TRACE } from '../src/sim/unseen';
 import { SABOTAGE } from '../src/sim/sabotage';
 import { TURNING } from '../src/sim/turning';
@@ -444,6 +444,17 @@ export interface Outcome {
   spyFindsHidden: number;
   /** Reads taken, works wrecked, and agents lost in the act, across the game. */
   spyReads: number;
+  /**
+   * Section 210: distinct towns read, summed over the sides.
+   *
+   * **The canary, not the decision.** `spyReads` counts reports, and 210's
+   * probe found a lever that moves reports 43-60% without moving coverage at
+   * all. So an arm that changes one and not the other is telling the truth,
+   * and an arm that moves neither never reached the mechanism -- which is the
+   * distinction 204 had to go back for, and the reason this column is here
+   * before the run rather than after it.
+   */
+  spyCovered: number;
   spyWrecked: number;
   spyLost: number;
   /**
@@ -620,6 +631,10 @@ export function playGame(
   });
   const map = mapSignature(state);
   const spyBefore = spyCounts();
+  // Section 210: coverage is keyed `owner|cityId`, and city ids repeat from
+  // one game to the next -- so unlike every counter in `spyCounts`, it cannot
+  // be read as a difference. Emptied per game instead.
+  resetSpyCoverage();
   state.players[0].controller = 'ai';
   beginPlayerTurn(state, 0);
 
@@ -750,6 +765,11 @@ export function playGame(
     townsBought: each((id) => bribeTally(state, id).bought),
     townsLost: each((id) => bribeTally(state, id).lost),
     ...spySince(spyBefore),
+    // Section 210: summed over the sides that were in this game, because
+    // `townsCovered` is per owner and the rest of this block is not.
+    spyCovered: state.players
+      .filter((p) => !p.barbarian)
+      .reduce((n, p) => n + townsCovered(p.id), 0),
     spyFindTurns: findTurns,
     agents: each((id) => playerUnits(state, id).filter((u) => unitType(u.type).spy).length),
     // A side that was in the game and never lost one gets a zero, not a gap.
@@ -1075,6 +1095,7 @@ export interface Summary {
   spyFinds: number;
   spyFindsHidden: number;
   spyReads: number;
+  spyCovered: number;
   spyWrecked: number;
   spyLost: number;
   /**
@@ -1185,6 +1206,7 @@ export function summarise(results: ArmResult[]): Summary[] {
     spyFinds: mean(r.outcomes.map((o) => o.spyFinds)),
     spyFindsHidden: mean(r.outcomes.map((o) => o.spyFindsHidden)),
     spyReads: mean(r.outcomes.map((o) => o.spyReads)),
+    spyCovered: mean(r.outcomes.map((o) => o.spyCovered)),
     spyWrecked: mean(r.outcomes.map((o) => o.spyWrecked)),
     spyLost: mean(r.outcomes.map((o) => o.spyLost)),
     // Pooled over the arm rather than averaged over per-game means, so a game
@@ -1256,7 +1278,7 @@ export function report(results: ArmResult[]): string {
   // `wins` and `units` for exactly that reason.
   const spyHead =
     `${'detection'.padEnd(18)}${'set'.padEnd(10)}${pad('sweeps', 8)}${pad('dressed', 9)}${pad('hidden', 8)}` +
-    `${pad('finds', 7)}${pad('fHidden', 9)}${pad('when', 7)}${pad('reads', 7)}${pad('wrecked', 9)}${pad('lost', 7)}`;
+    `${pad('finds', 7)}${pad('fHidden', 9)}${pad('when', 7)}${pad('reads', 7)}${pad('cover', 7)}${pad('wrecked', 9)}${pad('lost', 7)}`;
   const spyBody = rows.map(
     (r) =>
       r.arm.padEnd(18) +
@@ -1272,6 +1294,7 @@ export function report(results: ArmResult[]): string {
       // The mean turn a find landed on. Zero means the arm found nobody.
       pad(r.spyFindTurn.toFixed(0), 7) +
       pad(r.spyReads.toFixed(2), 7) +
+      pad(r.spyCovered.toFixed(2), 7) +
       pad(r.spyWrecked.toFixed(2), 9) +
       pad(r.spyLost.toFixed(2), 7),
   );
@@ -1396,6 +1419,7 @@ export function rawRows(results: ArmResult[]): string {
     ['findsHidden', (o) => o.spyFindsHidden],
     ['findTurns', (o) => o.spyFindTurns],
     ['reads', (o) => o.spyReads],
+    ['covered', (o) => o.spyCovered],
     ['wrecked', (o) => o.spyWrecked],
     // Named for the field it carries, not for the thing a reader might want.
     // It went out of this function once as `agentsLost`, which is the name of

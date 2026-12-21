@@ -597,6 +597,47 @@ export function resetSpyWants(): void {
   for (const k of Object.keys(SPY_WANTS)) delete SPY_WANTS[Number(k)];
 }
 
+/**
+ * Section 210: which towns each side has ever read, as opposed to how often.
+ *
+ * **`SPY_TRACE.read` cannot answer the question 210 asks.** Raising
+ * `SPY.travelWeight` makes a near town win the sort, so reads can rise while
+ * the agent re-reads the same two towns next door for the rest of the game --
+ * more reports, less of the map. Coverage and volume come apart exactly where
+ * this section pushes, and nothing in the harness could tell them apart: the
+ * **fifth** time a pre-registered read has gone looking for a column that does
+ * not exist, and the second caught before the run.
+ *
+ * Keyed `owner|cityId`, and outside `SPY_TRACE` for the reason `SPY_WANTS` is:
+ * that object is all numbers by rule and the probes zero it generically.
+ */
+export const SPY_COVERAGE: Record<string, number> = {};
+
+export function resetSpyCoverage(): void {
+  for (const k of Object.keys(SPY_COVERAGE)) delete SPY_COVERAGE[k];
+}
+
+/** Distinct towns this side has read at least once, over the whole game. */
+export function townsCovered(owner: number): number {
+  const prefix = `${owner}|`;
+  return Object.keys(SPY_COVERAGE).filter((k) => k.startsWith(prefix)).length;
+}
+
+/**
+ * Successful reads this side made, which is coverage's numerator.
+ *
+ * `SPY_TRACE.read` is every side's reads at once, so it cannot be divided by
+ * one side's coverage -- the mistake `a-census-rots-as-branches-are-added` is
+ * about, in its other form: a ratio of two numbers counted over different
+ * populations.
+ */
+export function readsBy(owner: number): number {
+  const prefix = `${owner}|`;
+  let n = 0;
+  for (const [k, v] of Object.entries(SPY_COVERAGE)) if (k.startsWith(prefix)) n += v;
+  return n;
+}
+
 export const SPY_TRACE = {
   attempts: 0,
   read: 0,
@@ -883,6 +924,11 @@ export function readCity(state: GameState, unit: Unit, city: City): ReadOutcome 
   if (withRng(state, (rng) => rng.chance(readOdds(unit)))) {
     awardXp(state, unit, SPY.xpRead);
     SPY_TRACE.read++;
+    // Section 210: and *which* town, so volume and coverage can be told apart.
+    // Counted on the successful read and nowhere else -- an attempt that failed
+    // taught the reader nothing about this town, so it is not covered by it.
+    const key = `${unit.owner}|${city.id}`;
+    SPY_COVERAGE[key] = (SPY_COVERAGE[key] ?? 0) + 1;
     const reading = readingOf(state, city);
     remember(state, unit.owner, city, reading);
     return { kind: 'read', reading };

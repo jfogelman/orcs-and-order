@@ -1003,13 +1003,49 @@ const buildArms = (): Arm[] => {
   // game -- the thing section 158's identity guard exists to catch, written
   // in by hand. The ladder keeps its shape by naming the old default as the
   // arm that now has to be asked for.
+  // ## Section 210: far and seldom
+  //
+  // 209's census put about ten turns of walking behind every town read, and
+  // 210 moved the two levers that price that walk over four probe arms and
+  // both seed sets. Three of the four results were nothing. The exception:
+  // **`travelWeight` 0.75 with `remembers` 24 covered 8% and 10% more towns**,
+  // on both seed sets, at the lowest re-read rate in the ladder (1.16 on both)
+  // and with reports flat. The same intelligence spread over a tenth more of
+  // the map, and the opposite direction from the one the census implied.
+  //
+  // It is the only coverage movement in 144 games that both sets support, and
+  // **no probe arm touches the result of a game**, which is what this asks.
+  //
+  // ### What the pair does, so a null can be read
+  //
+  // Lower `travelWeight` makes distance matter less in `worth()`, so a far
+  // stale town can beat a near one. Higher `remembers` raises the bar a town
+  // must be stale by to be an errand at all -- and, through `lastReading` at
+  // `ai.ts:893`, **leaves the army believing a file for twice as long**. That
+  // second job is why this arm is not a pure espionage change and why the
+  // probe could not price it: an older file acted on is a target chosen off
+  // intelligence that may have gone wrong since.
+  //
+  // So the arm can lose in a way the probe cannot see, and the honest reading
+  // of a loss is "one of these two, and this run cannot say which".
+  //
+  // ### Pre-registered
+  //
+  // 1. **`cover`** -- the canary. 210's probe says +8-10% distinct towns. If
+  //    this arm does not show it, the sweep did not reach the mechanism and
+  //    nothing below is worth reading. Section 204 had to go back for exactly
+  //    this, which is why the column shipped before the run.
+  // 2. **wins**, per faction, both seed sets agreeing. The Kingdom and the
+  //    Horde are the sides with agents to spare; the Hive's espionage is thin.
+  // 3. `reads` -- expected flat. Rising reads with flat cover is the pair's
+  //    other direction and would mean the lever went the wrong way.
+  // 4. `captures` and `combats`, since a better-targeted army is the only
+  //    route by which knowing more towns could pay at all.
   return [
     research('as shipped', () => {}),
-    research('one abroad', () => {
-      SPY.abroad = 1;
-    }),
-    research('three abroad', () => {
-      SPY.abroad = 3;
+    research('far and seldom', () => {
+      SPY.travelWeight = 0.75;
+      SPY.remembers = 24;
     }),
   ];
 };
