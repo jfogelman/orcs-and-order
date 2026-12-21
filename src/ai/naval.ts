@@ -7,6 +7,27 @@ import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { playerCities } from '../sim/gamestate';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, roomAboard, unloadAll } from '../sim/ships';
+import { SPY_TRACE } from '../sim/spying';
+
+/**
+ * Section 209: how much production attention went to carriers.
+ *
+ * **These are city-turns, not hulls, and the difference matters.**
+ * `chooseProduction` is re-run every turn for every city (`ai.ts:3597`), so a
+ * city that spends six turns building a raft answers "carrier" up to six times
+ * and is counted each time. 612 of these over 18 games is about 34 a game
+ * across a 250-turn game -- plainly decisions and not a navy.
+ *
+ * It was called `carriersChosen` and described as "hulls the yards were asked
+ * for" when it was written, which is the defect
+ * [[a-column-can-be-named-for-the-wrong-field]] is about: the figure was right
+ * and the name turned it into a claim about ships. Renamed before any of it
+ * was quoted.
+ *
+ * Read arm against arm and as a proxy only. The honest column for hammers is a
+ * counter on the carrier that actually *completes*, which nothing has yet.
+ */
+export const NAVAL_TRACE = { carrierCityTurns: 0, carrierCityTurnsForPassage: 0 };
 
 /**
  * The AI at sea.
@@ -453,7 +474,15 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       if (step.kind === 'blocked' && !routeTo(state, ship, v.x, v.y)) delete ship.voyage;
       if (!(ship.x === v.x && ship.y === v.y)) return;
     }
+    // Section 209: who actually got ashore, which is the number 199 forgot to
+    // ask for. Counted here and not in `ships.ts`, which cannot import
+    // `spying.ts` without closing the cycle `combat.ts` already opens, and
+    // counted as a *difference* across the call because `unloadAll` returns a
+    // total rather than a manifest -- a passenger with nowhere to step stays
+    // aboard, and that is the case this counter has to be able to miss.
+    const spiesAboard = (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
     unloadAll(state, ship, v.tx, v.ty);
+    SPY_TRACE.crossLanded += spiesAboard - (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
     if (!ship.cargo?.length) delete ship.voyage;
     return;
   }
@@ -643,7 +672,18 @@ export function shipToBuild(
   if (carrier && (waiting > 0 || lost || blind)) {
     const want = Math.min(NAVAL.maxCarriers, Math.max(1, Math.ceil(waiting / carrier.carries)));
     const have = carriers(state, city.owner).length + building((t) => t.carries > 0);
-    if (have < want) return { kind: 'unit', id: carrier.id };
+    if (have < want) {
+      // Section 209: the lever's bill, which nothing else in the harness could
+      // read. An agent asking for passage raises `waiting`, so it can put a
+      // hull in a yard -- and a hull is 35 to 40 shields that did not go into
+      // a garrison. The sweep and the probe both had **no ships column at
+      // all**, which is the fourth time a pre-registered read has gone looking
+      // for one; see `a-pre-registered-read-needs-a-column`. Caught before the
+      // run this time rather than after it.
+      NAVAL_TRACE.carrierCityTurns++;
+      if (waiting > 0) NAVAL_TRACE.carrierCityTurnsForPassage++;
+      return { kind: 'unit', id: carrier.id };
+    }
   }
   if (warship) {
     const viewer = state.players[city.owner];
