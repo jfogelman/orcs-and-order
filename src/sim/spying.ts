@@ -801,6 +801,8 @@ export const SPY_TRACE = {
   crossYielded: 0,
   /** Section 209: agents actually put ashore on another landmass. */
   crossLanded: 0,
+  /** Section 211: reports a doubled agent filed for the side that bought it. */
+  doubleFed: 0,
   /**
    * Section 199: and what those turns did, which is the only thing that makes
    * coming home worth anything.
@@ -931,6 +933,17 @@ export function readCity(state: GameState, unit: Unit, city: City): ReadOutcome 
     SPY_COVERAGE[key] = (SPY_COVERAGE[key] ?? 0) + 1;
     const reading = readingOf(state, city);
     remember(state, unit.owner, city, reading);
+    // Section 211: and again for whoever bought this agent. **The owner's file
+    // is written first and is not touched** -- a double does not lie to the
+    // side it works for, it reports to two. The buyer's coverage is counted
+    // too, so 210's column tells the truth about where these reports came
+    // from: their home ground, which is the whole case for the rung.
+    if (unit.doubledTo !== undefined && unit.doubledTo !== unit.owner) {
+      remember(state, unit.doubledTo, city, reading);
+      const fedKey = `${unit.doubledTo}|${city.id}`;
+      SPY_COVERAGE[fedKey] = (SPY_COVERAGE[fedKey] ?? 0) + 1;
+      SPY_TRACE.doubleFed++;
+    }
     return { kind: 'read', reading };
   }
 
