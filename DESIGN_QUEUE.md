@@ -22953,3 +22953,31 @@ a design one.
 `ready: true`, an Orcpedia topic, and the card note on the agent -- the note is
 read off `SPY_ACTIONS` by risk order, so the rung lands in the right place
 there by itself, which is what section 136 built that loop for.
+
+### Ruled, 2026-12-21
+
+Jeremy took all five as proposed:
+
+1. **The feed.** Their agent stays theirs, keeps moving under their orders, and
+   every town it reads is filed for the doubler too.
+2. **Gold to make the offer, the 4.5 exposure only if it is refused.** The one
+   rung on the ladder with two prices, and the Orcpedia carries the explanation.
+3. **A refusal names you for certain; a success does not.** Turning's shape.
+4. A double can be found and ended by its owner's own `searchFrom`.
+5. **Player-only in the first slice.** The AI does not get it.
+
+#### Which makes the dose question unanswerable as posed, and that is worth saying
+
+The risk written down above was that the rung needs an uncovered enemy agent
+beside yours, and 204 measured the AI reaching one in twenty. **With the rung
+player-only, no probe can answer that**, because there is no player in a probe.
+
+What a probe *can* count is whether the board ever presents the situation:
+**how often any side has an uncovered enemy agent standing next to one of its
+own agents.** That is not the player's rate and must not be quoted as one -- a
+player searching deliberately will beat an AI that searches incidentally. But
+if the board hardly ever arranges it in 18 games of AI play, the rung is a
+corridor nobody walks down, and that is worth knowing before the UI is built.
+
+So the counter measures **availability of the situation**, not uptake of the
+rung, and the report says so in those words.
