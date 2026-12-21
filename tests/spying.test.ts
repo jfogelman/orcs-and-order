@@ -269,8 +269,13 @@ describe('what a spy order is worth risking', () => {
   it('offers only what is actually built', () => {
     // The unbuilt entries exist to calibrate the scale, not to be ordered. If
     // one is ever wired up, this is the line that has to be changed on purpose.
+    //
+    // Section 211 changed it on purpose: `double` is built and offered. `turn`
+    // stays out, and is the reason this list is not simply "everything" --
+    // turning a soldier is playable but priced in gold rather than in risk, so
+    // it sits off the ladder and the card note documents it separately.
     expect(Object.entries(SPY_ACTIONS).filter(([, a]) => a.ready).map(([id]) => id).sort()).toEqual(
-      ['buy', 'gossip', 'incite', 'read', 'sabotage', 'search'],
+      ['buy', 'double', 'gossip', 'incite', 'read', 'sabotage', 'search'],
     );
   });
 

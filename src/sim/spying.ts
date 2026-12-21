@@ -501,7 +501,20 @@ export const SPY_ACTIONS: Record<string, SpyAction> = {
    * is only worth reading against the whole ladder.
    */
   buy: { verb: 'Buy', risk: 4.0, ready: true },
-  double: { verb: 'Turn their agent in', risk: 4.5, ready: false },
+  /**
+   * Section 211: buying somebody else's agent, who stays somebody else's.
+   *
+   * **The top of the ladder and the only rung charged twice** -- gold to make
+   * the offer, and this exposure only if it is refused. Turning a soldier is
+   * the nearest thing to it and sits off the ladder entirely, priced in gold
+   * alone; the double is on it because it is the one offer made in front of
+   * somebody whose trade is noticing.
+   *
+   * Above buying a town by the same judgement 184 recorded there: that rung is
+   * one conversation with one magistrate, and this one is an approach to a
+   * professional who will recognise the approach for what it is.
+   */
+  double: { verb: 'Buy their agent', risk: 4.5, ready: true },
 };
 
 /**

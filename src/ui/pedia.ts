@@ -22,6 +22,7 @@ import { BURROW, burrows } from '../sim/burrow';
 import { DIFFICULTIES, difficultyOf } from '../sim/difficulty';
 import { MOODS, PEACE, STANDING, TRIBUTE } from '../sim/diplomacy';
 import { RISK_BANDS, SPY, SPY_ACTIONS } from '../sim/spying';
+import { DOUBLE } from '../sim/double';
 import { UNSEEN } from '../sim/unseen';
 import { SABOTAGE } from '../sim/sabotage';
 import { BRIBE } from '../sim/bribery';
@@ -1524,6 +1525,35 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
           know exactly what they went for, so expect them to be sore about it for
           ${BRIBE.resentment} turns. As with any offer made by walking up and speaking,
           <strong>the money is gone either way and a refusal names you</strong>.
+        </p>`
+        }${
+          !DOUBLE.enabled
+            ? ''
+            : `
+        ${subhead(`${SPY_ACTIONS.double.verb} — ${techNamed('turning')}`)}
+        <p class="flavor">
+          <strong>The top of the ladder, and the only rung aimed at a person in the
+          same trade.</strong> An agent of theirs that you can see for what it is &mdash;
+          because you searched and saw through it, or because it never bothered to
+          dress up &mdash; can be paid to go on being theirs.
+        </p>
+        <p class="flavor">
+          <strong>Nothing about it changes, and that is the whole point.</strong> It
+          keeps their colours, their orders and its place in their muster; they are
+          never told, because there is nothing to tell. What changes is that every
+          town it looks at, you read over its shoulder. <strong>Those are towns your
+          own agents will mostly never reach</strong> &mdash; their home ground, behind
+          their lines &mdash; and it goes on reporting for as long as it lives, which
+          may well be longer than the agent who bought it.
+        </p>
+        <p class="flavor">
+          <strong>It is the one order in the game charged twice.</strong> Gold to make
+          the offer, which is spent whether or not it is taken &mdash; and, if it is
+          <em>refused</em>, the risk of being named, the steepest on the ladder. A
+          success costs you nothing but the money: the one person who will never
+          report you is the one holding your purse. Somebody already reporting to a
+          third party cannot be bought again, and their own searches may find the
+          arrangement and end it.
         </p>`
         }`,
       },

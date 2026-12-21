@@ -6,6 +6,8 @@ import type { TurnOutcome } from '../sim/turning';
 import type { StandingReading } from '../sim/gossip';
 import type { InciteOutcome } from '../sim/incite';
 import { TURNING, askingPrice, turnOdds } from '../sim/turning';
+import type { DoubleOutcome } from '../sim/double';
+import { askingPrice as doublePrice, doubleExposure, doubleOdds } from '../sim/double';
 import type { BuyOutcome } from '../sim/bribery';
 import { BRIBE, buyOdds, townPrice } from '../sim/bribery';
 import { talkingAlready } from '../sim/unrest';
@@ -354,6 +356,105 @@ export function openOfferResult(
         <div class="spy-notice blown"><strong>We were named.</strong> This is the one
         thing a spy does by walking up and speaking, so there was never a version of
         it that stayed anonymous once it failed. The money is gone too.</div>
+      </div>`,
+  });
+}
+
+/**
+ * Section 211: an offer to somebody in the same trade.
+ *
+ * **The one dialog in the game that has to show two prices**, because this is
+ * the one rung charged in gold *and* in exposure. Both are on screen before
+ * the button is pressed: the gold on the button, the exposure beside it, and
+ * the asymmetry spelled out -- a refusal names you, a success does not.
+ *
+ * It is deliberately the same shape as `openOffer`, which buys a soldier: a
+ * player who has learned one bribe should not have to learn another. What it
+ * does not copy is the pay-later row. A soldier can be bought on credit
+ * because it stays where it is until the bill falls due; a double starts
+ * reporting the moment it agrees, and there is nothing to defer.
+ */
+export function openDouble(
+  state: GameState,
+  spy: Unit,
+  target: Unit,
+  onChoose: (gold: number) => void,
+): void {
+  const purse = state.players[spy.owner]?.gold ?? 0;
+  const them = state.players[target.owner]?.name ?? 'they';
+  const named = Math.round(doubleExposure(spy) * 100);
+  const row = (label: string, share: number) => {
+    const gold = Math.round(doublePrice(target) * share);
+    const odds = Math.round(doubleOdds(spy, target, gold) * 100);
+    const afford = gold <= purse;
+    return `<button class="small${afford ? '' : ' disabled'}" data-gold="${gold}"
+              ${afford ? '' : 'disabled'}>${escapeHtml(label)} &middot; ${gold}g &middot; ${odds}%</button>`;
+  };
+  openModal({
+    title: 'An Offer To A Professional',
+    width: 'min(560px, 96vw)',
+    body: `
+      <div class="panel-body">
+        <div class="stat-row"><span class="label">They are asking</span><span class="value">${doublePrice(target)}g</span></div>
+        <div class="stat-row"><span class="label">We have</span><span class="value">${purse}g</span></div>
+        <div class="stat-row"><span class="label">If they refuse, we are named</span><span class="value">${named}%</span></div>
+        <p class="flavor">They stay ${escapeHtml(them)}'s. They go on doing exactly what
+        they were doing &mdash; same orders, same colours, same place in
+        ${escapeHtml(them)}'s muster &mdash; and every town they look at, we read over
+        their shoulder. Nobody is told, because there is nothing to tell.</p>
+      </div>
+      <div class="panel-body">
+        <div class="button-row">
+          ${row('Thin', 0.5)}${row('Fair', 1)}${row('Generous', 1.6)}
+        </div>
+        <p class="flavor">The money is spent whatever they say. <strong>A refusal is
+        the dangerous half</strong>: you have walked up to somebody whose trade is
+        noticing and made them an offer. Agree, and the one person who will never
+        report you is the one holding your purse.</p>
+      </div>
+      <div class="modal-actions"><button class="small" data-act="never-mind">Never mind</button></div>`,
+    onMount: (root, close) => {
+      root.querySelectorAll<HTMLElement>('[data-gold]').forEach((b) => {
+        b.addEventListener('click', () => {
+          close();
+          onChoose(Number(b.dataset.gold));
+        });
+      });
+      root.querySelector('[data-act="never-mind"]')?.addEventListener('click', () => close());
+    },
+  });
+}
+
+/** What came of the offer to their agent. */
+export function openDoubleResult(state: GameState, target: Unit, outcome: DoubleOutcome): void {
+  const them = state.players[target.owner]?.name ?? 'They';
+  if (outcome.kind === 'doubled') {
+    openModal({
+      title: 'Ours Now, And Still Theirs',
+      width: 'min(560px, 96vw)',
+      body: `
+        <div class="panel-body">
+          <p style="font-size:15px">They took the ${outcome.gold} gold.</p>
+          <div class="spy-notice safe"><strong>Nothing about them changes.</strong>
+          ${escapeHtml(them)} will go on sending them wherever they please, and we will
+          know what they find there &mdash; including the places our own agents will
+          never walk to.</div>
+        </div>`,
+    });
+    return;
+  }
+  openModal({
+    title: 'They Said No',
+    width: 'min(560px, 96vw)',
+    body: `
+      <div class="panel-body">
+        <p style="font-size:15px">They heard the offer of ${outcome.gold} gold and turned it down.</p>
+        <div class="spy-notice ${outcome.named ? 'blown' : 'safe'}">${
+          outcome.named
+            ? `<strong>We were named.</strong> ${escapeHtml(them)} know whose agent walked up to theirs, and our disguise is no use against them any more.`
+            : `<strong>They cannot say who asked.</strong> Somebody made ${escapeHtml(them)}'s agent an offer, and that is all anybody knows.`
+        }</div>
+        <p class="flavor">The money is gone either way.</p>
       </div>`,
   });
 }
