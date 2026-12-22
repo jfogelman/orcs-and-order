@@ -15,6 +15,11 @@ import {
   canDouble,
   couldBeOffered,
   doubleOdds,
+  episodeCount,
+  longestEpisode,
+  noteDoubleEpisodes,
+  resetDoubleEpisodes,
+  sidesOffered,
   doublesAvailable,
   makeDouble,
   resetDoubleTrace,
@@ -48,6 +53,7 @@ function pair(): { state: GameState; ours: Unit; theirs: Unit } {
 
 beforeEach(() => {
   resetDoubleTrace();
+  resetDoubleEpisodes();
   for (const k of Object.keys(SPY_TRACE) as (keyof typeof SPY_TRACE)[]) SPY_TRACE[k] = 0;
 });
 
@@ -305,5 +311,71 @@ describe('the lever', () => {
     } finally {
       SPY.enabled = true;
     }
+  });
+});
+
+describe('episodes, which is the reading the rate could not give', () => {
+  it('counts one pairing once however long it stands', () => {
+    const { state, theirs } = pair();
+    uncover(theirs, 0);
+    for (let i = 0; i < 12; i++) noteDoubleEpisodes(state, 0);
+    // The whole point: twelve half-turns of the same two agents standing
+    // there is one chance, not twelve.
+    expect(episodeCount(), 'one pairing').toBe(1);
+    expect(longestEpisode(), 'that stood for twelve half-turns').toBe(12);
+    expect(sidesOffered()).toBe(1);
+  });
+
+  it('counts two pairings as two', () => {
+    const { state, theirs } = pair();
+    uncover(theirs, 0);
+    const second = spawnUnit(state, 1, 'skulker', 9, 10);
+    second.disguise = { owner: 1, type: 'peon' };
+    uncover(second, 0);
+    noteDoubleEpisodes(state, 0);
+    expect(episodeCount()).toBe(2);
+    expect(longestEpisode()).toBe(1);
+  });
+
+  it('does not reopen an episode when the same two meet again', () => {
+    const { state, theirs } = pair();
+    uncover(theirs, 0);
+    noteDoubleEpisodes(state, 0);
+    theirs.x = 30;
+    noteDoubleEpisodes(state, 0);
+    theirs.x = 11;
+    noteDoubleEpisodes(state, 0);
+    // Conservative on purpose: the risk guarded against is a count that
+    // flatters the rung, so a second meeting of the same pair is not a second
+    // episode.
+    expect(episodeCount()).toBe(1);
+    expect(longestEpisode(), 'and the apart half-turn is not counted').toBe(2);
+  });
+
+  it('counts a side once a half-turn however many offers it has', () => {
+    const { state, theirs } = pair();
+    uncover(theirs, 0);
+    const second = spawnUnit(state, 1, 'skulker', 9, 10);
+    second.disguise = { owner: 1, type: 'peon' };
+    uncover(second, 0);
+    noteDoubleEpisodes(state, 0);
+    expect(sidesOffered(), 'one side, two offers').toBe(1);
+  });
+
+  it('records nothing for a side the board never offered anything to', () => {
+    const { state } = pair();
+    noteDoubleEpisodes(state, 0);
+    expect(episodeCount()).toBe(0);
+    expect(sidesOffered()).toBe(0);
+    expect(longestEpisode()).toBe(0);
+  });
+
+  it('leaves movement as it found it, like the rate counter does', () => {
+    const { state, ours, theirs } = pair();
+    uncover(theirs, 0);
+    ours.moves = 0;
+    noteDoubleEpisodes(state, 0);
+    expect(episodeCount(), 'a probe looks at one fixed moment').toBe(1);
+    expect(ours.moves).toBe(0);
   });
 });

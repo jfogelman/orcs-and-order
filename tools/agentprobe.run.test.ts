@@ -7,7 +7,17 @@ import { control } from './control';
 import { WANT_TRACE } from '../src/ai/wants';
 import { SPY, SPY_TRACE, readsBy, resetSpyCoverage, resetSpyWants, townsCovered } from '../src/sim/spying';
 import { HIVEKIN } from '../src/sim/hivekin';
-import { DOUBLE_TRACE, couldBeOffered, doublesAvailable, resetDoubleTrace } from '../src/sim/double';
+import {
+  DOUBLE_TRACE,
+  couldBeOffered,
+  doublesAvailable,
+  episodeCount,
+  longestEpisode,
+  noteDoubleEpisodes,
+  resetDoubleEpisodes,
+  resetDoubleTrace,
+  sidesOffered,
+} from '../src/sim/double';
 import { NAVAL_TRACE } from '../src/ai/naval';
 import { unitType } from '../src/model/units';
 import { hasFlag } from '../src/sim/rules';
@@ -241,7 +251,7 @@ describe('agents', () => {
     /** Section 209: the crossing branch, which is also an overlay on `turnNoTarget`. */
     const sea = { asked: 0, waited: 0, noHull: 0, yielded: 0, landed: 0, hulls: 0, hullsForPassage: 0 };
     /** Section 211: side-turns the board offered a double, and side-turns it could have. */
-    const dbl = { could: 0, of: 0 };
+    const dbl = { could: 0, of: 0, episodes: 0, sideGames: 0, sidesAble: 0, longest: 0, games: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
     const wants: Record<string, number> = {};
 
@@ -275,6 +285,7 @@ describe('agents', () => {
       // than a number, so the generic zeroing above cannot reach it.
       resetSpyCoverage();
       resetDoubleTrace();
+      resetDoubleEpisodes();
 
       const sides: Record<string, Side> = {};
       /** Spy unit ids seen last look, per faction. */
@@ -299,6 +310,7 @@ describe('agents', () => {
           if (couldBeOffered(s, p.id)) {
             DOUBLE_TRACE.couldHaveOf++;
             if (doublesAvailable(s, p.id, true) > 0) DOUBLE_TRACE.couldHave++;
+            noteDoubleEpisodes(s, p.id);
           }
         }
         for (const p of s.players) {
@@ -370,6 +382,11 @@ describe('agents', () => {
       }
       dbl.could += DOUBLE_TRACE.couldHave;
       dbl.of += DOUBLE_TRACE.couldHaveOf;
+      dbl.episodes += episodeCount();
+      dbl.sideGames += sidesOffered();
+      dbl.longest = Math.max(dbl.longest, longestEpisode());
+      dbl.games++;
+      dbl.sidesAble += (end as GameState | null)?.players.filter((p) => !p.barbarian).length ?? 0;
       for (const [k, v] of Object.entries(WANT_TRACE.counts)) wants[k] = (wants[k] ?? 0) + v;
       sinks.townOffers += SPY_TRACE.townOffers;
       sinks.townsBought += SPY_TRACE.townsBought;
@@ -510,6 +527,24 @@ describe('agents', () => {
         : 'A player searching deliberately beats an AI searching incidentally, ' +
             'so read this as a **floor** under a player\'s chances and never as ' +
             "a player's rate.",
+    );
+    out.push('');
+    out.push(
+      `Distinct pairings that stood at least once: **${dbl.episodes}** over ` +
+        `${dbl.games} games (**${(dbl.episodes / Math.max(1, dbl.games)).toFixed(1)}** a game). ` +
+        `Side-games with at least one offer: **${dbl.sideGames}** of ${dbl.sidesAble} ` +
+        `(**${dbl.sidesAble === 0 ? '--' : ((100 * dbl.sideGames) / dbl.sidesAble).toFixed(0)}%**). ` +
+        `Longest a single pairing stood: **${dbl.longest}** half-turns.`,
+    );
+    out.push('');
+    out.push(
+      '**This is the reading the half-turn rate could not give.** A pairing ' +
+        'keyed `buyer|spy|target` counts once however long the two stand there, ' +
+        'so `longest` is what says which way to read the rate above: near 1 and ' +
+        'those were separate chances, large and it was one standoff counted over ' +
+        'and over. **Side-games is the number that matters to a player** -- not ' +
+        'how often the offer stood, but whether it ever stood at all in a game, ' +
+        'which is the only form of the question a player meets.',
     );
     out.push('');
     out.push('## how much of the map, as against how many reports');
