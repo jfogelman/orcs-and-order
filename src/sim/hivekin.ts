@@ -3,7 +3,7 @@ import type { FactionDef } from '../model/factions';
 import type { BroodBonus, City, GameState, Player, Unit } from '../model/types';
 import { TERRAIN } from '../model/terrain';
 import { unitType } from '../model/units';
-import { arrivalTurnFor, dueNow, latecomers } from './arrivals';
+import { arrivalTurnFor, dueNow, hasArrived, latecomers } from './arrivals';
 import { anyUnitAt, contenders, log, makePlayer, playerCities, spawnUnit, tilesChanged, unitAt, unitsAt } from './gamestate';
 import { ensureWilds } from './barbarians';
 import { tileYield } from './city';
@@ -480,7 +480,12 @@ export function maybeArrive(state: GameState): void {
   if (!spot) return;
 
   const tileCount = state.width * state.height;
-  const side = makePlayer(state.players.length, due.faction, 'ai', tileCount);
+  // Section 158's second run: a latecomer may be the *second* seat of a side
+  // that is already here, and then it wants the twin's name, leader and
+  // colour rather than a second copy of the original's. Asked before the push
+  // so the seat being added is not counted as evidence of itself.
+  const twin = hasArrived(state, due.faction);
+  const side = makePlayer(state.players.length, due.faction, 'ai', tileCount, twin);
   state.players.push(side);
 
   const def: FactionDef = FACTIONS[due.faction];

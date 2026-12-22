@@ -274,7 +274,31 @@ export const PAIR_TRACE = {
   /** Pairs of each sort that existed at all, as the denominator. */
   pairsKin: 0,
   pairsOther: 0,
+  /**
+   * The same three kin tallies again, split by **which** side the pair are two
+   * of.
+   *
+   * Section 158's first run could not test its own claim. The claim is
+   * differential -- *"Kingdoms keep treaties with their own kind and Hordes do
+   * not"*, which is `kin.human.sours = 0` against `kin.orc.sours = 1.3` -- and
+   * the roster that ran seated one twin, the Horde, because the duplicate was
+   * the player's own side. Every kin figure in that run was a Horde figure,
+   * and a pooled `kinKept` had nothing to be compared against.
+   *
+   * Two pairs in one game makes the comparison **paired**: same map, same
+   * turn, same neighbours, and the only difference between the two numbers is
+   * the side. That is a better test than the on/off arm the first run used,
+   * and it costs no machine time at all.
+   */
+  signedKinBy: {} as Record<string, number>,
+  brokeKinBy: {} as Record<string, number>,
+  pairsKinBy: {} as Record<string, number>,
 };
+
+/** Add one to a by-side tally. */
+function bump(into: Record<string, number>, side: string): void {
+  into[side] = (into[side] ?? 0) + 1;
+}
 
 export function resetPairTrace(): void {
   PAIR_TRACE.signedKin = 0;
@@ -283,6 +307,9 @@ export function resetPairTrace(): void {
   PAIR_TRACE.brokeOther = 0;
   PAIR_TRACE.pairsKin = 0;
   PAIR_TRACE.pairsOther = 0;
+  for (const by of [PAIR_TRACE.signedKinBy, PAIR_TRACE.brokeKinBy, PAIR_TRACE.pairsKinBy]) {
+    for (const k of Object.keys(by)) delete by[k];
+  }
 }
 
 /** Whether two seats are two of one side -- the whole of section 158's test. */
@@ -297,8 +324,10 @@ export function countPairs(state: GameState): void {
   const live = state.players.filter((p) => !p.barbarian);
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
-      if (live[i].faction === live[j].faction) PAIR_TRACE.pairsKin++;
-      else PAIR_TRACE.pairsOther++;
+      if (live[i].faction === live[j].faction) {
+        PAIR_TRACE.pairsKin++;
+        bump(PAIR_TRACE.pairsKinBy, live[i].faction);
+      } else PAIR_TRACE.pairsOther++;
     }
   }
 }
@@ -596,8 +625,10 @@ export function signPeace(state: GameState, terms: PeaceTerms): boolean {
   // a long quiet alliance as a side signing over and over, which is nearer
   // the opposite of what it is.
   if (!renewing) {
-    if (areKin(state, terms.from, terms.to)) PAIR_TRACE.signedKin++;
-    else PAIR_TRACE.signedOther++;
+    if (areKin(state, terms.from, terms.to)) {
+      PAIR_TRACE.signedKin++;
+      bump(PAIR_TRACE.signedKinBy, state.players[terms.from].faction);
+    } else PAIR_TRACE.signedOther++;
   }
   const pair = between(state, terms.from, terms.to);
   pair.peace = {
@@ -635,8 +666,10 @@ export function breakPeace(state: GameState, breaker: number, other?: number): b
     state.players.find((p) => p.id !== breaker && !p.barbarian && p.alive && atPeace(state, breaker, p.id))
       ?.id;
   if (victim === undefined || !atPeace(state, breaker, victim)) return false;
-  if (areKin(state, breaker, victim)) PAIR_TRACE.brokeKin++;
-  else PAIR_TRACE.brokeOther++;
+  if (areKin(state, breaker, victim)) {
+    PAIR_TRACE.brokeKin++;
+    bump(PAIR_TRACE.brokeKinBy, state.players[breaker].faction);
+  } else PAIR_TRACE.brokeOther++;
   delete between(state, breaker, victim).peace;
   adjustStanding(state, breaker, victim, STANDING.broken);
   // Section 135 slice 4: and a smaller cost with everybody who was watching.

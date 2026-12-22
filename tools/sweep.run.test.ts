@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
 import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
-import { DIPLOMACY_AI } from '../src/ai/diplomacy';
 import type { FactionId } from '../src/model/types';
 
 // The shipped game, shared with the probes. See the note at the top of it.
@@ -1149,15 +1148,102 @@ const buildArms = (): Arm[] => {
    * lead and not a result -- the arms are not paired and section 158 did not
    * ask this. It is written here because it is where the next person will look.
    */
-  const crowded: FactionId[] = ['orc', 'human', 'hivekin', 'wandering', 'unbound'];
+  /**
+   * ## Section 158, second run: the seven-sided game, with both twins
+   *
+   * The first run asked for seven and built six. `crowded` lists *opponents*
+   * and the player adds one more, and because the duplicate was the player's
+   * own side only `Orcs#2` was ever seated. So every kin figure in that run
+   * was a Horde figure, and section 158's actual claim -- *"Kingdoms keep
+   * treaties with their own kind and Hordes do not"*, which is
+   * `kin.human.sours = 0` against `kin.orc.sours = 1.3` -- had nothing to be
+   * read against. `'human'` appears twice below, and the player's `'orc'`
+   * makes the second Horde, so this seats all seven.
+   *
+   * ### The comparison is inside each game, not between the arms
+   *
+   * The first run spent a third of its machine time on a kinship on/off arm
+   * and got the cleanest null this project has produced: the two Hordes met
+   * in 100 of 108 games, signed 34 treaties with the lever on and 35 with it
+   * off, and **80 of the 108 games were byte-identical with the switch
+   * flipped**. Running that arm again would buy another interval around zero.
+   *
+   * With both twins seated there is a better test and it is free. Two kin
+   * pairs now exist in every game -- one Horde, one Kingdom -- on the same
+   * map, in the same turn, among the same neighbours, differing only in which
+   * side they are. That is a paired comparison where the on/off arm was an
+   * unpaired one, and it is read off the new `kin by side` table rather than
+   * off a third arm. So the kinship arm is **retired**, not forgotten.
+   *
+   * ### Why two arms and not one
+   *
+   * The harness caps every game at the 300 in `gamestate.ts`; the new-game
+   * screen scales its default to 400 for a crowded game and the sweep has
+   * never gone through the screen. At 300, six sides left **two games in five
+   * with no winner** and seven would be worse -- so an arm at 300 alone would
+   * hand back a table whose every per-side column is short of half its games.
+   *
+   * `seven, 400 turns` is therefore the game a player is actually handed, and
+   * `seven sides` at 300 is the rung that makes the ladder read: five 25%,
+   * six 41%, seven ?. One says what the shipped game does; the other says
+   * what the seventh side costs with the clock held still.
+   *
+   * ### Pre-registered
+   *
+   * 1. **`kept` in `kin by side`, Kingdom against Horde.** The claim, at
+   *    last testable. A Kingdom pair should keep treaties a Horde pair tears
+   *    up. `met` and `pairs` sit beside it so a zero is readable as reach or
+   *    as kinship, which is the distinction section 204 had to go back for.
+   *    The first run puts the floor at about a third of a treaty per pair per
+   *    game, so expect roughly 35 treaties a side over 108 games -- thin, and
+   *    **a ten-point gap in `kept` on one seed set alone is noise.**
+   * 2. **`unfinished`, both arms.** Against 27 of 108 at five sides and 44 at
+   *    six. If seven at 400 is no better than six at 300, the scaled default
+   *    is not the fix and the queue should say so.
+   * 3. **Is the Kingdom still ruined?** The unasked finding of the first run
+   *    was the Kingdom falling from 16/12 wins to 4/4 and being wiped out in
+   *    29 and 17 games of 54 when a second Horde sat down. It now has a twin
+   *    of its own. `Humans` and `Humans#2` wins, cities and `gone` against
+   *    that 4/4 and that 29/17 say whether the collapse was Horde pressure or
+   *    simply being outnumbered.
+   * 4. **Both twins against their originals.** The first run found `Orcs#2`
+   *    the stronger Horde on every column in both sets. If `Humans#2` beats
+   *    `Humans` the same way, it is the seat and not the side, and the next
+   *    item is start slots rather than balance.
+   *
+   * ### Slot 0 is the Wandering Folk on purpose
+   *
+   * At `normal`, `atStartOf` puts **one** opponent on the map and staggers
+   * every other in, and `rosterOrder` holds slot 0 still while it shuffles
+   * the queue behind it. So slot 0 is a privileged seat and whoever sits in
+   * it is not taking the same lottery as anybody else.
+   *
+   * Put the player's own side there -- which is what the first draft of this
+   * roster did -- and `Orcs#2` starts on the map while `Humans#2` arrives
+   * last, so the twin comparison mixes the seat with the arrival and section
+   * 160 has already established that the arrival wins. The Wandering Folk
+   * take it instead: both twins then face the same shuffled queue, and the
+   * one seat that gets a head start is the side that won 0 of 216 games with
+   * one. It is a constant across every game in both arms, not a confound
+   * between the numbers being compared.
+   *
+   * ### What this run cannot say
+   *
+   * The arms are different rosters on different maps and are **not paired**
+   * with the first run or with each other on anything but the turn cap. Every
+   * cross-roster number here is a lead. The five-side baseline is deliberately
+   * absent: `control()` and the game code are unchanged since
+   * `2a824bd`, so that arm would replay the 2026-12-22 file bit for bit and
+   * cost half an hour to do it.
+   */
+  const crowded: FactionId[] = ['wandering', 'orc', 'human', 'human', 'hivekin', 'unbound'];
   return [
-    research('five sides', () => {}),
-    research('six sides', () => {
+    research('seven sides', () => {
       NEW_GAME.opponents = crowded;
     }),
-    research('six, no kin', () => {
+    research('seven, 400 turns', () => {
       NEW_GAME.opponents = crowded;
-      DIPLOMACY_AI.kinship = false;
+      NEW_GAME.maxTurns = 400;
     }),
   ];
 };

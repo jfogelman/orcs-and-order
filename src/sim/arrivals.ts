@@ -313,9 +313,47 @@ export function arrivalTurnFor(state: GameState, n: number): number {
   return turn;
 }
 
-/** Whether this side is on the board yet. */
+/**
+ * Whether this side is on the board yet.
+ *
+ * A question about a *side*, and the honest answer to it. It is no longer the
+ * question `dueNow` asks, because a side can be owed two seats; see the note
+ * on `seatsOf` below.
+ */
 export function hasArrived(state: GameState, faction: FactionId): boolean {
   return state.players.some((p) => p.faction === faction && !p.barbarian);
+}
+
+/** How many seats this side holds right now. */
+function seatsOf(state: GameState, faction: FactionId): number {
+  return state.players.filter((p) => p.faction === faction && !p.barbarian).length;
+}
+
+/**
+ * How many seats this side is owed by the time waiting entry `n` is due.
+ *
+ * **Section 158's second run: `dueNow` used to ask `hasArrived`, which is a
+ * question about a side when the thing it is deciding is a seat.** A roster
+ * naming the Kingdom twice puts two Kingdoms in the waiting list; the first
+ * arrived, `hasArrived` went true, and the second was skipped on that turn
+ * and on every turn after it -- silently, for ever. The seven-sided smoke ran
+ * six seats and printed no `Humans#2` block at all.
+ *
+ * The first run never saw it because the only twin it seated was the player's
+ * own side, which starts on the map and never goes through this path. A
+ * faction-keyed lookup on the latecomer road, which the twin work went
+ * looking for everywhere else and did not look for here.
+ */
+function owedBefore(state: GameState, waiting: FactionId[], n: number): number {
+  const faction = waiting[n];
+  const already = opponentsOf(state).length - waiting.length;
+  const started = opponentsOf(state).slice(0, already);
+  const count = (list: FactionId[]) => list.filter((f) => f === faction).length;
+  return (
+    (state.players[0]?.faction === faction ? 1 : 0) +
+    count(started) +
+    count(waiting.slice(0, n))
+  );
 }
 
 /**
@@ -329,7 +367,10 @@ export function dueNow(state: GameState): { faction: FactionId; index: number } 
   const waiting = latecomers(state);
   for (let n = 0; n < waiting.length; n++) {
     const faction = waiting[n];
-    if (hasArrived(state, faction)) continue;
+    // Seated already if this side holds more seats than the roster owes it by
+    // the time this entry comes up -- which for a side that can only be
+    // seated once is exactly the old `hasArrived` test.
+    if (seatsOf(state, faction) > owedBefore(state, waiting, n)) continue;
     if (state.turn < arrivalTurnFor(state, n)) continue;
     return { faction, index: n };
   }

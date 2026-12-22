@@ -533,3 +533,61 @@ describe('the order they turn up in', () => {
     });
   });
 });
+
+describe('section 158 second run: a twin that arrives late', () => {
+  /**
+   * The bug this guards shipped and ran. `dueNow` asked `hasArrived`, which
+   * is a question about a *side*, to decide whether a *seat* was owed -- so a
+   * roster naming the Kingdom twice seated the first one, went true, and
+   * skipped the second on that turn and every turn after it. The first run of
+   * section 158 could not catch it: the only twin it seated was the player's
+   * own side, which starts on the map and never takes this road.
+   */
+  const twinRoster: FactionId[] = ['human', 'human', 'hivekin'];
+
+  /** Run the calendar until the table stops filling up. */
+  function settle(state: GameState, want: number): GameState {
+    // Counted without the raiders, who are a seat and not a side -- a wild
+    // player in the array would stop the loop before the last arrival.
+    const sides = () => state.players.filter((p) => !p.barbarian).length;
+    for (let i = 0; i < 600 && sides() < want; i++) {
+      for (let p = 0; p < state.players.length; p++) endPlayerTurn(state);
+    }
+    return state;
+  }
+
+  it('seats both Kingdoms, not one', () => {
+    const state = settle(game({ playerFaction: 'orc', opponents: twinRoster }), 4);
+    const kingdoms = state.players.filter((p) => p.faction === 'human' && !p.barbarian);
+    expect(kingdoms, 'the roster named the Kingdom twice').toHaveLength(2);
+  });
+
+  it('gives the second one its own name, leader and colour', () => {
+    const state = settle(game({ playerFaction: 'orc', opponents: twinRoster }), 4);
+    const kingdoms = state.players.filter((p) => p.faction === 'human' && !p.barbarian);
+    expect(kingdoms[0].name).not.toBe(kingdoms[1].name);
+    expect(kingdoms[0].color).not.toBe(kingdoms[1].color);
+    expect(kingdoms[0].leader).not.toBe(kingdoms[1].leader);
+  });
+
+  it('never seats a side more often than the roster names it', () => {
+    // The counting rule has to collapse to the old one for every side that
+    // is named once, or every measurement taken before this is a different
+    // game. Asserted as the invariant rather than as "the Hive turns up",
+    // because a game with nobody driving it can end before the last arrival
+    // is due -- `maybeArrive` stops once there is a winner.
+    const state = settle(game({ playerFaction: 'orc', opponents: twinRoster }), 4);
+    const owed: Partial<Record<FactionId, number>> = { orc: 1 };
+    for (const f of twinRoster) owed[f] = (owed[f] ?? 0) + 1;
+    for (const f of new Set(twinRoster)) {
+      const seats = state.players.filter((p) => p.faction === f && !p.barbarian).length;
+      expect(seats, `${f} was seated ${seats} times for ${owed[f]} in the roster`).toBeLessThanOrEqual(
+        owed[f] ?? 0,
+      );
+    }
+    expect(
+      state.players.filter((p) => p.faction === 'orc' && !p.barbarian),
+      'the player is one Horde and the roster names no other',
+    ).toHaveLength(1);
+  });
+});
