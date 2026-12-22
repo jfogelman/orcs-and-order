@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
-import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
-import { SPY } from '../src/sim/spying';
+import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
+import { DIPLOMACY_AI } from '../src/ai/diplomacy';
+import type { FactionId } from '../src/model/types';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1041,11 +1042,43 @@ const buildArms = (): Arm[] => {
   //    other direction and would mean the lever went the wrong way.
   // 4. `captures` and `combats`, since a better-targeted army is the only
   //    route by which knowing more towns could pay at all.
+  /**
+   * Section 158: the first measurement of a seven-sided game.
+   *
+   * **Arms two and three are the comparison; arm one is not.** Five sides and
+   * seven sides are different games on different maps with different
+   * densities -- the five-side row is here for context and nothing is
+   * attributed to it. The controlled question is kinship, and arms two and
+   * three differ in that lever alone.
+   *
+   * Pre-registered, before the run:
+   *
+   * - **Does a crowded game finish?** `unfinished` and `turns`. Section 154
+   *   measured three quarters of games already ending on the limit, and the
+   *   400-turn default was a guess at making room. If seven sides are *more*
+   *   unfinished than five at 400 turns, the default is too low and the
+   *   number to change is that one, not the game.
+   * - **Is a twin a contender or a passenger?** `Orcs#2` and `Humans#2` wins
+   *   and cities against their originals'. These are two seats of one side
+   *   with one roster between them, so a large gap is a seating or arrival
+   *   problem rather than a balance one.
+   * - **Does kinship reach anything?** `kinKept` against `othKept`. The claim
+   *   is that Kingdoms keep treaties with their own kind and Hordes do not.
+   *   **The stranger column is what makes this readable**: a lever that moves
+   *   both has not done what it says.
+   * - **The null that would be honest.** If arms two and three agree on every
+   *   column, kinship is 203 again -- a lever that reached nothing -- and it
+   *   should be said plainly rather than tuned until it shows something.
+   */
+  const crowded: FactionId[] = ['orc', 'human', 'hivekin', 'wandering', 'unbound'];
   return [
-    research('as shipped', () => {}),
-    research('far and seldom', () => {
-      SPY.travelWeight = 0.75;
-      SPY.remembers = 24;
+    research('five sides', () => {}),
+    research('seven sides', () => {
+      NEW_GAME.opponents = crowded;
+    }),
+    research('seven, no kin', () => {
+      NEW_GAME.opponents = crowded;
+      DIPLOMACY_AI.kinship = false;
     }),
   ];
 };
