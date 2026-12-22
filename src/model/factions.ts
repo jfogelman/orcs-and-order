@@ -471,3 +471,31 @@ export const TWINS: Partial<Record<FactionId, { civName: string; leader: string;
 export function hasTwin(faction: FactionId): boolean {
   return TWINS[faction] !== undefined;
 }
+
+/**
+ * What marks the second seat of a side, wherever one has to be written down.
+ *
+ * **One definition, because three places need it**: the new-game form, the
+ * sweep's per-side columns, and anything reading either back. A seat id is
+ * the plain faction id for a side's first seat and `orc#2` for its second,
+ * which is chosen so that **a five-sided game writes exactly what it always
+ * wrote** -- every report, column header and saved fixture is unchanged until
+ * a twin is actually in the game.
+ */
+export const TWIN_MARK = '#2';
+
+/** Every seat that can exist, in roster order, twins after their originals. */
+export const SEAT_IDS: string[] = FACTION_IDS.flatMap((f) =>
+  hasTwin(f) ? [f, `${f}${TWIN_MARK}`] : [f],
+);
+
+/** The faction behind a seat id. */
+export function factionOfSeat(seat: string): FactionId {
+  return seat.replace(TWIN_MARK, '') as FactionId;
+}
+
+/** The name a seat goes by: a twin carries its own, not its original's. */
+export function seatName(seat: string): string {
+  const id = factionOfSeat(seat);
+  return (seat.endsWith(TWIN_MARK) ? TWINS[id]?.civName : undefined) ?? FACTIONS[id].civName;
+}

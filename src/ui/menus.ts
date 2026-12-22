@@ -1,23 +1,15 @@
 import { audio } from '../audio/audio';
-import { FACTIONS, FACTION_IDS, STARTING_FACTIONS, TWINS, hasTwin } from '../model/factions';
+import {
+  FACTIONS,
+  FACTION_IDS,
+  STARTING_FACTIONS,
+  TWINS,
+  TWIN_MARK,
+  hasTwin,
+  seatName,
+} from '../model/factions';
 
-/**
- * Section 158: what tells a twin's card from its original's in the form.
- *
- * The suffix is stripped on submit, so this is a wire format between two
- * places in this file and never reaches the game. A marker rather than a
- * second input because the row is read by `querySelectorAll` in four places
- * and one of them is the arrival-order note, which must list seats in the
- * order their cards stand.
- */
-const TWIN_MARK = '#2';
 
-/** The name on a seat's card: a twin carries its own, not its original's. */
-function seatName(value: string): string {
-  const twin = value.endsWith(TWIN_MARK);
-  const id = value.replace(TWIN_MARK, '') as FactionId;
-  return (twin ? TWINS[id]?.civName : undefined) ?? FACTIONS[id].civName;
-}
 import { perkName } from '../model/perks';
 import type { PerkDef } from '../model/perks';
 import type { DifficultyId, FactionId, GameState } from '../model/types';

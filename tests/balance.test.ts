@@ -161,7 +161,12 @@ describe('faction balance across seeds', () => {
     // Section 140: `ladder` is keyed by faction now, so the values rather
     // than the tuple -- and this way it covers every side in the game rather
     // than the two that used to be the only ones there could be.
-    const best = Math.max(...outcomes.flatMap((o) => Object.values(o.ladder)));
+    // Section 158: `PerSide` is keyed by seat now, so its values are
+    // `number | undefined` to the compiler -- a missing seat is still a
+    // missing key, which is the distinction this type has always carried.
+    const best = Math.max(
+      ...outcomes.flatMap((o) => Object.values(o.ladder).filter((n) => n !== undefined)),
+    );
     expect(best, 'nobody ever fielded a group larger than a pair').toBeGreaterThanOrEqual(3);
   });
 });
