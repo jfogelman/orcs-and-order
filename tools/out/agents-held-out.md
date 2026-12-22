@@ -1,8 +1,8 @@
 # why the hoarding sides field one agent, held-out (18 games)
 
-*18 games, held-out seeds — measured 2026-12-22 00:03 UTC at `66436e1` + uncommitted changes on `feat/double-agent`.*
+*18 games, held-out seeds — measured 2026-12-22 01:16 UTC at `afdeafa` + uncommitted changes on `probe/double-episodes`.*
 
-*True as of that commit and no later. Before quoting these figures, run `git log 66436e1..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
+*True as of that commit and no later. Before quoting these figures, run `git log afdeafa..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
 
 Every faction's cheap agent arrives on one 60-beaker advance, `someone-elses-business`, and `buildOptions` offers only `unlockedUnits`. `SPY.aiWants` is **2** and `SPY.abroad` is **2**.
 
@@ -35,6 +35,10 @@ Section 211, and **availability rather than uptake**. The double is player-only,
 Side-half-turns the offer was on the table: **1122** of 54645 (**2.1%**).
 
 A player searching deliberately beats an AI searching incidentally, so read this as a **floor** under a player's chances and never as a player's rate.
+
+Distinct pairings that stood at least once: **221** over 18 games (**12.3** a game). Side-games with at least one offer: **54** of 90 (**60%**). Longest a single pairing stood: **44** half-turns.
+
+**This is the reading the half-turn rate could not give.** A pairing keyed `buyer|spy|target` counts once however long the two stand there, so `longest` is what says which way to read the rate above: near 1 and those were separate chances, large and it was one standoff counted over and over. **Side-games is the number that matters to a player** -- not how often the offer stood, but whether it ever stood at all in a game, which is the only form of the question a player meets.
 
 ## how much of the map, as against how many reports
 
