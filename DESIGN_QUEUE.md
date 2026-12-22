@@ -13926,7 +13926,7 @@ cannot afford Recruit"* and *"there is nobody to ask"* are three different
 claims that all look like a low win rate, and only one of them was testable
 before this.
 
-## 158. More than one of a faction, and where the next ones come from — PLANNED
+## 158. More than one of a faction, and where the next ones come from — SHIPPED, and measured
 
 Jeremy's, 2026-10-27, and explicitly **after every other item**. No work until
 the queue above it is clear.
@@ -14206,6 +14206,96 @@ Jeremy's other half: Kingdoms *"will struggle over nearby resources they might
 want and will be sneaky about it"*. Nothing in this game models wanting a
 particular tile from a particular rival, and this entry said before any of it
 was built that it is its own item and must not be smuggled in. It was not.
+
+### Measured: 324 games, and three answers
+
+Run 2026-12-22, `sweep-results/2026-12-22T04-36-19-894Z.txt`. Three arms, both
+seed sets, 83.9 minutes. The reads were written into `tools/sweep.run.test.ts`
+before it started.
+
+**The arm was mislabelled.** `crowded` lists *opponents*, and the player adds
+one more, so five entries seat six -- and the duplicate is the player's own
+side, so the twin that got seated was `Orcs#2` and `Humans#2` never existed.
+The labels now say six. A real seven-sided game needs `'human'` in the list
+twice and nobody has paid for that run. The harness also pins its own turn
+cap at 300; the scaled 300/350/400 default lives in the new-game screen and
+never reached these games.
+
+#### A sixth side does not finish
+
+| | five sides | six sides | six, no kin |
+|---|---|---|---|
+| unfinished, of 108 | 27 (25%) | **44 (41%)** | 43 (40%) |
+| tuned / held-out | 15 / 12 | 22 / 22 | 21 / 22 |
+| mean turns | 252 / 250 | 249 / 243 | 250 / 239 |
+
+Both sets move the same way by about the same amount, and mean turns barely
+shifts because both arms are pressed against the cap. **At a fixed 300 turns,
+two games in five with six sides have no winner.** That is the case for
+scaling the default, arriving after the default shipped. It is not a test of
+the scaled default: no arm here ran at 400.
+
+#### The twin is a contender, and the stronger Horde
+
+Pooled over both six-side arms and both sets, `Orcs#2` won 27 of 216 and
+`Orcs` 12. The wins only separate on the tuned set (8 vs 3; held-out is 5 vs
+4, which is noise) -- but every supporting column separates on both:
+
+| | Orcs#2 | Orcs |
+|---|---|---|
+| cities | 6.09 / 4.96 | 4.22 / 4.61 |
+| techs | 29.7 / 28.4 | 26.1 / 26.3 |
+| units | 24.3 / 26.1 | 19.9 / 19.9 |
+| banked gold | 274 / 195 | 105 / 154 |
+| joined | 75% / 65% | 55% / 57% |
+
+So the question "contender or passenger" is answered, and the gap runs the
+opposite way from the worry: the weaker seat is seat 0. It is **not** a
+handicap artifact -- `playGame` sets `players[0].controller = 'ai'` and
+`control()` pins difficulty to `normal`, where `handicapFor` returns
+`undefined` for every seat. What favours seat 1 is start slot or arrival
+order, which this run cannot separate. Both Hordes are below the 5.3 wins a
+seat would take by lot; the seat clearly above it is the Hive, 13 and 15.
+
+#### Kinship is a null, and a clean one
+
+`kinMet` says the two Hordes met in **100 of 108 games**, so this is not
+section 204 -- the lever reached.
+
+| | kinship on | off |
+|---|---|---|
+| treaties signed between the Hordes | 34 | 35 |
+| broken | 26 | 25 |
+| `kinKept` | 28% / 19% | 28% / 29% |
+
+The sharpest version: arms two and three share all 108 maps, and **80 of the
+108 games are byte-identical across every column with the switch flipped**.
+The 28 that diverge shuffle wins inside noise -- the Hive takes 7 either way.
+A term of 0.45 to 0.5 on `wantPeace`, souring to about -0.85 by turn 400,
+moves one treaty in a hundred and eight games.
+
+This is the honest null that was pre-registered, so it is recorded rather than
+tuned. `DIPLOMACY_AI.kinship` stays `true` and pinned: it costs nothing, it is
+the rule the Orcpedia describes, and the next lever is raising the term or
+finding what in `wantPeace` drowns it -- not re-running this.
+
+#### Not pre-registered: a second Horde ruins the Kingdom
+
+The largest number in the run is one nobody asked for.
+
+| Kingdom | five sides | six sides |
+|---|---|---|
+| wins | 16 / 12 | 4 / 4 |
+| cities | 7.74 / 7.43 | 3.06 / 5.20 |
+| population | 58.9 / 57.1 | 20.2 / 34.4 |
+| **wiped out, of 54** | **4 / 3** | **29 / 17** |
+
+Dilution does not explain it: a seat's share of finished games falls from 7.8
+to 5.3, and the Hive went *up*, 10/20 to 13/15. The arms are different maps
+with different rosters and were never paired, so this is a **lead, not a
+result** -- but it is where the next person will look, and it is the first
+sign that the crowded game needs balance work of its own rather than only a
+longer clock.
 
 ## 159. The escort budget answered: no at 90, nothing at 40, and the arrival order was never chosen
 

@@ -1043,7 +1043,7 @@ const buildArms = (): Arm[] => {
   // 4. `captures` and `combats`, since a better-targeted army is the only
   //    route by which knowing more towns could pay at all.
   /**
-   * Section 158: the first measurement of a seven-sided game.
+   * Section 158: the first measurement of a game with a twin in it.
    *
    * **Arms two and three are the comparison; arm one is not.** Five sides and
    * seven sides are different games on different maps with different
@@ -1069,14 +1069,93 @@ const buildArms = (): Arm[] => {
    * - **The null that would be honest.** If arms two and three agree on every
    *   column, kinship is 203 again -- a lever that reached nothing -- and it
    *   should be said plainly rather than tuned until it shows something.
+   *
+   * ## What it measured: six sides, not seven
+   *
+   * **The arm was mislabelled and the run is still worth reading.** `crowded`
+   * is a list of *opponents*, and the player makes one more, so five entries
+   * seat six. Only one of them is a twin: the duplicate is the player's own
+   * side, the Horde, so `Orcs#2` was seated and `Humans#2` never was. A real
+   * seven-sided game needs `'human'` in the list twice as well, and nobody has
+   * paid for that run. The labels here now say six, which is what they build.
+   *
+   * **The turn cap was 300, not 400.** The scaled default shipped in section
+   * 158 lives in the new-game screen; the harness builds its games through
+   * `createGame` and takes the 300 in `gamestate.ts`. So the first read below
+   * holds the cap fixed and asks what a sixth side costs at it -- which is the
+   * question the scaled default was answering, but it is not a test *of* the
+   * scaled default.
+   *
+   * 324 games, both seed sets, 83.9 minutes. `sweep-results/
+   * 2026-12-22T04-36-19-894Z.txt`.
+   *
+   * ### A sixth side does not finish: 25% -> 41% unfinished
+   *
+   * Five sides left 27 of 108 games on the limit; six left 44, and the no-kin
+   * arm 43. Both seed sets move the same way and by about the same amount
+   * (15 -> 22 tuned, 12 -> 22 held-out), and mean `turns` barely moves (252/250
+   * -> 249/243) because the cap is what both arms are pressed against. At a
+   * fixed 300 turns, **two games in five with six sides have no winner.** That
+   * is the evidence for scaling the default, after the fact; what it does not
+   * say is whether 400 is enough, because no arm here ran at 400.
+   *
+   * ### The twin is a contender, and the stronger Horde
+   *
+   * Pooled over both six-side arms and both sets, `Orcs#2` won 27 of 216 and
+   * `Orcs` 12. The win counts only separate on the tuned set (8 vs 3; held-out
+   * is 5 vs 4, which is nothing), **but every supporting column separates on
+   * both**: cities 6.09/4.96 against 4.22/4.61, techs 29.7/28.4 against
+   * 26.1/26.3, units 24.3/26.1 against 19.9/19.9, banked gold 274/195 against
+   * 105/154, `joined` 75%/65% against 55%/57%. So the twin is not a passenger,
+   * and the gap runs the other way from the worry -- seat 0 is the weaker one.
+   *
+   * **It is not a handicap artifact.** `playGame` sets
+   * `state.players[0].controller = 'ai'`, and `control()` pins difficulty to
+   * `normal`, where `handicapFor` returns `undefined` for every seat. Whatever
+   * favours seat 1 over seat 0 is start slot or arrival order, which this run
+   * cannot separate, and both Hordes are below the 5.3 wins a seat would take
+   * by lot anyway. The one that is clearly above it is the Hive, at 13 and 15.
+   *
+   * ### Kinship is a null, and a very clean one
+   *
+   * `kinMet` says the two Hordes met in **100 of 108 games**, so this is not
+   * section 204 -- the lever reached. With kinship on they signed 34 treaties
+   * with each other and broke 26; with it off, 35 and 25. `kinKept` reads
+   * 28%/19% against 28%/29%, on a denominator of roughly a third of a treaty
+   * per game, which is to say on nothing at all.
+   *
+   * The sharpest version: arms two and three share all 108 maps, and **80 of
+   * the 108 games are byte-identical across every column with the switch
+   * flipped**. The 28 that diverge shuffle wins inside noise (the Hive takes 7
+   * either way). A term of 0.45 to 0.5 on `wantPeace`, souring to about -0.85
+   * by turn 400, moves one treaty in a hundred and eight games.
+   *
+   * This is the honest null that was written down first, so it is recorded
+   * rather than tuned. `DIPLOMACY_AI.kinship` stays `true` and pinned in
+   * `control()`: it costs nothing, it is the rule the Orcpedia describes, and
+   * the next person to care about it should raise the term or find out what in
+   * `wantPeace` is drowning it -- not re-run this.
+   *
+   * ### Not pre-registered: a second Horde ruins the Kingdom
+   *
+   * The largest number in the run is one nobody asked for. The Kingdom went
+   * from 16/12 wins to 4/4, cities 7.74/7.43 to 3.06/5.20, population
+   * 58.9/57.1 to 20.2/34.4 -- and **was wiped out in 29 and 17 games of 54,
+   * against 4 and 3 before**. Dilution does not explain it: a seat's share of
+   * finished games falls from 7.8 to 5.3, and the Hive went *up*, 10/20 to
+   * 13/15.
+   *
+   * It is a finding about a different map with a different roster, so it is a
+   * lead and not a result -- the arms are not paired and section 158 did not
+   * ask this. It is written here because it is where the next person will look.
    */
   const crowded: FactionId[] = ['orc', 'human', 'hivekin', 'wandering', 'unbound'];
   return [
     research('five sides', () => {}),
-    research('seven sides', () => {
+    research('six sides', () => {
       NEW_GAME.opponents = crowded;
     }),
-    research('seven, no kin', () => {
+    research('six, no kin', () => {
       NEW_GAME.opponents = crowded;
       DIPLOMACY_AI.kinship = false;
     }),
