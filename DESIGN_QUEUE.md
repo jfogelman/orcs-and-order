@@ -22981,3 +22981,41 @@ corridor nobody walks down, and that is worth knowing before the UI is built.
 
 So the counter measures **availability of the situation**, not uptake of the
 rung, and the report says so in those words.
+
+### Measured: the offer is on the table, and the counter cannot say how often it is a *new* offer
+
+36 games, both seed sets.
+
+| | offers | of | rate |
+|---|---|---|---|
+| tuned | 714 | 48,960 | **1.5%** |
+| held-out | 1,122 | 54,645 | **2.1%** |
+
+**Both sets agree and neither is zero**, which is the first thing this arc has
+measured that did not come back as nothing. 203's lever reached one agent in
+twenty and measured as worthless; this is a different quantity -- a board state
+rather than a per-attempt reach -- and a side only needs it **once** to buy a
+report stream for the rest of the game. So a rate below 203's does not carry
+203's verdict with it.
+
+#### What it does not say, which is the part that decides
+
+**The counter cannot tell a persistent standoff from repeated fresh chances.**
+It asks, once a side a half-turn, whether an offer is on the table. Two agents
+standing next to each other for forty half-turns score forty. So the ~40 a game
+on tuned and ~62 on held-out may be forty separate opportunities or **one
+encounter that lasted a while**, and nothing here distinguishes them.
+
+That distinction is the whole question. A player meets this rung if the
+situation arises in *their* game at all; forty counts in one game and one count
+in each of forty games are the same number and opposite designs.
+
+This limit was written down before the run -- *"the honest reading is
+cumulative, not per-turn"* -- and the counter built does not deliver the
+cumulative read. **The counter is the right instrument for the wrong half of
+the question.** What it needs is an episode count: distinct side-games with at
+least one offer, and distinct pairings rather than half-turns.
+
+Not re-run yet. The rate stands as measured and should be quoted as what it is:
+**the share of side-half-turns on which an offer existed, which is an upper
+bound on how often a new one appeared.**
