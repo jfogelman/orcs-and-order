@@ -226,9 +226,22 @@ describe('the hard counter', () => {
         const end = last as GameState | null;
         for (const [id, row] of Object.entries(rows)) {
           const whose = WHOSE[id];
-          const side = end?.players.find((p) => p.faction === whose);
-          if (side?.techs.includes(UNLOCKS[id])) row.learned++;
-          if (id === 'mystic' && side?.techs.includes('mystic-exorcism')) row.learnedFlag++;
+          // Section 158: **any seat of that side**, not the first one found.
+          //
+          // Two of these five rows ask after the Horde and the Kingdom, which
+          // are the two sides that can now be seated twice. `find` would have
+          // read the Bleeding Skull and quietly ignored the Unfriendly
+          // Neighborhood -- a row headed "the Kingdom learned it" that was
+          // really about one of two Kingdoms, with nothing saying so.
+          //
+          // This probe never seats a twin today, because `control()` pins the
+          // roster to five. It is wrong the moment one points it at a crowded
+          // game, which is exactly the kind of latent reading this file has
+          // been caught by before.
+          const seats = (end?.players ?? []).filter((p) => p.faction === whose && !p.barbarian);
+          const any = (tech: string) => seats.some((p) => p.techs.includes(tech as never));
+          if (any(UNLOCKS[id])) row.learned++;
+          if (id === 'mystic' && any('mystic-exorcism')) row.learnedFlag++;
           if (seen[id].size > 0) {
             row.everBuilt++;
             row.firstTurn += first[id] ?? 0;
