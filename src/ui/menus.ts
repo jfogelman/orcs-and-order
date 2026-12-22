@@ -1,5 +1,23 @@
 import { audio } from '../audio/audio';
-import { FACTIONS, FACTION_IDS, STARTING_FACTIONS } from '../model/factions';
+import { FACTIONS, FACTION_IDS, STARTING_FACTIONS, TWINS, hasTwin } from '../model/factions';
+
+/**
+ * Section 158: what tells a twin's card from its original's in the form.
+ *
+ * The suffix is stripped on submit, so this is a wire format between two
+ * places in this file and never reaches the game. A marker rather than a
+ * second input because the row is read by `querySelectorAll` in four places
+ * and one of them is the arrival-order note, which must list seats in the
+ * order their cards stand.
+ */
+const TWIN_MARK = '#2';
+
+/** The name on a seat's card: a twin carries its own, not its original's. */
+function seatName(value: string): string {
+  const twin = value.endsWith(TWIN_MARK);
+  const id = value.replace(TWIN_MARK, '') as FactionId;
+  return (twin ? TWINS[id]?.civName : undefined) ?? FACTIONS[id].civName;
+}
 import { perkName } from '../model/perks';
 import type { PerkDef } from '../model/perks';
 import type { DifficultyId, FactionId, GameState } from '../model/types';
@@ -69,12 +87,33 @@ export function openNewGameMenu(
    * So the note under the row is not decoration: without it the difference
    * between two ticks and three is invisible until turn ninety.
    */
-  const opponentCards = FACTION_IDS.map((id) => {
-    const f = FACTIONS[id];
-    const face = factionFace(id);
-    return `
-      <label class="choice-card opponent" data-opponent="${id}" style="--side:${f.color}">
-        <input type="checkbox" name="opponent" value="${id}" checked />
+  //
+  // Section 158: a twin is its **own card**, not a toggle on its original.
+  //
+  // The obvious design puts "and a second one" inside the Horde's card, and it
+  // fails on the one configuration this feature exists for: a Horde player
+  // asking for a rival Horde. Your own side's card is *hidden* rather than
+  // unchecked, so a control living inside it disappears exactly when it is
+  // most wanted. A card of its own is also the honest picture -- seven cards
+  // for the seven seats that exist, which is the ceiling rather than a start.
+  //
+  // Twins begin **unchecked**. Every balance number in this project was
+  // measured at five sides, and a feature should not quietly re-seat the
+  // default game on its way in.
+  const seats: Array<{ value: string; faction: FactionId; twin: boolean }> = [];
+  for (const id of FACTION_IDS) {
+    seats.push({ value: id, faction: id, twin: false });
+    if (hasTwin(id)) seats.push({ value: `${id}${TWIN_MARK}`, faction: id, twin: true });
+  }
+  const opponentCards = seats
+    .map(({ value, faction: id, twin }) => {
+      const def = FACTIONS[id];
+      const alt = twin ? TWINS[id] : undefined;
+      const f = { ...def, ...alt };
+      const face = factionFace(id);
+      return `
+      <label class="choice-card opponent${twin ? ' twin' : ''}" data-opponent="${value}" style="--side:${f.color}">
+        <input type="checkbox" name="opponent" value="${value}"${twin ? '' : ' checked'} />
         ${
           face
             ? `<img class="choice-face small" src="${escapeHtml(face)}" alt="" loading="lazy" />`
@@ -83,7 +122,8 @@ export function openNewGameMenu(
         <span class="choice-name" style="color:${f.color}">${escapeHtml(f.civName)}</span>
         <span class="choice-sub">${escapeHtml(f.leader)}</span>
       </label>`;
-  }).join('');
+    })
+    .join('');
 
   // Section 113: five levels, Normal picked unless the player asks otherwise.
   const difficultyCards = DIFFICULTIES.map(
@@ -221,10 +261,14 @@ export function openNewGameMenu(
         const boxes = [...root.querySelectorAll<HTMLInputElement>('input[name="opponent"]')];
         for (const box of boxes) {
           const card = box.closest<HTMLElement>('.choice-card');
+          // Section 158: only the *original* seat of your side is you. The
+          // twin's card stays on the row, which is what lets a Horde player
+          // ask for a rival Horde at all.
           const isMe = box.value === mine;
           if (card) card.hidden = isMe;
           if (isMe) box.checked = false;
-          else if (card?.dataset.touched !== 'yes') box.checked = true;
+          else if (card?.dataset.touched !== 'yes' && !box.value.includes(TWIN_MARK))
+            box.checked = true;
         }
         const live = boxes.filter((b) => b.value !== mine && b.checked);
         // The last one cannot be turned off.
@@ -232,9 +276,26 @@ export function openNewGameMenu(
         for (const box of boxes) {
           box.closest<HTMLElement>('.choice-card')?.classList.toggle('selected', box.checked);
         }
+        // Section 158: the default turn limit follows the side count.
+        //
+        // Section 154 already measured that three quarters of games end on the
+        // limit rather than on a victory, and more sides makes that worse: more
+        // ground to take, and more of it defended. 50 a side keeps the value on
+        // the input's own step so the number in the box is one a player could
+        // have typed -- 300 at five sides, 400 at seven.
+        //
+        // **Only upward, from five.** A two-sided game at 300 is already
+        // generous and shortening it is a change nobody asked for; this slice
+        // is about the crowded game. And the box is still a text input: typing
+        // in it stops this touching the value, because a default that argues
+        // with the player is worse than no default.
+        const turns = root.querySelector<HTMLInputElement>('#turns-input');
+        if (turns && turns.dataset.touched !== 'yes') {
+          turns.value = String(300 + 50 * Math.max(0, live.length + 1 - 5));
+        }
         const note = root.querySelector('#opponent-note');
         if (note) {
-          const names = live.map((b) => FACTIONS[b.value as FactionId].civName);
+          const names = live.map((b) => seatName(b.value));
           note.textContent =
             names.length <= 1
               ? `${names[0] ?? 'Nobody'} is on the map from the first turn.`
@@ -253,6 +314,10 @@ export function openNewGameMenu(
           if (card) card.dataset.touched = 'yes';
           syncOpponents();
         });
+      });
+      const turnsBox = root.querySelector<HTMLInputElement>('#turns-input');
+      turnsBox?.addEventListener('input', () => {
+        turnsBox.dataset.touched = 'yes';
       });
       root.querySelectorAll<HTMLInputElement>('input[name="faction"]').forEach((box) => {
         box.addEventListener('change', syncOpponents);
@@ -329,11 +394,17 @@ export function openNewGameMenu(
             ? ('archipelago' as const)
             : ('continent' as const);
 
+        // Section 158: a seat value is a faction plus a marker, so the roster
+        // may legitimately name one side twice. The filter here used to drop
+        // the player's own faction -- a fourth hand-written copy of a rule
+        // `seatable` now owns -- and keeping it would have silently discarded
+        // the twin. Only the *original* seat of your own side is dropped, and
+        // only because its card is hidden and cannot have been ticked anyway.
         const opponents = [
           ...root.querySelectorAll<HTMLInputElement>('input[name="opponent"]:checked'),
         ]
-          .map((b) => b.value as FactionId)
-          .filter((f) => f !== faction);
+          .filter((b) => b.value !== faction)
+          .map((b) => b.value.replace(TWIN_MARK, '') as FactionId);
 
         close();
         onStart({

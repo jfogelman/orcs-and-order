@@ -2528,3 +2528,18 @@ kbd {
 .faction-note-list li:last-child {
   margin-bottom: 0;
 }
+
+/* Section 158: the second seat of a side.
+   A twin shares its original's portrait -- that is the whole point of seats
+   over factions -- so the card needs something other than the face to say it
+   is a different side. The dashed edge reads as "another of these" without
+   reading as "disabled", which a lower opacity would. */
+.choice-card.opponent.twin {
+  border-style: dashed;
+}
+
+.choice-card.opponent.twin .choice-sub::after {
+  content: ' · a second of this side';
+  opacity: 0.62;
+  font-style: italic;
+}

@@ -101,16 +101,32 @@ export class SpriteCache {
    */
   city(faction: FactionId, color: string, shade: string, size: number): CanvasImageSource {
     const tier = size >= 8 ? 8 : size >= 4 ? 4 : 1;
-    const key = `${faction}|${tier}`;
+    // Section 158: the colour is part of the key because it is baked into the
+    // fallback sprite, and two seats of one side differ by exactly that.
+    // Keyed by faction alone, the first Horde to draw a city decided what
+    // colour the second one's cities were until the art finished loading.
+    //
+    // The *art* is still per-faction and is loaded once under `art`, because
+    // twins share every file -- which is the whole argument for seats over a
+    // second faction id, and would be undone by fetching the same PNG twice.
+    const key = `${faction}|${tier}|${color}`;
+    const art = `${faction}|${tier}`;
     let sprite = this.cities.get(key);
     if (!sprite) {
       sprite = buildCitySprite(color, shade, tier);
       this.cities.set(key, sprite);
     }
-    if (!this.attempted.has(key)) {
-      this.attempted.add(key);
+    if (!this.attempted.has(art)) {
+      this.attempted.add(art);
       loadImage(`${this.base}cities/${faction}_${tier}.png`)
-        .then((img) => this.cities.set(key, img))
+        .then((img) => {
+          // Every seat of this side waiting on this art, not only the one that
+          // asked for it: the other twin's entry is keyed by its own colour.
+          for (const k of [...this.cities.keys()]) {
+            if (k.startsWith(`${art}|`)) this.cities.set(k, img);
+          }
+          this.cities.set(key, img);
+        })
         .catch(() => {});
     }
     return sprite;
