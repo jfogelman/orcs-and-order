@@ -107,6 +107,79 @@ export const DOUBLE_TRACE = {
   couldHaveOf: 0,
 };
 
+/**
+ * Section 211: the pairings seen, so an episode can be told from a standoff.
+ *
+ * **`couldHave` counts half-turns and that is the wrong unit.** Two agents
+ * standing beside each other for forty half-turns score forty, so the first
+ * measurement could not say whether ~40 a game was forty chances or one
+ * encounter that lasted -- and that is the distinction that decides whether a
+ * player ever meets the rung, because a player needs it to happen in *their*
+ * game once.
+ *
+ * Keyed `buyer|spy|target`, so the same two agents meeting again after walking
+ * apart is **not** a new episode. That is the conservative choice: it reports
+ * fewer episodes than a looser key would, and the risk being guarded against
+ * is a number that flatters the rung.
+ */
+export const DOUBLE_EPISODES: Record<string, number> = {};
+
+/** Keyed `buyer`, for side-games with at least one offer. */
+export const DOUBLE_SIDES: Record<string, number> = {};
+
+export function resetDoubleEpisodes(): void {
+  for (const k of Object.keys(DOUBLE_EPISODES)) delete DOUBLE_EPISODES[k];
+  for (const k of Object.keys(DOUBLE_SIDES)) delete DOUBLE_SIDES[k];
+}
+
+/**
+ * Record every offer standing for this side right now, as episodes.
+ *
+ * Called where `doublesAvailable` is, and deliberately a second pass rather
+ * than a flag on that function: one returns a count for a rate, the other
+ * builds a set for a share, and a function that did both would be read as
+ * doing whichever the caller remembered.
+ */
+export function noteDoubleEpisodes(state: GameState, playerId: number): void {
+  let any = false;
+  for (const spy of state.units) {
+    if (spy.owner !== playerId || !unitType(spy.type).spy) continue;
+    const had = spy.moves;
+    spy.moves = Math.max(spy.moves, 1);
+    for (const other of state.units) {
+      if (!canDouble(state, spy, other).ok) continue;
+      any = true;
+      const key = `${playerId}|${spy.id}|${other.id}`;
+      DOUBLE_EPISODES[key] = (DOUBLE_EPISODES[key] ?? 0) + 1;
+    }
+    spy.moves = had;
+  }
+  if (any) DOUBLE_SIDES[`${playerId}`] = (DOUBLE_SIDES[`${playerId}`] ?? 0) + 1;
+}
+
+/** Distinct pairings that stood at least once this game. */
+export function episodeCount(): number {
+  return Object.keys(DOUBLE_EPISODES).length;
+}
+
+/** Sides that saw at least one offer this game. */
+export function sidesOffered(): number {
+  return Object.keys(DOUBLE_SIDES).length;
+}
+
+/**
+ * The longest a single pairing stood, in half-turns.
+ *
+ * The number that says which reading of `couldHave` was right: near one, and
+ * the half-turn count was mostly separate chances; large, and it was a standoff
+ * counted over and over.
+ */
+export function longestEpisode(): number {
+  let n = 0;
+  for (const v of Object.values(DOUBLE_EPISODES)) if (v > n) n = v;
+  return n;
+}
+
 // The count of reports a double actually filed for its buyer lives in
 // `SPY_TRACE.doubleFed`, not here: it is incremented inside `readCity`, and
 // `spying.ts` cannot import this module without making the cycle real.

@@ -23019,3 +23019,49 @@ least one offer, and distinct pairings rather than half-turns.
 Not re-run yet. The rate stands as measured and should be quoted as what it is:
 **the share of side-half-turns on which an offer existed, which is an upper
 bound on how often a new one appeared.**
+
+### Episodes: the rate was five to six times the truth, and the rung is still reachable
+
+36 games, both seed sets, the reading pre-registered before the run.
+
+| | tuned | held-out |
+|---|---|---|
+| **side-games with at least one offer** | **45 of 90 (50%)** | **54 of 90 (60%)** |
+| distinct pairings | 119 (6.6 a game) | 221 (12.3 a game) |
+| longest one pairing stood | **55 half-turns** | **44 half-turns** |
+| the old half-turn rate | 1.5% | 2.1% |
+| **inflation of that rate** | **6.0x** | **5.1x** |
+
+#### The caveat was right, and understated
+
+714 half-turn counts are 119 pairings and 1,122 are 221: the rate overstated
+the rung by **six and five times**, agreeing closely across the seed sets, and
+`longest` says why -- a single pairing stood for 55 half-turns on one set and
+44 on the other. Two agents looking at each other for most of a game scored
+once a half-turn, every half-turn.
+
+**So the 1.5% and 2.1% should never be quoted as how often a chance appeared.**
+They are the share of moments at which one was standing, which is a different
+sentence and about six times the first one.
+
+#### And the number that matters reads better than the rate did
+
+**Half of side-games present the offer at least once** -- 50% and 60%, agreeing
+across the seed sets, which is the bar. A player needs it once: one double
+bought in a game reports for the rest of that game.
+
+That is the first reach figure in this whole arc that looks like a mechanic
+people will actually meet. 203's lever reached one agent in twenty and was
+worthless for it; this reaches one game in two, and it is a **floor**, because
+every number here comes from an AI that searches incidentally and the rung
+belongs to a player who can search on purpose.
+
+#### What is still not measured, and should not be guessed
+
+Whether a double is *worth* buying. Nothing here touches wins, gold or what the
+reports do -- and 210 is a standing reminder that reports can be free and
+worthless at the same time. The case written into `double.ts` is that these
+reports differ in kind, coming from home ground that our own agents never walk
+to. **That remains an argument, not a result.** The rung ships on being a
+mechanic a player can find and use, which is the bar a player-facing feature
+has always had here, and not on a win rate.
