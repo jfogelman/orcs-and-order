@@ -1,5 +1,5 @@
 import type { FactionId, GameState } from '../model/types';
-import { FACTION_IDS, FACTIONS } from '../model/factions';
+import { FACTION_IDS, FACTIONS, hasTwin } from '../model/factions';
 import { difficultyOf } from './difficulty';
 
 /**
@@ -151,10 +151,49 @@ function drawOrder<T>(list: T[], seed: number): T[] {
  * Everything afterwards reads that order back rather than re-drawing it, so
  * the order survives a save and cannot be re-rolled by a later caller.
  */
+/**
+ * Section 158: the roster as asked for, trimmed to the seats that exist.
+ *
+ * A side may be named twice only if it **has** a twin, and the player's own
+ * seat counts toward the limit -- so a Kingdom player may ask for one rival
+ * Kingdom and not two. Everything over the limit is dropped rather than
+ * refused, because a roster arrives from a screen and from a save and neither
+ * is a place to raise an error.
+ *
+ * The guard this replaces removed *every* entry matching the player's side,
+ * which was right until a side could legitimately appear twice. Dropping it
+ * outright would have seated two Hives with one name and one colour, which is
+ * the configuration the old test was really protecting against.
+ */
+function seatable(chosen: FactionId[], player: FactionId): FactionId[] {
+  const seats: Partial<Record<FactionId, number>> = { [player]: 1 };
+  const out: FactionId[] = [];
+  for (const f of chosen) {
+    if (FACTIONS[f] === undefined) continue;
+    const used = seats[f] ?? 0;
+    if (used >= (hasTwin(f) ? 2 : 1)) continue;
+    seats[f] = used + 1;
+    out.push(f);
+  }
+  return out;
+}
+
 export function rosterOrder(seed: number, player: FactionId, chosen?: FactionId[]): FactionId[] {
-  const list = (chosen && chosen.length > 0 ? chosen : FACTION_IDS).filter(
-    (f) => f !== player && FACTIONS[f] !== undefined,
-  );
+  // Section 158: a chosen roster is taken as given, and the default is not.
+  //
+  // **The filter used to drop every entry matching the player's own side**,
+  // which is right for the default -- `FACTION_IDS` contains everybody, the
+  // player included -- and wrong the moment a roster may name a side twice. A
+  // Horde player asking for a rival Horde was having it silently removed, and
+  // the game simply had one fewer opponent than the screen said.
+  //
+  // So: an explicit roster is the caller's business and only unknown ids are
+  // dropped; the default still removes the player, because there it is the
+  // player's own entry and not a twin.
+  const list =
+    chosen && chosen.length > 0
+      ? seatable(chosen, player)
+      : FACTION_IDS.filter((f) => f !== player && FACTIONS[f] !== undefined);
   if (ARRIVALS.shuffle === 'none' || list.length < 2) return list;
   if (ARRIVALS.shuffle === 'all') return drawOrder(list, seed);
   // Slot 0 stands still and the queue behind it is re-drawn.
@@ -187,10 +226,18 @@ export function opponentsOf(state: GameState): FactionId[] {
   // order of this game; re-drawing it would shuffle an already-shuffled list
   // and the board would disagree with the queue about who comes next.
   //
-  // Never the player's own side, and never a name no longer in the table: a
-  // save written when a faction existed should load rather than seat a ghost.
+  // Never a name no longer in the table: a save written when a faction existed
+  // should load rather than seat a ghost.
+  //
+  // Section 158: and **no longer "never the player's own side"**, which was a
+  // third hand-written copy of a rule that `rosterOrder` owns. The comments
+  // above this function record that exact failure twice already -- section 153
+  // taught one copy about a stagger of zero and left the other, and section
+  // 160 found the second still there. A recorded roster has been through
+  // `seatable` before it was written to the settings, so the capacity question
+  // is already answered and re-asking it here could only disagree.
   if (chosen && chosen.length > 0) {
-    return chosen.filter((f) => f !== player && FACTIONS[f] !== undefined);
+    return chosen.filter((f) => FACTIONS[f] !== undefined);
   }
   // No recorded order: a hand-built state in a test, or a save from before
   // the roster was written down. Drawn here, from the same seed, so it is the

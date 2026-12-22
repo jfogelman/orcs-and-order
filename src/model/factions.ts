@@ -433,3 +433,41 @@ export const NEGOTIATION = {
 export function talks(id: FactionId): boolean {
   return id === 'hivekin' ? NEGOTIATION.hivekin : true;
 }
+
+/**
+ * Section 158: the second seat of a side, for the two sides that get one.
+ *
+ * **A seat, not a faction.** A twin shares its roster, its personality, its
+ * palace, its perks and every one of its two hundred art files, because all of
+ * those are still looked up by `'orc'` or `'human'`. What it does not share is
+ * the three things that are a *side* rather than a faction: its name, its
+ * leader and its colour. That is the whole of the difference, and it is why
+ * this is a table of three fields rather than two new `FactionId`s -- the
+ * alternative duplicates the art tree, which is the one thing in this project
+ * that reliably costs real effort.
+ *
+ * Only the Horde and the Kingdom duplicate. Jeremy, on the other three:
+ * *"too specific"*. So the ceiling is **seven sides**, not *n* of anything,
+ * and `TWINS` having exactly two entries is the rule rather than a start.
+ */
+export const TWINS: Partial<Record<FactionId, { civName: string; leader: string; color: string }>> =
+  {
+    orc: {
+      civName: 'The Unfriendly Neighborhood Horde',
+      leader: 'Vorg the Territorial',
+      // Hotter than the Bleeding Skull's green, and far enough from every
+      // other side's colour to be told apart at one tile on the minimap --
+      // which is the only place two Hordes are ever genuinely confusable.
+      color: '#d2762f',
+    },
+    human: {
+      civName: 'The Glowing Kingdom of Gram',
+      leader: 'Queen Sera the Luminous',
+      color: '#8f6fd0',
+    },
+  };
+
+/** Whether a second seat of this side exists at all. */
+export function hasTwin(faction: FactionId): boolean {
+  return TWINS[faction] !== undefined;
+}
