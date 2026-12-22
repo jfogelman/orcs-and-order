@@ -26,7 +26,7 @@ import { UPGRADES } from '../src/model/upgrades';
 import { DIPLOMACY_AI } from '../src/ai/diplomacy';
 import { GOBLIN_SCOUT } from '../src/model/units';
 import type { DifficultyId, FactionId, GameState, VictoryKind } from '../src/model/types';
-import { FACTION_IDS, FACTIONS } from '../src/model/factions';
+import { FACTIONS, SEAT_IDS, TWIN_MARK, factionOfSeat } from '../src/model/factions';
 import { PREY, RAIDED } from '../src/sim/barbarians';
 import { RUINS } from '../src/sim/ruins';
 import { HIVE_ENDING, HIVEKIN, QUEEN } from '../src/sim/hivekin';
@@ -96,6 +96,15 @@ export const NEW_GAME: {
    * `probe-and-sweep-same-game` exists to stop.
    */
   playerFaction?: FactionId;
+  /**
+   * Section 158: who is in the game, when it is not everybody once each.
+   *
+   * Undefined is the five-sided default every measurement in this project has
+   * been taken with, and it must stay the default -- a crowded game is a
+   * different game, not a better-sampled one. This exists so an arm can ask
+   * for one, which is the only way the seat columns are ever exercised.
+   */
+  opponents?: FactionId[];
 } = {
   barbarians: false,
   playerFaction: undefined,
@@ -317,7 +326,31 @@ function saveLevers(): Record<string, object> {
  * only the games a side actually played, or a faction present in half the
  * games would report half its real size and read as weak.
  */
-export type PerSide = Partial<Record<FactionId, number>>;
+export type PerSide = Partial<Record<string, number>>;
+
+/**
+ * Section 158: which seat of its side this player is, as a column key.
+ *
+ * Computed from the state rather than handed round, because three callers
+ * need it and two of them run *during* the game -- a sack and an agent abroad
+ * are both recorded long before the end-of-game roll-up exists. Seats are
+ * counted in player-id order, which is stable for the whole game: a side that
+ * emerges late, as the Hive does, is appended and keeps its place.
+ *
+ * The first seat of a side is its plain faction id, so a five-sided game is
+ * byte-identical to what this file has always written.
+ */
+export function seatIdOf(state: GameState, playerId: number): string {
+  const me = state.players[playerId];
+  if (!me) return 'unknown';
+  let n = 0;
+  for (const p of state.players) {
+    if (p.barbarian || p.faction !== me.faction) continue;
+    n++;
+    if (p.id === playerId) break;
+  }
+  return n <= 1 ? me.faction : `${me.faction}${TWIN_MARK}`;
+}
 
 export interface Outcome {
   seed: number;
@@ -330,9 +363,14 @@ export interface Outcome {
    * Hive be picked as the first opponent, in which case it sits in seat 1 and
    * the old `winner > 1` test for "the Hive won" counted it as the Kingdom.
    */
-  winnerFaction: FactionId | null;
+  /**
+   * Section 158: a **seat**, not a faction -- so a twin's win is its own and
+   * is not added to its original's. Plain faction id for a side's only seat.
+   */
+  winnerFaction: string | null;
   /** Every non-barbarian side that was in this game, in seat order. */
-  sides: FactionId[];
+  /** Section 158: the **seats** in this game, so two Hordes are two entries. */
+  sides: string[];
   combats: number;
   /**
    * Cities that changed hands, counted by watching ownership rather than by
@@ -628,6 +666,7 @@ export function playGame(
     difficulty: NEW_GAME.difficulty,
     world: NEW_GAME.world,
     playerFaction: NEW_GAME.playerFaction,
+    ...(NEW_GAME.opponents ? { opponents: NEW_GAME.opponents } : {}),
   });
   const map = mapSignature(state);
   const spyBefore = spyCounts();
@@ -673,7 +712,10 @@ export function playGame(
       if (entry.kind === 'combat') combats++;
       if (entry.subject === RAIDED && entry.player !== null) {
         const who = state.players[entry.player];
-        if (who && !who.barbarian) sacks[who.faction] = (sacks[who.faction] ?? 0) + 1;
+        if (who && !who.barbarian) {
+          const k = seatIdOf(state, who.id);
+          sacks[k] = (sacks[k] ?? 0) + 1;
+        }
       }
     }
     anchor = state.log[state.log.length - 1] ?? anchor;
@@ -686,7 +728,7 @@ export function playGame(
    * and nothing in the rules counts this at all.
    */
   const agentsLost: PerSide = {};
-  const agentsAbout = new Map<number, FactionId>();
+  const agentsAbout = new Map<number, string>();
   /** Finds already attributed to a turn, so each one is counted once. */
   let findsSeen = SPY_TRACE.found;
   let findTurns = 0;
@@ -698,7 +740,7 @@ export function playGame(
       if (!unitType(u.type).spy) continue;
       now.add(u.id);
       const side = state.players[u.owner];
-      if (side && !side.barbarian) agentsAbout.set(u.id, side.faction);
+      if (side && !side.barbarian) agentsAbout.set(u.id, seatIdOf(state, side.id));
     }
     for (const [id, faction] of agentsAbout) {
       if (now.has(id)) continue;
@@ -729,17 +771,32 @@ export function playGame(
   // not a side, and averaging the wilds' cities would be a column of zeroes
   // pretending to be a contender.
   const contending = state.players.filter((p) => !p.barbarian);
-  const sides = contending.map((p) => p.faction);
-  /** A measure taken for every side that was in the game, keyed by faction. */
+  /**
+   * Section 158: these columns are keyed by **seat**, not by faction.
+   *
+   * `each` built its keys from `p.faction`, so the moment a side had two seats
+   * the second overwrote the first and the sweep reported one Horde having
+   * quietly dropped the other -- no error, no warning, and a column that still
+   * looked right. Section 140 moved these off seats and onto factions on
+   * purpose; this is the case that moves them back.
+   *
+   * A seat id is the plain faction id for a side's first seat, so **a
+   * five-sided game writes exactly the bytes it always wrote**: every existing
+   * report, column header and saved fixture is untouched until a twin is
+   * actually in the game.
+   */
+  const seat = (id: number): string => seatIdOf(state, id);
+  const sides = contending.map((p) => seat(p.id));
+  /** A measure taken for every side that was in the game, keyed by seat. */
   const each = (f: (id: number) => number): PerSide =>
-    Object.fromEntries(contending.map((p) => [p.faction, f(p.id)]));
+    Object.fromEntries(contending.map((p) => [seat(p.id), f(p.id)]));
   const winnerSeat = state.winner;
   return {
     seed,
     turns: state.turn,
     winner: winnerSeat,
     winnerFaction:
-      winnerSeat === null ? null : (state.players[winnerSeat]?.faction ?? null),
+      winnerSeat === null ? null : seatIdOf(state, winnerSeat),
     sides,
     combats,
     captures,
@@ -1114,7 +1171,7 @@ export interface Summary {
    * So the report can print a block per side that was actually there, rather
    * than a fixed two and a guess about the rest.
    */
-  sides: FactionId[];
+  sides: string[];
 }
 
 /**
@@ -1218,7 +1275,9 @@ export function summarise(results: ArmResult[]): Summary[] {
     agents: meanPerSide(r.outcomes, (o) => o.agents),
     agentsLost: meanPerSide(r.outcomes, (o) => o.agentsLost),
     /** Every side that appeared in this arm, in a stable order. */
-    sides: FACTION_IDS.filter((f) => r.outcomes.some((o) => o.sides.includes(f))),
+    // Section 158: SEAT_IDS, so a twin gets a column of its own instead of
+    // being summed into its original's and read as one very large Horde.
+    sides: SEAT_IDS.filter((f) => r.outcomes.some((o) => o.sides.includes(f))),
   }));
 }
 
@@ -1235,10 +1294,17 @@ export function report(results: ArmResult[]): string {
   // Every side that appeared anywhere in the run, in table order. Taken across
   // all the arms rather than per arm, so the columns line up down the page
   // even when one arm had a side in it and another did not.
-  const sides = FACTION_IDS.filter((f) => rows.some((r) => r.sides.includes(f)));
-  const label = (f: FactionId) => FACTIONS[f].name.slice(0, 8);
+  const sides = SEAT_IDS.filter((f) => rows.some((r) => r.sides.includes(f)));
+  // Section 158: a seat's column heading. The mark is kept and the name is
+  // cut to make room for it, because the whole value of a twin's column is
+  // being able to tell it from its original's at a glance. Eight characters
+  // either way, so no existing report shifts a single space.
+  const label = (f: string) => {
+    const base = FACTIONS[factionOfSeat(f)].name;
+    return f.endsWith(TWIN_MARK) ? `${base.slice(0, 6)}${TWIN_MARK}` : base.slice(0, 8);
+  };
   /** A per-side figure, or a dash where that side was not in the arm. */
-  const cell = (v: PerSide, f: FactionId, dp: number, pct = false): string => {
+  const cell = (v: PerSide, f: string, dp: number, pct = false): string => {
     const n = v[f];
     if (n === undefined) return '-';
     return pct ? `${Math.round(n * 100)}%` : n.toFixed(dp);
@@ -1383,7 +1449,7 @@ export function report(results: ArmResult[]): string {
  * from the same list the rows are, so the two cannot drift.
  */
 export function rawRows(results: ArmResult[]): string {
-  const sides = FACTION_IDS.filter((f) =>
+  const sides = SEAT_IDS.filter((f) =>
     results.some((r) => r.outcomes.some((o) => o.sides.includes(f))),
   );
   const measures: Array<[string, (o: Outcome) => PerSide]> = [

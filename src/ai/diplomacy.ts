@@ -57,6 +57,39 @@ export const DIPLOMACY_AI = {
   lean: { orc: -0.2, human: 0.2 } as Record<string, number>,
   /** Wanting this little -- much stronger, or stopping an ending -- it breaks. */
   breaks: { orc: -0.5, human: -0.8 } as Record<string, number>,
+  /**
+   * Section 158: how a side feels about **another seat of its own side**.
+   *
+   * Jeremy, on the two that duplicate. The Kingdoms are *"more likely to ally
+   * with another human faction against others"*; the Hordes have *"a similar
+   * feeling, but much more likely to turn on each other"*.
+   *
+   * So both start warm and only one stays that way. `warmth` is added to
+   * wanting peace from the first turn; `sours` is taken away again over
+   * `soursBy` turns, which is nothing at all for the Kingdom.
+   *
+   * **One term does both jobs.** Breaking a treaty is `want <= breaksAt(me)`
+   * on the same number, so a Horde pair whose kinship has gone negative does
+   * not merely decline peace -- it tears up the one it has, which is what
+   * "turn on each other" means and is why there is no second lever for it.
+   *
+   * The other half of Jeremy's note -- Kingdoms *"will struggle over nearby
+   * resources and be sneaky about it"* -- is deliberately **not** here.
+   * Nothing in this game models wanting a particular tile from a particular
+   * rival, and section 158 says in as many words that it is its own item and
+   * must not be smuggled into this one.
+   *
+   * Unmeasured. Every number below is a first guess at a scale whose working
+   * range is about three points wide.
+   */
+  kin: {
+    human: { warmth: 0.45, sours: 0 },
+    orc: { warmth: 0.5, sours: 1.3 },
+  } as Record<string, { warmth: number; sours: number }>,
+  /** Turns over which a souring kinship runs from `warmth` down to the rest. */
+  soursBy: 200,
+  /** The switch, for sweeps: off is the game before section 158. */
+  kinship: true,
 
   // ------------------------------------------------- section 135 slice 4
 
@@ -149,8 +182,32 @@ export function wantPeace(state: GameState, me: Player, them: Player): number {
   if (raidersAtTheGate(state, me.id)) want += DIPLOMACY_AI.raiders;
   want -= betrayals(state, them.id) * DIPLOMACY_AI.distrustCost;
   want += DIPLOMACY_AI.lean[me.faction] ?? 0;
+  want += kinship(state, me, them);
   want += howItHasGone(state, me, them);
   return want;
+}
+
+/**
+ * Section 158: what one seat of a side makes of the other.
+ *
+ * `a.faction === b.faction` is the whole test -- **no new concept at all**,
+ * which is the argument that chose twin seats over a second faction id. A
+ * side with no twin can never meet one, so this is zero for everybody but the
+ * Horde and the Kingdom and costs them nothing to carry.
+ *
+ * The Hive never reaches here: it answers from `hiveWants` several lines
+ * above, and it does not duplicate.
+ */
+export function kinship(state: GameState, me: Player, them: Player): number {
+  if (!DIPLOMACY_AI.kinship) return 0;
+  if (me.id === them.id || me.faction !== them.faction) return 0;
+  const k = DIPLOMACY_AI.kin[me.faction];
+  if (!k) return 0;
+  // Clamped at one, so a game that runs past `soursBy` does not go on
+  // souring -- the Hordes end as enemies, not as an ever-deepening grudge
+  // that would swamp the strength ratio late on.
+  const gone = Math.min(1, state.turn / Math.max(1, DIPLOMACY_AI.soursBy));
+  return k.warmth - k.sours * gone;
 }
 
 /**

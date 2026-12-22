@@ -102,10 +102,27 @@ describe('who is in the game', () => {
     expect(latecomers(state)).toEqual([]);
   });
 
-  it('refuses to put the player on the other side of the table', () => {
+  it('seats a second Kingdom against a Kingdom player, which section 158 made legal', () => {
+    // This test used to assert the opposite -- that the player's own side was
+    // struck from the roster. That guard was right until a side could appear
+    // twice on purpose, and this configuration is now the feature: the rival
+    // Kingdom is The Glowing Kingdom of Gram.
     const state = game({ playerFaction: 'human', opponents: ['human', 'orc'] });
-    expect(opponentsOf(state)).toEqual(['orc']);
-    expect(state.players.map((p) => p.faction)).toEqual(['human', 'orc']);
+    expect(opponentsOf(state)).toEqual(['human', 'orc']);
+    // Only the first opponent stands on the map at this level; the rest are
+    // latecomers, so the seated pair is the player and its twin.
+    expect(state.players.map((p) => p.faction)).toEqual(['human', 'human']);
+    expect(state.players[1].name).toBe('The Glowing Kingdom of Gram');
+    expect(state.players[1].color).not.toBe(state.players[0].color);
+  });
+
+  it('still refuses a third of a side, and a second of one with no twin', () => {
+    // What the old guard was really protecting against: two sides wearing one
+    // name and one colour. Only the Horde and the Kingdom have a second seat.
+    const twoHives = game({ playerFaction: 'hivekin', opponents: ['hivekin', 'orc'] });
+    expect(opponentsOf(twoHives), 'the Hive has no second seat').toEqual(['orc']);
+    const threeKingdoms = game({ playerFaction: 'human', opponents: ['human', 'human', 'orc'] });
+    expect(opponentsOf(threeKingdoms), 'the third Kingdom is dropped').toEqual(['human', 'orc']);
   });
 
   it('seats one start a seat, however many are coming later', () => {

@@ -14119,6 +14119,94 @@ coat of paint. The last three factions each cost about two hundred art files
 and the balance of all three is still unmeasured; the next one should earn
 its place by changing a verb, not by adding nouns.
 
+### Built, 2026-12-22 — and re-measuring shrank it twice
+
+Five slices on `feat/twin-seats`. **Option B, twin seats**, as recommended --
+and two of the costs this plan priced had already been paid since it was
+written:
+
+- **`Player.color` already exists and is already per-seat.** Set in
+  `gamestate.ts`, read as `owner.color` throughout the renderer, sprite
+  tinting included. The plan assumed it had to be built.
+- **`nextCityName` already excludes every name taken by any city**, so two
+  Hordes cannot collide. They reach "Outpost 7" sooner, which is all.
+- `PerSide` had grown 36 uses to **69**, still entirely inside `sweep.ts`.
+- The 15 `faction === 'orc' | 'human'` rules the compiler cannot help with:
+  still exactly 15.
+
+**The identity rework the first draft feared was already done.** What the work
+actually was: one table of three fields, a capacity rule, a column key, a
+diplomacy term, and four copies of one filter.
+
+#### The filter that existed four times
+
+`rosterOrder` struck every entry matching the player's own side -- right until
+a side could appear twice on purpose, at which point a Horde player asking for
+a rival Horde had it silently removed and simply got one fewer opponent than
+the screen said. Replaced by `seatable`, which is capacity-aware: a side may
+be named twice only if it **has** a twin, and the player's own seat counts.
+Dropping the guard outright would have seated two Hives in one name and one
+colour, which is what it was really protecting against.
+
+The same rule then turned up in **`opponentsOf`** and in the **new-game
+screen's submit handler**. The comments around `opponentsOf` already record
+that exact failure twice -- §153 taught one copy about a stagger of zero and
+left the other, §160 found the second still there. This makes four.
+
+#### What shipped
+
+| | |
+|---|---|
+| `TWINS` | name, leader, colour -- the three things that are a *side* rather than a faction |
+| the screen | seven cards, the twin its own card, unticked by default |
+| turn limit | 50 a side from five: 300 at five, 400 at seven; stops when typed in |
+| the sweep | columns keyed by **seat**, `orc` and `orc#2` |
+| kinship | Kingdoms stay warm, Hordes sour to enemies by turn 200 |
+| the Orcpedia | "Two of the same side", under the talks |
+
+**A seat id is the plain faction id for a side's first seat**, so a five-sided
+game writes exactly the bytes it always wrote. Every report, header and saved
+fixture is untouched until a twin is actually in a game, and there is a test
+for precisely that.
+
+#### Two bugs the tests could not have found
+
+**`spriteCache.city` baked the owner's colour into its fallback sprite and
+keyed the cache by faction and tier alone**, so the first Horde to draw a city
+decided the colour of the second one's until the art loaded. Found by driving
+the browser. I first called it premise-breaking and it is not -- city art
+replaces the fallback and the owner's colour comes from a per-player outline.
+
+**`exorcistprobe` keys two of its five rows on 'human' and 'orc'**, so a row
+headed "the Kingdom learned it" would have been about one of two Kingdoms with
+nothing saying which. It reads every seat now.
+
+#### Thirteen lookups that were never wrong
+
+The plan listed fourteen `players.find(p => p.faction === x)` lookups as work.
+Thirteen ask after a side that cannot be seated twice. They are not bugs, and
+rewriting working code fourteen times is the change that looks like diligence
+and buys nothing. The **assumption** is what needed writing down, because its
+failure is silent -- so `tests/twinSeats.test.ts` fails the moment a twin is
+added to the Hive, the Wandering Folk or the Unbound, and names the caller it
+would break.
+
+#### Nothing here is measured
+
+Not the kinship numbers, not the 400-turn limit, not whether two Hordes is a
+good game. Every figure is a **first guess** on a scale whose working range is
+about three points wide. `control()` pins the roster to five and the kinship
+levers to these values, so a crowded game is a lever an arm must ask for --
+left unpinned, an arm that seated seven would have left them seated for every
+arm after it, and the identity guard compares settings rather than outcomes.
+
+#### Still not built, on purpose
+
+Jeremy's other half: Kingdoms *"will struggle over nearby resources they might
+want and will be sneaky about it"*. Nothing in this game models wanting a
+particular tile from a particular rival, and this entry said before any of it
+was built that it is its own item and must not be smuggled in. It was not.
+
 ## 159. The escort budget answered: no at 90, nothing at 40, and the arrival order was never chosen
 
 324 games, three arms, two seed sets, the shipped default seating. The sweep's

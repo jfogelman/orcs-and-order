@@ -38,6 +38,7 @@ import {
   aiAccepts,
   aiDiplomacy,
   aiTerms,
+  kinship,
   wantPeace,
   willTalkTo,
 } from '../src/ai/diplomacy';
@@ -752,5 +753,87 @@ describe('what a treaty was actually billed (section 183)', () => {
     const back = deserialize(serialize(state));
     expect(tributeTally(back, 0).paid).toBe(60);
     expect(tributeTally(back, 1).takes).toBe(1);
+  });
+});
+
+describe('section 158: how a side feels about another seat of itself', () => {
+  /** A twin of the player's own side, seated as a third player. */
+  function withTwin(state: GameState, faction: 'orc' | 'human'): number {
+    const id = state.players.length;
+    state.players.push({ ...state.players[1], id, faction, name: 'The Other One' });
+    state.players[0].faction = faction;
+    return id;
+  }
+
+  it('is nothing at all between two different sides', () => {
+    const state = board();
+    // The whole test is `a.faction === b.faction`, which is why this costs
+    // the other three sides nothing to carry.
+    expect(kinship(state, state.players[0], state.players[1])).toBe(0);
+  });
+
+  it('warms two Kingdoms and keeps them warm', () => {
+    const state = board();
+    const twin = withTwin(state, 'human');
+    state.turn = 1;
+    const early = kinship(state, state.players[0], state.players[twin]);
+    state.turn = 400;
+    const late = kinship(state, state.players[0], state.players[twin]);
+    expect(early, 'Kingdoms prefer each other').toBeGreaterThan(0);
+    expect(late, 'and go on preferring each other').toBeCloseTo(early, 5);
+  });
+
+  it('warms two Hordes and then turns them on each other', () => {
+    const state = board();
+    const twin = withTwin(state, 'orc');
+    state.turn = 1;
+    const early = kinship(state, state.players[0], state.players[twin]);
+    state.turn = 400;
+    const late = kinship(state, state.players[0], state.players[twin]);
+    expect(early, 'they start as kin').toBeGreaterThan(0);
+    expect(late, 'and do not end that way').toBeLessThan(0);
+  });
+
+  it('stops souring rather than souring for ever', () => {
+    const state = board();
+    const twin = withTwin(state, 'orc');
+    state.turn = DIPLOMACY_AI.soursBy;
+    const at = kinship(state, state.players[0], state.players[twin]);
+    state.turn = DIPLOMACY_AI.soursBy * 4;
+    expect(kinship(state, state.players[0], state.players[twin])).toBeCloseTo(at, 5);
+  });
+
+  it('carries a soured Horde pair past the bar that tears up a treaty', () => {
+    // The reason there is no second lever: breaking is `want <= breaksAt(me)`
+    // on this same number, so souring does not merely decline peace.
+    const state = board();
+    const twin = withTwin(state, 'orc');
+    state.turn = 400;
+    const soured = kinship(state, state.players[0], state.players[twin]);
+    expect(soured, 'past the Horde s own break bar on its own').toBeLessThanOrEqual(
+      DIPLOMACY_AI.breaks.orc,
+    );
+  });
+
+  it('moves what the AI actually wants, not only its own number', () => {
+    const state = board();
+    const twin = withTwin(state, 'orc');
+    state.turn = 1;
+    const warm = wantPeace(state, state.players[0], state.players[twin]);
+    state.turn = 400;
+    const cold = wantPeace(state, state.players[0], state.players[twin]);
+    expect(cold, 'the same pair, later').toBeLessThan(warm);
+  });
+
+  it('is off when the switch is off, for a sweep arm that asks', () => {
+    const state = board();
+    const twin = withTwin(state, 'orc');
+    const was = DIPLOMACY_AI.kinship;
+    DIPLOMACY_AI.kinship = false;
+    try {
+      expect(kinship(state, state.players[0], state.players[twin])).toBe(0);
+    } finally {
+      DIPLOMACY_AI.kinship = was;
+    }
   });
 });

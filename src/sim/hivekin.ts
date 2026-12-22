@@ -305,7 +305,15 @@ export function hiveEndingScale(state: GameState, ownerId: number): number {
   return HIVE_ENDING.works * (1 + (HIVE_ENDING.early - 1) * earliness);
 }
 
-/** The Hivekin seat, once it exists. */
+/**
+ * The Hivekin seat, once it exists.
+ *
+ * Section 158: **singular on purpose, and sound only because the Hive has no
+ * twin.** A side that duplicates would have two seats here and this would
+ * silently return whichever was seated first -- the right answer for neither.
+ * The coupling is guarded by a test rather than by a comment alone: see
+ * `tests/twinSeats.test.ts`, which fails the moment `TWINS.hivekin` exists.
+ */
 export function hivekinOf(state: GameState): Player | null {
   return state.players.find((p) => p.faction === 'hivekin' && !p.barbarian) ?? null;
 }

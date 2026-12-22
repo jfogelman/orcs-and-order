@@ -5,7 +5,7 @@ import { placeRuins } from './ruins';
 import { idx, inBounds, neighbors8 } from '../engine/grid';
 import { revealAround } from '../engine/fov';
 import { TERRAIN } from '../model/terrain';
-import { FACTIONS } from '../model/factions';
+import { FACTIONS, TWINS } from '../model/factions';
 import { atStartOf, rosterOrder } from './arrivals';
 import { unitType } from '../model/units';
 import type {
@@ -553,6 +553,20 @@ export function nextCityName(state: GameState, faction: FactionId): string {
 }
 
 /**
+ * Section 158: how many seats of this side come before this one.
+ *
+ * The player holds seat zero, so a roster entry matching the player's own side
+ * is already the *second* of that side and must be the twin. Without that the
+ * Horde player who asks for a rival Horde gets two Bleeding Skulls, in the same
+ * colour, which is the one configuration this feature exists to make legible.
+ */
+export function twinIndexOf(roster: FactionId[], at: number, player: FactionId): number {
+  let n = roster[at] === player ? 1 : 0;
+  for (let i = 0; i < at; i++) if (roster[i] === roster[at]) n++;
+  return n;
+}
+
+/**
  * Breadth-first search for free land tiles near a point, used to lay out
  * starting units without ever putting two on the same tile.
  */
@@ -592,15 +606,24 @@ export function makePlayer(
   faction: FactionId,
   controller: Player['controller'],
   tileCount: number,
+  /**
+   * Section 158: which seat of this side this is. 0 is the original.
+   *
+   * Only name, leader and colour change. Everything else about a twin is
+   * looked up by `faction` and so is shared for free -- which is the entire
+   * argument for seats over a second `FactionId`.
+   */
+  twin = false,
 ): Player {
   const def = FACTIONS[faction];
+  const alt = twin ? TWINS[faction] : undefined;
   return {
     id,
     faction,
-    name: def.civName,
-    leader: def.leader,
+    name: alt?.civName ?? def.civName,
+    leader: alt?.leader ?? def.leader,
     controller,
-    color: def.color,
+    color: alt?.color ?? def.color,
     gold: 50,
     beakers: 0,
     researching: null,
@@ -691,7 +714,14 @@ export function createGame(opts: NewGameOptions = {}): GameState {
     // own, and not a replacement third side.
     players: [
       makePlayer(0, playerFaction, 'human', tileCount),
-      ...onMap.map((f, i) => makePlayer(i + 1, f, 'ai', tileCount)),
+      // Section 158: a side that appears twice gets its second seat dressed as
+      // the twin. Counted against the *whole* roster and not only the seats on
+      // the map, so a latecomer twin is still the twin when it arrives rather
+      // than a second original -- the two are seated at different turns and the
+      // naming cannot depend on which of them happened to be first.
+      ...onMap.map((f, i) =>
+        makePlayer(i + 1, f, 'ai', tileCount, twinIndexOf(chosen, i, playerFaction) > 0),
+      ),
     ],
     units: [],
     cities: [],

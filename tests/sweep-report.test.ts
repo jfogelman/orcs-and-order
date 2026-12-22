@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FACTION_IDS } from '../src/model/factions';
 import { rawRows, report, summarise } from '../tools/sweep';
 import type { ArmResult, Outcome, PerSide } from '../tools/sweep';
-import type { FactionId, VictoryKind } from '../src/model/types';
+import type { VictoryKind } from '../src/model/types';
 
 /**
  * Section 140: the sweep report, and the two-sidedness that outlived its
@@ -23,7 +23,7 @@ import type { FactionId, VictoryKind } from '../src/model/types';
  * game, because what is being tested is the arithmetic and the layout, and a
  * sweep takes an hour.
  */
-function outcome(over: Partial<Outcome> & { sides: FactionId[] }): Outcome {
+function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
   const flat = (v: number): PerSide =>
     Object.fromEntries(over.sides.map((f) => [f, v])) as PerSide;
   return {
@@ -496,5 +496,39 @@ describe('the detection chain (section 203)', () => {
     expect(at('spyLost'), 'and it carries spyLost, not either side of the watcher').toBe('3');
     expect(at('orcAgentsGone')).toBe('40');
     expect(at('humanAgentsGone')).toBe('50');
+  });
+});
+
+describe('section 158: two seats of one side are two columns', () => {
+  /**
+   * The failure this guards is silent. `each` keyed its columns by faction,
+   * so a second Horde overwrote the first and the report showed one Horde
+   * with the twin's numbers -- no error, no warning, and a table that still
+   * looked entirely reasonable.
+   */
+  const twinArm = (): ArmResult =>
+    arm('twins', [
+      outcome({ sides: ['orc', 'orc#2', 'human'], cities: { orc: 6, 'orc#2': 2, human: 4 } }),
+    ]);
+
+  it('gives the twin a column of its own', () => {
+    const row = summarise([twinArm()])[0];
+    expect(row.sides, 'three seats, two of them Hordes').toEqual(['orc', 'orc#2', 'human']);
+    expect(row.cities.orc, "the original's own figure, not the pair summed").toBe(6);
+    expect(row.cities['orc#2']).toBe(2);
+  });
+
+  it('heads the twin column so it can be told from its original', () => {
+    const text = report([twinArm()]);
+    expect(text).toContain('#2');
+  });
+
+  it('leaves a five-sided report exactly as it was', () => {
+    // The reason the seat id of a first seat is the plain faction id: every
+    // report, header and saved fixture must be untouched until a twin is
+    // actually in the game.
+    const plain = arm('plain', [outcome({ sides: ['orc', 'human'] })]);
+    expect(summarise([plain])[0].sides).toEqual(['orc', 'human']);
+    expect(report([plain])).not.toContain('#2');
   });
 });
