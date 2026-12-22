@@ -97,9 +97,11 @@ import { openPeaceBroken, openPeaceOffer, openTalks } from './ui/talks';
 import {
   openCaught,
   openOffer,
+  openDouble,
   openGossip,
   openIncite,
   openOfferResult,
+  openDoubleResult,
   openQuiet,
   openReading,
   openSabotage,
@@ -111,6 +113,7 @@ import { canRead, canSearch, readCity, riskBand, searchFrom } from './sim/spying
 import { goesUnseen } from './sim/unseen';
 import { canSabotage, sabotage, sabotageBand, sabotagePhase } from './sim/sabotage';
 import { askingPrice, canTurn, turnUnit } from './sim/turning';
+import { askingPrice as doublePrice, canDouble, makeDouble } from './sim/double';
 import { askAround, canAsk } from './sim/gossip';
 import { canIncite, incite } from './sim/incite';
 import { buyTown, canBuyTown, townPrice } from './sim/bribery';
@@ -921,6 +924,19 @@ class App {
           )} &middot; <span class="risk">${askingPrice(u)}g</span></button>`,
       )
       .join('');
+    // Section 211: and somebody in the same trade, which is its own rung and
+    // its own list. Separate from `offers` because `canTurn` refuses a spy and
+    // `canDouble` refuses everything else -- the two lists cannot overlap, and
+    // keeping them apart is what stops one button meaning two things.
+    const doubles = this.state.units
+      .filter((u) => canDouble(this.state, unit, u).ok)
+      .map(
+        (u) =>
+          `<button class="small" data-act="double" data-unit="${u.id}" title="Pay their agent to report to us as well. They stay theirs and nothing about them changes. Refused, they may name us.">Buy ${escapeHtml(
+            this.state.players[u.owner]?.name ?? 'their',
+          )}&rsquo;s agent &middot; <span class="risk">${doublePrice(u)}g</span></button>`,
+      )
+      .join('');
     const worn = unit.disguise?.owner;
     const dress = couldWear(this.state, unit)
       .map((id) => {
@@ -938,7 +954,7 @@ class App {
     const off = unit.disguise
       ? '<button class="small" data-act="wear" data-side="none" title="Be yourself again">Take it off</button>'
       : '';
-    return read + gossip + stir + wreck + offers + purchases + sweep + dress + off;
+    return read + gossip + stir + wreck + offers + doubles + purchases + sweep + dress + off;
   }
 
   /** Spend the turn reading a town, and say what came of it. */
@@ -1069,6 +1085,33 @@ class App {
       this.refreshOverlays();
       this.refreshSidebar();
       afterModalCloses(() => openOfferResult(this.state, target, out));
+      this.selectNextIdle();
+    });
+  }
+
+  /**
+   * Section 211: walk up to somebody else's agent and buy its reports.
+   *
+   * The same shape as `orderOffer` and deliberately so, with one difference
+   * that matters: there is no delay to choose, because a double begins
+   * reporting the moment it agrees.
+   */
+  private orderDouble(unitId: number): void {
+    const spy = this.selected;
+    const target = this.state.units.find((u) => u.id === unitId);
+    if (!spy || !target || spy.owner !== this.viewerId || isOver(this.state)) return;
+    const refused = canDouble(this.state, spy, target);
+    if (!refused.ok) {
+      this.flash(refused.reason ?? 'Not from here.');
+      return;
+    }
+    openDouble(this.state, spy, target, (gold) => {
+      const out = makeDouble(this.state, spy, target, gold);
+      this.playLogCues();
+      this.refreshHud();
+      this.refreshOverlays();
+      this.refreshSidebar();
+      afterModalCloses(() => openDoubleResult(this.state, target, out));
       this.selectNextIdle();
     });
   }
@@ -3504,6 +3547,9 @@ class App {
               break;
             case 'offer':
               this.orderOffer(Number(btn.dataset.unit));
+              break;
+            case 'double':
+              this.orderDouble(Number(btn.dataset.unit));
               break;
             case 'recruit':
               this.orderRecruit(Number(btn.dataset.unit));

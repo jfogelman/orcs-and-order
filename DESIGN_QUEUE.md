@@ -22816,3 +22816,206 @@ Nothing here recommends asking it.
 Nothing but the instrument. `SPY.travelWeight` stays 1.5, `SPY.remembers` stays
 12, and the coverage column, the two `control()` pins and the sweep canary
 stay, because all three were faults that predate this section.
+
+## 211. The double agent, which is the last rung
+
+Section 136 built a ladder of eight rungs and left one unbuilt. It is already
+in the table, priced, and offered nowhere:
+
+```ts
+double: { verb: 'Turn their agent in', risk: 4.5, ready: false },
+```
+
+**This section is a design, not a measurement.** Nothing below is built, and
+the numbers in it are proposals for Jeremy rather than findings.
+
+### What already exists, read rather than assumed
+
+| | where | what it gives this rung |
+|---|---|---|
+| the rung itself | `SPY_ACTIONS.double` | a verb and a risk weight, `ready: false` |
+| who has seen through whom | `Unit.uncoveredBy?: number[]` | the list of sides that know what an agent is |
+| the way to find one | `searchFrom` in spying.ts | the defensive rung; `uncover`s every enemy agent it rolls against in sight |
+| what filing a report means | `remember()` in spying.ts | one line: `side.readings[city.id] = { turn, held }` |
+| what the army does with a file | `lastReading` at `ai.ts:893` | replaces "assume middling" with a number when picking a target |
+| turning a soldier | `turning.ts`, `ui/spying.ts` | the precedent for a rung **off** the risk ladder |
+
+`ready: false` does **not** mean unbuilt. Turning a soldier is built and
+playable and also `ready: false`, because the pedia lists the ladder by that
+flag and then documents turning separately: *"priced in gold rather than in
+risk, because a refusal names you for certain"*. So the flag means **on the
+exposure ladder**, and the first decision this rung needs is whether it belongs
+there at all.
+
+### The one thing 204 already settled, which constrains everything
+
+**Being seen through is lethal, promptly, at the finder's hands.** That is 204's
+measured result over 72 games, and it is the whole reason this rung can be
+interesting: a player who uncovers an agent currently has one thing to do with
+it, and that is kill it. The double is the alternative, so it has to be worth
+more than a kill or nobody will ever take it.
+
+204 also measured the **dose**: a search reaches about **one agent in twenty**.
+That is the number that killed 203, and it is the first risk here -- see below.
+
+### Three things "double agent" could mean
+
+**A. The feed.** The agent stays its owner's, keeps moving under their orders,
+and every town it reads, you learn too. One field and one hook: `doubledTo?:
+number` on the unit, and `remember()` files for that side as well.
+
+**B. The convert.** The agent changes owner, like `turnUnit` does for a soldier.
+Cheapest to build -- the machinery exists entire.
+
+**C. The corruption.** The agent keeps reporting to its owner and the reports
+are wrong: `remember()` files a `held` that is not the town's.
+
+**My recommendation is A**, for three reasons that are about this game and not
+about the phrase:
+
+1. **B is a defection, not a double.** An agent that changes colour is gone from
+   its owner's roster and they will notice on the next panel redraw. The
+   fantasy of the double is that nobody knows, and B cannot deliver it.
+2. **A is the only one that pays the finder.** C hurts the victim, which is
+   fine, but 210 just measured that *knowing more* buys no wins -- so a rung
+   whose whole effect is making somebody else know less is a rung built on the
+   quantity this repository has now priced at nothing four times over. A at
+   least pays in the same currency as the rest of the ladder.
+3. **A is about four lines.** `remember()` is one line long. The reach of this
+   change is tiny, which matters for a rung nobody has measured.
+
+The honest counter to my own recommendation: **A's payoff is reads, and reads
+are exactly what 210 showed the game does not reward.** If the double only
+feeds the army files, it may be worth nothing for the same reason crossing an
+ocean was. Which is why the next part matters more than the mechanism.
+
+### What would make it worth taking, given 210
+
+A's value cannot be "more reads" -- that is priced. It has to be something the
+other rungs cannot buy:
+
+- **It reads towns your own agents cannot reach.** Their agent is at home,
+  behind their lines, in the places 198's filter says yours will never walk to.
+  This is the one espionage effect in the game that does not depend on your own
+  agent going anywhere, and so the one 198, 209 and 210's nulls do not cover.
+- **It is free thereafter.** Every other rung costs the turn it is used on.
+  A double costs one turn once and then reports for as long as it lives.
+- **It survives your agent.** 204 says agents die. A double does not die when
+  yours does.
+
+**That is the case for the rung, and it should be written down before it is
+built so it can be tested rather than assumed.**
+
+### Open questions, which are Jeremy's
+
+1. **Which of A, B, C** -- I recommend A, the feed.
+2. **Risk or gold?** The table prices it at 4.5, above buying a town. But it is
+   *an offer to a professional*, and turning a soldier -- the other offer to a
+   person rather than a town -- is priced in gold and off the ladder precisely
+   because a refusal names you. My instinct is **both**: gold to make the offer,
+   and the 4.5 exposure if it is refused. That is the only rung on the ladder
+   that would carry two prices, which may be one too many.
+3. **Does the victim learn?** For turning, a refusal names you for certain. If
+   a refused double does the same, the rung is nearly unusable -- you have
+   walked up to a professional and identified yourself. If it does not, it is
+   the cheapest thing on the ladder to attempt. I lean to **a refusal names
+   you, a success does not**, which is the shape of turning and also the shape
+   of the fiction.
+4. **Can a double be found?** Their side searching could discover one and end
+   it. I lean yes, through the existing `searchFrom`, at the owner's roll.
+5. **Does the AI use it?** I lean **not in the first slice.** Every AI
+   espionage lever in the last four sections measured at nothing, and this one
+   depends on uncovering an agent, which the AI does once in twenty searches.
+   Shipping it player-only is honest about where the dose is.
+
+### Risks, written down first
+
+**The dose, which is 203's grave.** The rung needs an uncovered enemy agent
+standing next to yours. 204 measured the AI reaching one in twenty; nobody has
+measured how often a *player* who searches deliberately gets the chance, and if
+the answer is "twice a game" this is a rung that exists and is never used. **A
+counter on how often the offer is even available should ship before the rung
+does**, which is the fifth time this queue has said that and the third time it
+would be said in advance.
+
+**A payoff already priced at nothing.** See above: if a double's only effect is
+files, 210 says files do not win games. The argument for the rung rests on
+*which* towns it reads, not how many, and the coverage column from 210 is the
+instrument that can tell those apart.
+
+**Two prices on one rung.** If question 2 goes to "both", the Orcpedia has to
+explain a rung that costs gold *and* exposure, on a ladder whose whole purpose
+was that one number orders everything. That is a documentation cost as much as
+a design one.
+
+### What it would ship with
+
+`ready: true`, an Orcpedia topic, and the card note on the agent -- the note is
+read off `SPY_ACTIONS` by risk order, so the rung lands in the right place
+there by itself, which is what section 136 built that loop for.
+
+### Ruled, 2026-12-21
+
+Jeremy took all five as proposed:
+
+1. **The feed.** Their agent stays theirs, keeps moving under their orders, and
+   every town it reads is filed for the doubler too.
+2. **Gold to make the offer, the 4.5 exposure only if it is refused.** The one
+   rung on the ladder with two prices, and the Orcpedia carries the explanation.
+3. **A refusal names you for certain; a success does not.** Turning's shape.
+4. A double can be found and ended by its owner's own `searchFrom`.
+5. **Player-only in the first slice.** The AI does not get it.
+
+#### Which makes the dose question unanswerable as posed, and that is worth saying
+
+The risk written down above was that the rung needs an uncovered enemy agent
+beside yours, and 204 measured the AI reaching one in twenty. **With the rung
+player-only, no probe can answer that**, because there is no player in a probe.
+
+What a probe *can* count is whether the board ever presents the situation:
+**how often any side has an uncovered enemy agent standing next to one of its
+own agents.** That is not the player's rate and must not be quoted as one -- a
+player searching deliberately will beat an AI that searches incidentally. But
+if the board hardly ever arranges it in 18 games of AI play, the rung is a
+corridor nobody walks down, and that is worth knowing before the UI is built.
+
+So the counter measures **availability of the situation**, not uptake of the
+rung, and the report says so in those words.
+
+### Measured: the offer is on the table, and the counter cannot say how often it is a *new* offer
+
+36 games, both seed sets.
+
+| | offers | of | rate |
+|---|---|---|---|
+| tuned | 714 | 48,960 | **1.5%** |
+| held-out | 1,122 | 54,645 | **2.1%** |
+
+**Both sets agree and neither is zero**, which is the first thing this arc has
+measured that did not come back as nothing. 203's lever reached one agent in
+twenty and measured as worthless; this is a different quantity -- a board state
+rather than a per-attempt reach -- and a side only needs it **once** to buy a
+report stream for the rest of the game. So a rate below 203's does not carry
+203's verdict with it.
+
+#### What it does not say, which is the part that decides
+
+**The counter cannot tell a persistent standoff from repeated fresh chances.**
+It asks, once a side a half-turn, whether an offer is on the table. Two agents
+standing next to each other for forty half-turns score forty. So the ~40 a game
+on tuned and ~62 on held-out may be forty separate opportunities or **one
+encounter that lasted a while**, and nothing here distinguishes them.
+
+That distinction is the whole question. A player meets this rung if the
+situation arises in *their* game at all; forty counts in one game and one count
+in each of forty games are the same number and opposite designs.
+
+This limit was written down before the run -- *"the honest reading is
+cumulative, not per-turn"* -- and the counter built does not deliver the
+cumulative read. **The counter is the right instrument for the wrong half of
+the question.** What it needs is an episode count: distinct side-games with at
+least one offer, and distinct pairings rather than half-turns.
+
+Not re-run yet. The rate stands as measured and should be quoted as what it is:
+**the share of side-half-turns on which an offer existed, which is an upper
+bound on how often a new one appeared.**

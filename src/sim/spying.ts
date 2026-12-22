@@ -501,7 +501,20 @@ export const SPY_ACTIONS: Record<string, SpyAction> = {
    * is only worth reading against the whole ladder.
    */
   buy: { verb: 'Buy', risk: 4.0, ready: true },
-  double: { verb: 'Turn their agent in', risk: 4.5, ready: false },
+  /**
+   * Section 211: buying somebody else's agent, who stays somebody else's.
+   *
+   * **The top of the ladder and the only rung charged twice** -- gold to make
+   * the offer, and this exposure only if it is refused. Turning a soldier is
+   * the nearest thing to it and sits off the ladder entirely, priced in gold
+   * alone; the double is on it because it is the one offer made in front of
+   * somebody whose trade is noticing.
+   *
+   * Above buying a town by the same judgement 184 recorded there: that rung is
+   * one conversation with one magistrate, and this one is an approach to a
+   * professional who will recognise the approach for what it is.
+   */
+  double: { verb: 'Buy their agent', risk: 4.5, ready: true },
 };
 
 /**
@@ -801,6 +814,8 @@ export const SPY_TRACE = {
   crossYielded: 0,
   /** Section 209: agents actually put ashore on another landmass. */
   crossLanded: 0,
+  /** Section 211: reports a doubled agent filed for the side that bought it. */
+  doubleFed: 0,
   /**
    * Section 199: and what those turns did, which is the only thing that makes
    * coming home worth anything.
@@ -931,6 +946,17 @@ export function readCity(state: GameState, unit: Unit, city: City): ReadOutcome 
     SPY_COVERAGE[key] = (SPY_COVERAGE[key] ?? 0) + 1;
     const reading = readingOf(state, city);
     remember(state, unit.owner, city, reading);
+    // Section 211: and again for whoever bought this agent. **The owner's file
+    // is written first and is not touched** -- a double does not lie to the
+    // side it works for, it reports to two. The buyer's coverage is counted
+    // too, so 210's column tells the truth about where these reports came
+    // from: their home ground, which is the whole case for the rung.
+    if (unit.doubledTo !== undefined && unit.doubledTo !== unit.owner) {
+      remember(state, unit.doubledTo, city, reading);
+      const fedKey = `${unit.doubledTo}|${city.id}`;
+      SPY_COVERAGE[fedKey] = (SPY_COVERAGE[fedKey] ?? 0) + 1;
+      SPY_TRACE.doubleFed++;
+    }
     return { kind: 'read', reading };
   }
 

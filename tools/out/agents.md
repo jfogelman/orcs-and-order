@@ -1,8 +1,8 @@
 # why the hoarding sides field one agent, tuned (18 games)
 
-*18 games, tuned seeds — measured 2026-12-16 16:32 UTC at `25c7400` + uncommitted changes on `probe/travel-and-memory`.*
+*18 games, tuned seeds — measured 2026-12-22 00:04 UTC at `66436e1` + uncommitted changes on `feat/double-agent`.*
 
-*True as of that commit and no later. Before quoting these figures, run `git log 25c7400..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
+*True as of that commit and no later. Before quoting these figures, run `git log 66436e1..HEAD -- src/sim/spying.ts src/ai/ai.ts src/ai/wants.ts src/sim/unseen.ts tools/sweep.ts` and read what has changed since.*
 
 Every faction's cheap agent arrives on one 60-beaker advance, `someone-elses-business`, and `buildOptions` offers only `unlockedUnits`. `SPY.aiWants` is **2** and `SPY.abroad` is **2**.
 
@@ -27,6 +27,14 @@ Every faction's cheap agent arrives on one 60-beaker advance, `someone-elses-bus
 | unbound | 7.8 | 5.9 | 2.8 | 1.8 | **61%** | 104.4 |
 | wandering | 8.6 | 7.0 | 2.7 | 1.6 | **44%** | 108.5 |
 | hivekin | 8.1 | 6.8 | 2.3 | 1.3 | **61%** | 105.1 |
+
+## was the offer ever on the table
+
+Section 211, and **availability rather than uptake**. The double is player-only, and a probe has no player, so nothing here says how often it is taken. It says how often the board put an uncovered enemy agent next to one of a side's own, asked once a side a **half-turn** and without the movement gate -- a probe looks at one fixed moment and a unit that has already moved would read as no opportunity. The denominator is side-half-turns where that side **had an agent and the advance**, because a side that could never ask did not decline.
+
+Side-half-turns the offer was on the table: **714** of 48960 (**1.5%**).
+
+A player searching deliberately beats an AI searching incidentally, so read this as a **floor** under a player's chances and never as a player's rate.
 
 ## how much of the map, as against how many reports
 
@@ -97,6 +105,22 @@ Of those stuck turns, **3891** (96%) chose the **same town as the turn before**,
 Of the **0** turns with nowhere to go, **0** (--) were spent watching our own ground instead of standing still -- `SPY.comesHome`. The rest are turns the agent spent doing nothing at all, which is what 198 left behind.
 
 Of those, **0** actually swept (the others were walking home, which takes the turn too) and they caught **0** disguised or hidden agents. **That last number is the whole case for the section**: a sweep that never catches anybody is a turn wasted more tidily than before.
+
+## and the ones that went to sea
+
+Section 209, `SPY.crosses`. The same `turnNoTarget` denominator: these are idle turns the agent spent getting itself across water instead, asked before the home watch because 208 priced the home watch at nothing.
+
+| | turns | share of idle |
+|---|---|---|
+| something across the water was worth it | 0 | -- |
+| — walked to a hull, or stood by for one | 0 | -- |
+| — asked, but no hull is built yet | 0 | -- |
+| — stood down for a settler or another agent | 0 | -- |
+
+
+**City-turns answered with a carrier: 612, of which 440 with somebody waiting on a shore.** Turns, **not hulls**: `chooseProduction` re-runs every turn for every city, so one raft under construction is counted once a turn until it finishes. A proxy for production attention and nothing more. Read it arm against arm -- settlers and a blind coastline ask for carriers too, and an agent cannot be told from a settler in it.
+
+**Put ashore on another landmass: 0.** That is the number this section lives or dies by, and the one 199 did not ask for -- it read a destination without reading whether anybody arrived. A large `asked` with a small `landed` is an agent that spends its life on a beach, which is worse than the standing still it replaced; the three rows above say which of the three ways that happened.
 
 ## what the standing want was doing, per decision
 

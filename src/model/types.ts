@@ -564,6 +564,19 @@ export interface Unit {
    */
   uncoveredBy?: number[];
   /**
+   * Section 211: the side this agent also reports to, by player id.
+   *
+   * **It is still its owner's unit.** It moves under their orders, costs them
+   * its upkeep, and shows in their roster exactly as before -- the whole point
+   * of a double is that nothing about it looks different. What changes is that
+   * every town it reads is filed twice: once for its owner, once for here.
+   *
+   * One side at a time. An agent already doubled cannot be doubled again,
+   * because the second buyer would be buying a thing the first already owns
+   * and neither would know.
+   */
+  doubledTo?: number;
+  /**
    * Sides that can see this hidden agent *just now*, by player id. Section 138.
    *
    * The difference between this and `uncoveredBy` is the whole of what being
