@@ -21,6 +21,7 @@ import { HIVE_ENDING, HIVEKIN, QUEEN } from '../sim/hivekin';
 import { BURROW, burrows } from '../sim/burrow';
 import { DIFFICULTIES, difficultyOf } from '../sim/difficulty';
 import { MOODS, PEACE, STANDING, TRIBUTE } from '../sim/diplomacy';
+import { DIPLOMACY_AI } from '../ai/diplomacy';
 import { RISK_BANDS, SPY, SPY_ACTIONS } from '../sim/spying';
 import { DOUBLE } from '../sim/double';
 import { UNSEEN } from '../sim/unseen';
@@ -1780,6 +1781,28 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
           matched sides the terms carry no gold at all, in either direction, and the
           offer is simply to stop. Your own buttons are priced off the same rule, which
           is why they move as your treasury does.
+        </p>`,
+      },
+      {
+        title: 'Two of the same side',
+        body: `
+        <p class="flavor">
+          A game can seat <strong>two of the same side</strong> &mdash; two Hordes, or two
+          Kingdoms &mdash; told apart by their colour and their name rather than by any
+          rule. They share a roster, a research tree and a temperament, and they
+          start out warmer toward each other than toward anybody else.
+        </p>
+        <p class="flavor">
+          <strong>The Kingdoms stay that way.</strong> Two crowns recognise one another on
+          sight, and go on preferring each other to whatever is over the hill, for the
+          whole game.
+        </p>
+        <p class="flavor">
+          <strong>The Hordes do not.</strong> The same warmth is there at the start, and it
+          curdles: by about turn ${DIPLOMACY_AI.soursBy} a second Horde is not kin
+          but competition, and a peace between them is likelier to be torn up than
+          renewed. If you are fighting both, time is on your side. If you
+          <em>are</em> one of them, the other one is a friend with an expiry date.
         </p>`,
       },
       {

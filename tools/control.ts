@@ -217,6 +217,13 @@ export const control = () => {
   // guard compares settings rather than outcomes so nothing would have said
   // so. Exactly the leak that made these two lines necessary.
   NEW_GAME.opponents = undefined;
+  // Section 158: and the kinship term that only a twin can ever trigger. It
+  // is pinned even though a five-sided game never reaches it, because an arm
+  // that turns it off must leave it off for that arm alone.
+  DIPLOMACY_AI.kinship = true;
+  DIPLOMACY_AI.kin.human = { warmth: 0.45, sours: 0 };
+  DIPLOMACY_AI.kin.orc = { warmth: 0.5, sours: 1.3 };
+  DIPLOMACY_AI.soursBy = 200;
   // Section 194: the situational research branch, and the hoard that triggers
   // it. Pinned to the shipped values so an arm that is not asking about them
   // inherits the game rather than the previous arm.
