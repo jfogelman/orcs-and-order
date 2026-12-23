@@ -76,6 +76,10 @@ function yard(): { state: GameState; city: City } {
     p.techs = TECHS.map((t) => t.id);
   }
   const city = foundCity(state, spawnUnit(state, 1, 'peasant', 10, 10))!;
+  // Section 212: a town of ours for them to want an agent about. The want now
+  // reads `anyApproachable`, so a board with one town on it answers "nobody to
+  // send one to" and the question stops being the one this file asks.
+  foundCity(state, spawnUnit(state, 0, 'peasant', 20, 10));
   state.units.length = 0;
   city.size = 6;
   return { state, city };

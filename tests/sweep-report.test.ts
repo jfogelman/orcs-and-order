@@ -71,6 +71,7 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     kinPairsBy: {},
     spyWrecked: 0,
     spyLost: 0,
+    spyHeld: 0,
     agents: flat(1),
     agentsLost: flat(0),
     spyFindTurns: 200,

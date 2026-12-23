@@ -216,6 +216,12 @@ export const control = () => {
   // have left them seated for every arm after it in the run, and the identity
   // guard compares settings rather than outcomes so nothing would have said
   // so. Exactly the leak that made these two lines necessary.
+  // Section 212: the shipped value since the 216-game run of 2026-12-23. It is
+  // pinned rather than left alone for the usual reason -- an arm that turns the
+  // rule off must not leave it off for every arm after it -- and pinning it at
+  // the shipped 0 is what stops a sweep measuring a game nobody plays. Runs
+  // before that date replayed with the rule off and no longer replay.
+  SPY.strandedWants = 0;
   NEW_GAME.opponents = undefined;
   // The 300 in `gamestate.ts`. The screen scales its default for a crowded
   // game and the harness does not, so an arm that wants the longer clock has

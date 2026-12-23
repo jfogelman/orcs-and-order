@@ -545,6 +545,17 @@ export interface Outcome {
   spyWrecked: number;
   spyLost: number;
   /**
+   * Section 212: yard decisions at which the stranded want held a build back.
+   *
+   * Zero on every arm but 212's, by construction -- `SPY.strandedWants` is
+   * `undefined` in `control()`. It is here so the arm that sets it can be read
+   * for reach in the same file as its effect, which section 204 had to go back
+   * for. **Yard decisions, not agents**: a side with four towns stranded for
+   * fifty turns counts two hundred of these and may have skipped two agents.
+   * The column that counts agents is `agents`, per side, further down.
+   */
+  spyHeld: number;
+  /**
    * Spy units alive at the end, per side.
    *
    * The one column that can say an agent *died* of being found. Section 201
@@ -680,6 +691,7 @@ const spyCounts = () => ({
   spyReads: SPY_TRACE.read,
   spyWrecked: SPY_TRACE.wrecked,
   spyLost: SPY_TRACE.caught + SPY_TRACE.lostAtWorks,
+  spyHeld: SPY_TRACE.strandedHeld,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1251,6 +1263,7 @@ export interface Summary {
   spyCovered: number;
   spyWrecked: number;
   spyLost: number;
+  spyHeld: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1415,6 +1428,7 @@ export function summarise(results: ArmResult[]): Summary[] {
     kinPairsBy: sumPerSide(r.outcomes, (o) => o.kinPairsBy),
     spyWrecked: mean(r.outcomes.map((o) => o.spyWrecked)),
     spyLost: mean(r.outcomes.map((o) => o.spyLost)),
+    spyHeld: mean(r.outcomes.map((o) => o.spyHeld)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1553,7 +1567,7 @@ export function report(results: ArmResult[]): string {
 
   const spyHead =
     `${'detection'.padEnd(18)}${'set'.padEnd(10)}${pad('sweeps', 8)}${pad('dressed', 9)}${pad('hidden', 8)}` +
-    `${pad('finds', 7)}${pad('fHidden', 9)}${pad('when', 7)}${pad('reads', 7)}${pad('cover', 7)}${pad('wrecked', 9)}${pad('lost', 7)}`;
+    `${pad('finds', 7)}${pad('fHidden', 9)}${pad('when', 7)}${pad('reads', 7)}${pad('cover', 7)}${pad('wrecked', 9)}${pad('lost', 7)}${pad('held', 7)}`;
   const spyBody = rows.map(
     (r) =>
       r.arm.padEnd(18) +
@@ -1571,7 +1585,9 @@ export function report(results: ArmResult[]): string {
       pad(r.spyReads.toFixed(2), 7) +
       pad(r.spyCovered.toFixed(2), 7) +
       pad(r.spyWrecked.toFixed(2), 9) +
-      pad(r.spyLost.toFixed(2), 7),
+      pad(r.spyLost.toFixed(2), 7) +
+      // Section 212, and zero on every arm that does not set `strandedWants`.
+      pad(r.spyHeld.toFixed(1), 7),
   );
 
   // ---- and then each side, one block apiece ------------------------------
@@ -1728,6 +1744,7 @@ export function rawRows(results: ArmResult[]): string {
     // count of agents that left the map. The summary table calls this `lost`
     // and the per-side one `aGone`; these two must not nearly-rhyme.
     ['spyLost', (o) => o.spyLost],
+    ['spyHeld', (o) => o.spyHeld],
   ];
   const cols = [
     'arm',

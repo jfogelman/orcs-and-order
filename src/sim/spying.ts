@@ -421,6 +421,46 @@ export const SPY = {
    */
   crossStaleness: 2,
   /**
+   * Section 212: **how many agents a side wants when it cannot reach anybody.**
+   *
+   * Section 198's third option, and the only one of its three never built.
+   * Options 1 and 2 both spent the freed turn somewhere -- `comesHome` on a
+   * home sweep, `crosses` on a boat -- and both measured nothing: 4,155 idle
+   * sweeps caught nobody across 199 and 208, and 78 agents put ashore read no
+   * more towns in 209. **This one does not spend the turn. It declines to buy
+   * the agent whose turns those were.**
+   *
+   * That is why the two nulls above do not settle it. Every other rung in this
+   * arc was priced in espionage -- reads, finds, gold spent through an agent --
+   * and measured at zero because the agent had nowhere useful to be. This rung
+   * is priced in **hammers**, and the hammers are real whether or not the
+   * agent's turns were ever worth anything. If the espionage half is worth
+   * nothing on these maps, that is an argument *for* this lever, not against
+   * it.
+   *
+   * **Ships at `0`**: an agent with nowhere to walk is thirty shields of
+   * nothing. `undefined` turns the rule off and is the arm; `1` is the middle
+   * reading, keeping the home watch and dropping only the one that would have
+   * gone abroad, and is unmeasured.
+   *
+   * Measured on 216 games (2026-12-23), paired on every map. It fires about
+   * **394 yard decisions a game** and cuts the home watch by **17% and 28%**
+   * on the two seed sets (p=0.017, p=0.0004) while `finds` holds at 1.8-2.4,
+   * so the same catches cost a quarter less fruitless watching. Wins moved on
+   * nobody. The Horde's cities fell on both sets, and that fall has no
+   * dose-response and a different mechanism per set, so it is read as the
+   * sweep's own chaos rather than a cost of this rule.
+   *
+   * **Unreached counts as unreachable.** `anyApproachable` in `ai/reach.ts`
+   * requires the rival town to be *explored*, so a side that has not found
+   * anybody yet is held too, not only a side across deep water. That is most
+   * of the 394: it defers rather than denies, and the yard buys the agent on
+   * the turn the first reachable town is found. Splitting the island case from
+   * the early case would need the probe's own 212 block and has not been done,
+   * so no number here is attributable to islands alone.
+   */
+  strandedWants: 0 as number | undefined,
+  /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *
    * Under a half on purpose. A sweep that reliably found everybody would make
@@ -814,6 +854,32 @@ export const SPY_TRACE = {
   crossYielded: 0,
   /** Section 209: agents actually put ashore on another landmass. */
   crossLanded: 0,
+  /**
+   * Section 212: what the build planner was asked, and what it did about it.
+   *
+   * **These are yard decisions, not side-turns, and the names say so.**
+   * `wantedHere` runs once per city with a free yard, so a side with eight
+   * towns asks eight times a turn and a side with one asks once. Dividing
+   * `strandedYards` by games or by turns would be section 196's mistake in its
+   * other form -- a share of a denominator nobody counted.
+   * The column that decides is `strandedHeld`, which is the only one of the
+   * three where the lever changed an answer.
+   */
+  /** Yard decisions at which the rule was consulted at all. */
+  strandedAsked: 0,
+  /** Of those, the ones where no foreign town was reachable from our ground. */
+  strandedYards: 0,
+  /**
+   * Of those, the ones where the lowered target **suppressed a build** that
+   * `aiWants` would have left standing.
+   *
+   * Section 203 shipped a lever whose reach was one agent in twenty and
+   * measured as nothing for that reason alone; section 207's index skipped
+   * 98.9% of its comparisons and bought nothing. So the reach figure is
+   * counted here before any arm is paid for, and if `strandedHeld` is near
+   * zero there is no sweep to run.
+   */
+  strandedHeld: 0,
   /** Section 211: reports a doubled agent filed for the side that bought it. */
   doubleFed: 0,
   /**

@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
-import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
-import type { FactionId } from '../src/model/types';
+import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
+import { SPY } from '../src/sim/spying';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1260,14 +1260,131 @@ const buildArms = (): Arm[] => {
    *
    * Nothing to tune. Two queue items came out of it, both about seats.
    */
-  const crowded: FactionId[] = ['wandering', 'orc', 'human', 'human', 'hivekin', 'unbound'];
+  /**
+   * ## Section 212: the agent that is not built
+   *
+   * Section 198's third option, and the only one of its three never built.
+   * The arc that chased `turnStuck` closed on four nulls -- 199 and 208 sent
+   * the stranded agent home (4,155 sweeps, nobody caught), 209 put it on a
+   * boat (78 landings, no more reads), 210 priced the walk itself. Every one
+   * of them spent the stranded turn somewhere and measured the spending at
+   * zero.
+   *
+   * **This arm does not spend the turn. It declines to buy it.** A side that
+   * cannot walk an agent to any foreign town stops wanting the agent that
+   * would have gone there, and the payoff is **hammers** -- which is why the
+   * four nulls above do not settle it. They each priced an espionage effect
+   * and found none; the hammers are real whether or not the agent's turns
+   * were ever worth anything. If the espionage half is worthless on these
+   * maps, that is the argument *for* this lever.
+   *
+   * ### It does not need section 198's filter, which 198 did not foresee
+   *
+   * 198 said its filter "should ship as part of whichever of the three above
+   * is built, or not at all", and both 199 and 209 duly implied it: they are
+   * branches inside `actSpy` that cannot fire until `reachableWants` empties
+   * the candidate list. This one asks `anyApproachable` from the build
+   * planner instead, so `SPY.reachableWants` stays **false** and the chooser
+   * ships exactly as it is. That isolates the hammers from any change to
+   * where the agents that still exist choose to walk, and it means 212 can
+   * ship without 198's behaviour change riding along.
+   *
+   * ### Reach, read before the machine time
+   *
+   * Three games of `npm run agents` with `PROBE_STRANDED=0`:
+   *
+   * | | decisions | share |
+   * |---|---|---|
+   * | yard decisions the rule was asked at | 7,815 | -- |
+   * | no foreign town reachable from our ground | 1,670 | 21% |
+   * | **a build held** | **1,106** | 14% |
+   *
+   * against 527 decisions in the same games where the spy want was `live` --
+   * an agent actually ordered. So the lever bites: it changes about two
+   * decisions for every one agent the shipped game orders.
+   *
+   * **The first version of that counter read 1,541** and was wrong, because
+   * it counted stranded sides that had not learned the advance and so would
+   * have been tagged `blocked` rather than `live`. That is section 211's
+   * counter overstating its own reach a second time, caught here before it
+   * reached a design document. `strandedHeld` now checks `unlockedUnits`.
+   *
+   * ### Two arms, because one is not allowed
+   *
+   * The plan was one arm, pooled against the 2026-12-22 run: with the rule off
+   * the whole of 212 is inert, and a 6-seed smoke confirmed a control arm here
+   * replayed that run on 113 columns with zero mismatches. `runSweep` refuses
+   * it. "A sweep needs at least two arms; one arm is a measurement of
+   * nothing" is the section 59 guard and has no escape, unlike `allowOneSet`.
+   * So the run was paid for in full, which also bought a control measured on
+   * the same commit as the code that moved `canApproach` into `ai/reach.ts`.
+   *
+   * Since the rule now ships, `control()` pins it at **0** and this ladder's
+   * second arm turns it **off**: the direction of the comparison is reversed
+   * from the run below, so read its signs backwards against what follows.
+   *
+   * ### Pre-registered
+   *
+   * 1. **`agents`, per side.** The reach figure counts yard decisions; this
+   *    counts units. If `agents` does not fall, the lever is not saving
+   *    anything and nothing downstream can be attributed to it.
+   * 2. **`cities`, `units` and `techs` on the sides that fall.** The hammers
+   *    have to turn into something. An agent is thirty shields, so a side
+   *    that builds one fewer should show it somewhere, and if it shows
+   *    nowhere the saving is being banked or wasted.
+   * 3. **`wins`, both sets.** The headline, and the one most likely to be a
+   *    null -- four of them in a row on this arc. **A five-game swing on one
+   *    seed set is noise**; believe it when both sets agree and reads 1 and 2
+   *    move with it.
+   * 4. **`reads` and `sweeps`.** The cost side. Fewer agents is less
+   *    espionage, and 206 measured the home watch at 504 sweeps a find, so a
+   *    fall in `sweeps` is the saving working rather than a loss. A fall in
+   *    `reads` on a side that is stranded would be odd -- a stranded agent
+   *    was not reading anybody -- and would mean the detector is firing on
+   *    sides that could reach somebody after all.
+   *
+   * ### What it measured: 216 games, 2026-12-23, 75.5 min
+   *
+   * Paired on every map -- 54 of 54 seeds share a map hash on each set. The
+   * reads in order, the lever being `strandedWants = 0` against off:
+   *
+   * 1. **It fires and barely moves units.** `held` +395.3 and +392.2 a game.
+   *    Agents per side move 0.02-0.35 on the three sides that fall on both
+   *    sets; the Kingdom *rises* on both. **The counter is a ceiling, not an
+   *    effect**, which is section 207's lesson in its third form.
+   * 2. **The hammers show up nowhere.** All thirty cells of `cities`,
+   *    `units` and `techs` on those sides are null, the largest consistent
+   *    move being about a unit a game at p>=0.37.
+   * 3. **Wins unmoved**, the fifth null of the arc: pooled over 216 games,
+   *    Horde 9->8, Kingdom 28->31, Hive 30->26, Wandering 1->4, Unbound
+   *    13->13.
+   * 4. **The cost side is where it pays.** `sweeps` 580->481 (-17%,
+   *    p=0.017) and 573->415 (-28%, p=0.0004) while `finds` held at
+   *    1.83->1.91 and 1.83->2.43 and `reads` went nowhere (+1.6 / -1.5, both
+   *    p~0.28). Same catches, a quarter less fruitless watching.
+   *
+   * The saving also passes a dose test the pre-registration did not ask for:
+   * splitting each arm's own games by `held`, the lowest third saves nothing
+   * (+55, -53 sweeps) and the highest third saves 205 and 170.
+   *
+   * ### The one column that moved against it, and why it was not believed
+   *
+   * The Horde's `cities` fell on both sets -- -0.94 (p=0.028) and -1.19
+   * (p=0.035) -- which is exactly the shape the two-seed-set rule says to
+   * take seriously. Two further checks sank it. There is **no dose-response**
+   * (r = -0.06 and +0.18, opposite signs, and the held-out set's *lowest*-dose
+   * third shows its *largest* loss), and the mechanism **flips between sets**:
+   * tuned keeps eliminations flat (14->15) and shrinks the survivors by 1.1
+   * cities, held-out leaves survivors alone (+0.20) and takes eliminations
+   * 7->18. Two mechanisms for one headline is what a butterfly looks like when
+   * a single changed build decision reshapes 250 turns. Note also that ~50
+   * paired tests buy ~2.5 false positives at p<0.05 before anything is caused.
+   */
+  const stranded = process.env.SWEEP_STRANDED;
   return [
-    research('seven sides', () => {
-      NEW_GAME.opponents = crowded;
-    }),
-    research('seven, 400 turns', () => {
-      NEW_GAME.opponents = crowded;
-      NEW_GAME.maxTurns = 400;
+    research('control', () => {}),
+    research(stranded === undefined ? 'stranded rule off' : `stranded wants ${stranded}`, () => {
+      SPY.strandedWants = stranded === undefined ? undefined : Number(stranded);
     }),
   ];
 };

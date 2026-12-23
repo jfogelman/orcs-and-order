@@ -69,6 +69,13 @@ function yard(
   const seat = state.players.findIndex((p) => p.faction === faction);
   const city = foundCity(state, spawnUnit(state, seat, 'peasant', 10, 10))!;
   city.size = 6;
+  // Section 212: somebody to spy on, on walkable ground and explored. The spy
+  // and unseen-agent wants now read `anyApproachable`, and a board with one
+  // town on it is a side with nobody to send an agent to -- which would test
+  // 212's detector rather than the want, the same mistake `alsoUnbound` is
+  // there to avoid for the exorcist.
+  const other = state.players.findIndex((p, i) => i !== seat && !p.barbarian);
+  if (other >= 0) foundCity(state, spawnUnit(state, other, 'peasant', 20, 10));
   state.units.length = 0;
   return { state, city, owner: state.players[seat] };
 }

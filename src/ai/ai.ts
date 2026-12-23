@@ -1,3 +1,4 @@
+import { canApproach, ringAround } from './reach';
 import { wantedHere } from './wants';
 import {
   BURROW,
@@ -2358,39 +2359,10 @@ function hostileOrNot(state: GameState, viewerId: number, ownerId: number): bool
 
 /** The eight tiles around a town, in a stable order. */
 /**
- * Section 198: could a walker get to this town and stand next to it at all?
- *
- * Two questions, both answered off terrain that never changes in a game:
- * is any tile of its ring dry land, and is that ring on the same landmass the
- * unit is standing on. `landmasses()` is a cached flood-fill, so this costs an
- * array lookup per candidate and is called once per agent-turn.
- *
- * **Deliberately blind to units.** A ring crowded with garrison this turn is
- * not a reason to strike a town off the list, because the AI is not allowed to
- * route around soldiers it has not seen -- the same rule `costFnFor`'s comment
- * states. That case stays where it was: discovered by walking there.
+ * Section 198's `canApproach` and its `ringAround` now live in `./reach`,
+ * because section 212 asks the same question from `wants.ts` and `ai.ts`
+ * imports `wants.ts`. The doc comment moved with them.
  */
-function canApproach(state: GameState, unit: Unit, city: City): boolean {
-  const land = landmasses(state);
-  const mine = land[idx(unit.x, unit.y, state.width)];
-  return ringAround(state, city).some((t) => {
-    const i = idx(t.x, t.y, state.width);
-    return !TERRAIN[state.terrain[i]].water && land[i] === mine;
-  });
-}
-
-function ringAround(state: GameState, city: City): { x: number; y: number }[] {
-  const out: { x: number; y: number }[] = [];
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if (dx === 0 && dy === 0) continue;
-      const x = city.x + dx;
-      const y = city.y + dy;
-      if (x >= 0 && y >= 0 && x < state.width && y < state.height) out.push({ x, y });
-    }
-  }
-  return out;
-}
 
 function actSettler(state: GameState, unit: Unit, personality: AiPersonality): void {
   const cities = playerCities(state, unit.owner).length;
