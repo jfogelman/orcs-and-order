@@ -1235,6 +1235,30 @@ const buildArms = (): Arm[] => {
    * absent: `control()` and the game code are unchanged since
    * `2a824bd`, so that arm would replay the 2026-12-22 file bit for bit and
    * cost half an hour to do it.
+   *
+   * ### Measured: 216 games, 68.1 min at 18.9s a game
+   *
+   * Full write-up in `DESIGN_QUEUE.md` section 158. The short of it, against
+   * the four reads above:
+   *
+   * 1. **`kept` was the wrong column.** The Horde pair's 0% rests on one or
+   *    two treaties in 54 games. `made` against `met` is what separates: the
+   *    Kingdom pair signs in 83-96% of the games where it meets, the Horde
+   *    pair in 2.6-5%, four cells of four. Non-kin `othKept` is 55-60%; the
+   *    Kingdom pair keeps 92-100% of 19-24. The lever reaches and does what
+   *    `DIPLOMACY_AI.kin` says it does.
+   * 2. **The cap is the fix.** 71 of 108 unfinished at 300, 31 at 400, on the
+   *    same maps -- the arms are paired and the 34 games that end before turn
+   *    300 replay identically. The longer clock also buys the *kinds* of
+   *    ending: dominance 19 -> 24, every alternative victory multiplies.
+   * 3. **The Kingdom collapse was slot 0**, which it held at five sides and
+   *    lost at six. A twin of its own did not bring it back.
+   * 4. **Read 4 cannot be asked this way.** The `#2` label is handed out by
+   *    arrival order in both seating paths, so the original is the earlier
+   *    seat by construction and had to win. It retires the first run's
+   *    headline too: `Orcs#2` was not the stronger Horde, it was in slot 0.
+   *
+   * Nothing to tune. Two queue items came out of it, both about seats.
    */
   const crowded: FactionId[] = ['wandering', 'orc', 'human', 'human', 'hivekin', 'unbound'];
   return [
