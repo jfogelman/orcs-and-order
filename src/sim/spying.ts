@@ -438,18 +438,28 @@ export const SPY = {
    * nothing on these maps, that is an argument *for* this lever, not against
    * it.
    *
-   * **`undefined` is off, and off is the shipped behaviour**: a stranded side
-   * wants `aiWants` like everybody else. A number is how many it wants
-   * instead, so `1` keeps the home watch and drops the one that would have
-   * gone abroad, and `0` says an agent with nowhere to walk is thirty shields
-   * of nothing. Both are arms; neither is a recommendation yet.
+   * **Ships at `0`**: an agent with nowhere to walk is thirty shields of
+   * nothing. `undefined` turns the rule off and is the arm; `1` is the middle
+   * reading, keeping the home watch and dropping only the one that would have
+   * gone abroad, and is unmeasured.
    *
-   * **Stranded means nothing *reachable*, not nothing *found*.** See
-   * `anyApproachable` in `ai/reach.ts`: it reads static terrain and the side's
-   * own explored map, so a side on turn five that has met nobody is early
-   * rather than stranded, and the two must not collapse into one rule.
+   * Measured on 216 games (2026-12-23), paired on every map. It fires about
+   * **394 yard decisions a game** and cuts the home watch by **17% and 28%**
+   * on the two seed sets (p=0.017, p=0.0004) while `finds` holds at 1.8-2.4,
+   * so the same catches cost a quarter less fruitless watching. Wins moved on
+   * nobody. The Horde's cities fell on both sets, and that fall has no
+   * dose-response and a different mechanism per set, so it is read as the
+   * sweep's own chaos rather than a cost of this rule.
+   *
+   * **Unreached counts as unreachable.** `anyApproachable` in `ai/reach.ts`
+   * requires the rival town to be *explored*, so a side that has not found
+   * anybody yet is held too, not only a side across deep water. That is most
+   * of the 394: it defers rather than denies, and the yard buys the agent on
+   * the turn the first reachable town is found. Splitting the island case from
+   * the early case would need the probe's own 212 block and has not been done,
+   * so no number here is attributable to islands alone.
    */
-  strandedWants: undefined as number | undefined,
+  strandedWants: 0 as number | undefined,
   /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *

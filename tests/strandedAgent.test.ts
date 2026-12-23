@@ -49,6 +49,9 @@ function board(opts: { gap?: boolean; explored?: boolean } = {}): GameState {
   return state;
 }
 
+/** The shipped default, read at import before any test resets the lever. */
+const SHIPPED = SPY.strandedWants;
+
 /** The advance that puts a cheap agent in the yard. */
 function knowsAgents(state: GameState): GameState {
   state.players[0].techs.push('someone-elses-business');
@@ -64,10 +67,12 @@ describe('section 212: the detector', () => {
     expect(anyApproachable(board({ gap: true }), 0)).toBe(false);
   });
 
-  it('does not call a side stranded for news it has not found yet', () => {
-    // The town is on our own ground and perfectly walkable; the side simply
-    // has not explored it. Early is not stranded, and collapsing the two would
-    // suppress the agent on turn five in every game ever played.
+  it('counts a town it has not found yet as out of reach', () => {
+    // The town is on our own ground and perfectly walkable, but this side has
+    // not explored it and the detector answers from the explored map. So early
+    // reads the same as stranded, and that is most of the ~394 yard decisions
+    // a game the shipped rule holds: it defers the agent rather than denying
+    // it, and the yard buys one on the turn a reachable town is found.
     const state = board({ explored: false });
     expect(anyApproachable(state, 0)).toBe(false);
     state.players[0].explored.fill(1);
@@ -91,6 +96,13 @@ describe('section 212: the detector', () => {
 });
 
 describe('section 212: the want that reads it', () => {
+  it('ships on, at nought', () => {
+    // Read before `beforeEach` touches it: the 216-game run of 2026-12-23 put
+    // this lever in the shipped game, so a side with nowhere to walk stops
+    // buying the agent by default.
+    expect(SHIPPED).toBe(0);
+  });
+
   beforeEach(() => {
     SPY.strandedWants = undefined;
     SPY_TRACE.strandedAsked = 0;

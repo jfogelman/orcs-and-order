@@ -23511,6 +23511,13 @@ indirection through `agentsWanted` and the `spyHeld` plumbing are all inert with
 the lever off -- and that the 108-game five-side arm already on disk is the
 control. So the real run is one arm of 108 games rather than two of 216.
 
+**It was not.** `runSweep` refuses fewer than two arms -- "A sweep needs at
+least two arms; one arm is a measurement of nothing", the section 59 guard --
+and unlike the single-seed-set case there is no `allowOneSet`-style escape. The
+216 games were paid for in full. That was the better answer anyway: it bought a
+control measured on the same commit as the code that moved `canApproach` into
+`ai/reach.ts`, rather than one trusted across a commit boundary on six seeds.
+
 ### Pre-registered
 
 1. **`agents`, per side.** The reach figure counts yard decisions; this counts
@@ -23528,6 +23535,74 @@ control. So the real run is one arm of 108 games rather than two of 216.
    the saving working rather than a loss. A fall in `reads` would be the odd
    one -- a stranded agent was not reading anybody -- and would mean the
    detector is firing on sides that could reach somebody after all.
+
+### Measured: 216 games, 2026-12-23, 75.5 minutes
+
+Paired on every map -- 54 of 54 seeds share a map hash on each seed set. The
+lever is `strandedWants = 0` against off.
+
+| read | result |
+|---|---|
+| 1. `agents`, per side | **fires, barely moves units.** `held` +395.3 / +392.2 a game (p~0). Agents fall 0.02-0.35 on the three sides that fall on both sets; the Kingdom rises on both; the Horde splits (+0.04, -0.61) |
+| 2. `cities`, `units`, `techs` | **null in all thirty cells.** Largest consistent move about a unit a game, p>=0.37 |
+| 3. `wins`, both sets | **unmoved.** Pooled: Horde 9->8, Kingdom 28->31, Hive 30->26, Wandering 1->4, Unbound 13->13 |
+| 4. `reads` and `sweeps` | **the saving is here.** `sweeps` 580->481 (-17%, p=0.017) and 573->415 (-28%, p=0.0004), `finds` held at 1.83->1.91 and 1.83->2.43, `reads` nowhere (+1.6 / -1.5, p~0.28) |
+
+Read 1 answers its own threat the wrong way round and the lever survives it:
+`held` was pre-registered as the thing `agents` had to confirm, and `agents`
+barely moved, which by the letter of read 1 means "the lever is saving nothing".
+What actually happened is that **the counter is a ceiling, not an effect** -- a
+yard decision where the want was suppressed is not a build that would have
+happened. That is section 207's lesson in its third form. The saving is real
+all the same, and it is read off `sweeps`, not off `held`: the agents that do
+not get built are the early ones, which have the longest home-watch careers.
+
+The saving also passes a dose test nobody pre-registered, and it is free:
+splitting each arm's own games into terciles by its own `held` counter, the
+lowest third saves nothing (+55, -53 sweeps) and the highest third saves 205
+and 170. Same catches, a quarter less fruitless watching.
+
+### The one column that moved against it
+
+The Horde's `cities` fell on both sets -- **-0.94 (p=0.028) and -1.19
+(p=0.035)** -- which is precisely the shape the two-seed-set rule says to
+believe. It was not believed, on two further checks:
+
+- **No dose-response.** r = -0.06 and +0.18 against `held`, opposite signs, and
+  the held-out set's *lowest*-dose third carries its *largest* loss (-2.44).
+  The `sweeps` saving, by contrast, tracks the dose cleanly on both sets.
+- **A different mechanism on each set.** Tuned keeps eliminations flat (14->15,
+  McNemar p=1.0) and shrinks the survivors by 1.1 cities (p=0.046); held-out
+  leaves survivors alone (+0.20, p=0.66) and takes eliminations 7->18 (McNemar
+  p=0.003). Two mechanisms for one headline is what a butterfly looks like when
+  one changed build decision reshapes 250 turns.
+
+Worth stating plainly: about fifty paired tests were computed here, which buys
+roughly 2.5 false positives at p<0.05 before anything has caused anything.
+
+### Shipped, and what it actually does
+
+`SPY.strandedWants` ships at **0** and `control()` pins it there, so runs before
+2026-12-23 no longer replay. Three of the eleven game fixtures moved, which is
+the behaviour change showing up where it should.
+
+One correction to the rule as it was written up above. `anyApproachable`
+requires the rival town to be **explored**, so a side that has not *found*
+anybody yet is held exactly like a side across deep water. The doc block and a
+test comment both claimed the opposite -- that early and stranded "must not
+collapse into one rule" -- while the code collapsed them, and the measurement is
+what exposed it: 394 held decisions a game is far more than any plausible count
+of islanders. Both have been corrected to describe what runs. The behaviour is
+defensible, and is what was measured: you cannot send an agent to a town you
+have not found either, so the rule **defers rather than denies**, and the yard
+buys the agent on the turn the first reachable town turns up. Two existing test
+boards had to gain a rival town for the same reason, because a board with one
+town on it was asking 212's detector rather than the want.
+
+**Not split, and not claimable.** No number here is attributable to islands
+alone. The probe's own 212 block would separate the island case from the early
+case; until somebody runs it, the honest description of the shipped rule is "do
+not build an agent before you can see somebody to send it to".
 
 ### No Orcpedia entry
 

@@ -1309,14 +1309,19 @@ const buildArms = (): Arm[] => {
    * counter overstating its own reach a second time, caught here before it
    * reached a design document. `strandedHeld` now checks `unlockedUnits`.
    *
-   * ### One arm, because `control()` replays
+   * ### Two arms, because one is not allowed
    *
-   * `SPY.strandedWants` is `undefined` in `control()`, so the shipped game is
-   * untouched and the five-side control arm would replay the 2026-12-22 run
-   * bit for bit -- the same identity that let section 158's second run drop
-   * its baseline, verified there on every shared seed. The smoke below checks
-   * it again on this code before the real run is paid for, because the check
-   * is cheap and the assumption is the expensive one.
+   * The plan was one arm, pooled against the 2026-12-22 run: with the rule off
+   * the whole of 212 is inert, and a 6-seed smoke confirmed a control arm here
+   * replayed that run on 113 columns with zero mismatches. `runSweep` refuses
+   * it. "A sweep needs at least two arms; one arm is a measurement of
+   * nothing" is the section 59 guard and has no escape, unlike `allowOneSet`.
+   * So the run was paid for in full, which also bought a control measured on
+   * the same commit as the code that moved `canApproach` into `ai/reach.ts`.
+   *
+   * Since the rule now ships, `control()` pins it at **0** and this ladder's
+   * second arm turns it **off**: the direction of the comparison is reversed
+   * from the run below, so read its signs backwards against what follows.
    *
    * ### Pre-registered
    *
@@ -1337,12 +1342,49 @@ const buildArms = (): Arm[] => {
    *    `reads` on a side that is stranded would be odd -- a stranded agent
    *    was not reading anybody -- and would mean the detector is firing on
    *    sides that could reach somebody after all.
+   *
+   * ### What it measured: 216 games, 2026-12-23, 75.5 min
+   *
+   * Paired on every map -- 54 of 54 seeds share a map hash on each set. The
+   * reads in order, the lever being `strandedWants = 0` against off:
+   *
+   * 1. **It fires and barely moves units.** `held` +395.3 and +392.2 a game.
+   *    Agents per side move 0.02-0.35 on the three sides that fall on both
+   *    sets; the Kingdom *rises* on both. **The counter is a ceiling, not an
+   *    effect**, which is section 207's lesson in its third form.
+   * 2. **The hammers show up nowhere.** All thirty cells of `cities`,
+   *    `units` and `techs` on those sides are null, the largest consistent
+   *    move being about a unit a game at p>=0.37.
+   * 3. **Wins unmoved**, the fifth null of the arc: pooled over 216 games,
+   *    Horde 9->8, Kingdom 28->31, Hive 30->26, Wandering 1->4, Unbound
+   *    13->13.
+   * 4. **The cost side is where it pays.** `sweeps` 580->481 (-17%,
+   *    p=0.017) and 573->415 (-28%, p=0.0004) while `finds` held at
+   *    1.83->1.91 and 1.83->2.43 and `reads` went nowhere (+1.6 / -1.5, both
+   *    p~0.28). Same catches, a quarter less fruitless watching.
+   *
+   * The saving also passes a dose test the pre-registration did not ask for:
+   * splitting each arm's own games by `held`, the lowest third saves nothing
+   * (+55, -53 sweeps) and the highest third saves 205 and 170.
+   *
+   * ### The one column that moved against it, and why it was not believed
+   *
+   * The Horde's `cities` fell on both sets -- -0.94 (p=0.028) and -1.19
+   * (p=0.035) -- which is exactly the shape the two-seed-set rule says to
+   * take seriously. Two further checks sank it. There is **no dose-response**
+   * (r = -0.06 and +0.18, opposite signs, and the held-out set's *lowest*-dose
+   * third shows its *largest* loss), and the mechanism **flips between sets**:
+   * tuned keeps eliminations flat (14->15) and shrinks the survivors by 1.1
+   * cities, held-out leaves survivors alone (+0.20) and takes eliminations
+   * 7->18. Two mechanisms for one headline is what a butterfly looks like when
+   * a single changed build decision reshapes 250 turns. Note also that ~50
+   * paired tests buy ~2.5 false positives at p<0.05 before anything is caused.
    */
-  const stranded = process.env.SWEEP_STRANDED ?? '0';
+  const stranded = process.env.SWEEP_STRANDED;
   return [
     research('control', () => {}),
-    research(`stranded wants ${stranded}`, () => {
-      SPY.strandedWants = Number(stranded);
+    research(stranded === undefined ? 'stranded rule off' : `stranded wants ${stranded}`, () => {
+      SPY.strandedWants = stranded === undefined ? undefined : Number(stranded);
     }),
   ];
 };
