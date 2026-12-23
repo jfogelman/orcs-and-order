@@ -17766,7 +17766,7 @@ paragraph in it fails that test instead of silently making the dialog jump.
 - Driven in the browser besides, which is where the below-the-fold problem and
   the 52-pixel jump were found. Neither would have failed a test.
 
-## 182. Playing it on a phone — QUEUED, last
+## 182. Playing it on a phone — IN PROGRESS, slice 1 done
 
 Jeremy, 2026-11-15, placing it himself: *"an item for the end of the queue --
 optimize for playing the game on a device (phone/tablet) since the design
@@ -17833,6 +17833,76 @@ Nothing in this section, but a rule for the sections before it: **when a new
 control is added, give it a tap path at the same time or write down that it has
 none.** The fixing is not the expensive part. Finding out which of two hundred
 interactions quietly assumed a mouse, three years after they were written, is.
+
+### Jeremy's three rulings, 2026-12-23
+
+Asked before anything was built, because all three change what the slices are.
+
+1. **The act gesture is tap-the-target-again.** Not a long press, which fights
+   iOS's own selection and callout timers and is undiscoverable; not a mode
+   button, because modes are where the armed-tool bugs in 112 and 177 came
+   from.
+2. **Phone layout is bottom sheets over the map.** Selection, city and minimap
+   slide up over the canvas, one at a time, so the map keeps the viewport.
+   Explicitly not "squeeze the existing columns", which is the narrow-desktop
+   answer this section says a phone is not.
+3. **Input plumbing is the first slice**, before layout, so that what the
+   layout is judged on is reachable by touch rather than by a mouse.
+
+### Slice 1: the map under a finger — DONE
+
+**One line of CSS was the whole blocker, and it was not on the list above.**
+`#map` never set `touch-action`, so a browser on a phone claimed every gesture
+before a handler saw it: a one-finger drag scrolled the page, two fingers
+zoomed it, and the handlers got a `pointercancel` for their trouble. Everything
+this section assumed was missing -- pointer events, capture, a tap/drag slop,
+a cancel path -- had been there since section 80 and had simply never run.
+`touch-action: none` on `#map` and `#minimap-panel`, and
+`overscroll-behavior: none` on the body so a drag is not read as
+pull-to-refresh.
+
+Then the two things genuinely absent:
+
+- **Pinch to zoom.** The camera has five discrete `ZOOM_LEVELS` and no
+  continuous zoom, so a pinch is read the way a wheel notch is: every 1.25x of
+  finger spread is one level, and the baseline resets after each step, which
+  lets one long pinch walk the whole range without letting go. The midpoint
+  between the fingers is the pin, which is the contract `zoomAt` already keeps
+  for the pointer. A second finger also ends any pan in progress and pushes
+  `dragMoved` past the slop, so the lift at the end of a pinch is not read as a
+  tap on whatever happened to be underneath.
+- **A tap path for the pop-ups.** `overflowTips.ts` was bound to `mouseover`,
+  so the 45 `title`/`data-tip` elements -- eight of which carry real prose --
+  were unreadable on a phone rather than merely awkward. It now also answers a
+  touch `pointerdown`, toggling off on a second tap. **Buttons and links are
+  deliberately left out**: a tap on one already does something, and a pop-up
+  over the panel the tap just changed is worse than none. Nothing is stranded
+  by that, because `ui/topbarMore.ts` already moves a narrow window's clipped
+  buttons into a menu instead of cutting them.
+
+Published in the Orcpedia as a `TOUCH` table beside `MOUSE` in `ui/controls.ts`,
+so the book and the `?` list both get it from the one source the handlers read
+-- which is what section 73 built that file for.
+
+**Verified on a device-emulated phone**, 375x812 with five touch points:
+`touch-action` computes to `none`, two fingers spreading 100px to 130px moves
+`zoomIndex` 2 to 3, an 80px one-finger drag pans 27 world units and changes no
+zoom, and the console is clean. 16 tests in `tests/ui/touchInput.test.ts`, 9 of
+which fail against the old code; the 4 that pass either way are the
+"nothing happens" guards, where the old code also did nothing.
+
+### What slice 1 did not do
+
+- **The act gesture.** Reading `onLeftClick` first changed its shape: a left
+  click on open ground is *already* a march at any distance, and the four armed
+  confirms (Road To, Irrigate, Burrow, Landing) already run on left click too.
+  So the gap right-click leaves on touch is narrower than it looked -- it is
+  the tiles where a tap means **select** instead of **act**: walking a unit onto
+  your own city, or onto a tile one of your own units is standing on. Worth
+  settling before building, because the obvious readings of "tap again" cost
+  one-tap marching, which is the thing that already works.
+- Layout, the keyboard-only controls, and the eight prose `title`s that sit on
+  buttons.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 

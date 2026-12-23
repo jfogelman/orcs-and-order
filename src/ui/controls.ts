@@ -76,6 +76,32 @@ export const MOUSE: Control[] = [
 ];
 
 /**
+ * Section 182: what a finger does.
+ *
+ * Listed beside the mouse rather than instead of it, from the same table, for
+ * the reason at the top of this file: a second hand-written copy rots. The map
+ * has read pointer events all along, so a tap and a drag are the left click and
+ * the drag above arriving by another route -- what is new here is the pinch,
+ * and a tap path for the pop-ups that were hover-only.
+ *
+ * **Right-click is not in this table, because it has no gesture yet.** It is
+ * the order button, and the one thing it does that a tap cannot is walk a unit
+ * onto your own city, where a tap opens the city instead. That is the next
+ * slice of 182 and is deliberately not advertised until it exists.
+ */
+export const TOUCH: Control[] = [
+  { group: 'By touch', keys: 'Tap', does: 'The same as a left click: pick up, open, or order' },
+  { group: 'By touch', keys: 'Drag', does: 'Pan the map' },
+  { group: 'By touch', keys: 'Pinch', does: 'Zoom, around the point between your fingers' },
+  { group: 'By touch', keys: 'Tap the minimap', does: 'Jump the view there' },
+  {
+    group: 'By touch',
+    keys: 'Tap a face, a stat or the mood bar',
+    does: 'Read what it says, where a mouse would hover. Tap it again to put it away',
+  },
+];
+
+/**
  * The whole list, abilities included.
  *
  * Abilities are generated from `ABILITIES` for the same reason: the handler and
@@ -85,6 +111,7 @@ export const MOUSE: Control[] = [
 export function allControls(): Control[] {
   return [
     ...MOUSE,
+    ...TOUCH,
     ...SHORTCUTS,
     ...Object.values(ABILITIES).map((a) => ({
       group: 'Abilities, when the unit has one',

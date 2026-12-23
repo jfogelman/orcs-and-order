@@ -67,10 +67,7 @@ export function installOverflowTips(): void {
     heldTitle = null;
   };
 
-  document.addEventListener('mouseover', (e) => {
-    const el = (e.target as Element | null)?.closest<HTMLElement>(CANDIDATES) ?? null;
-    if (el === current) return;
-    hide();
+  const show = (el: HTMLElement | null): void => {
     // Section 143: an element that **declares** a tip always has one, where
     // everything else has to have lost text to earn it. The rule above is
     // "you cannot read what is there", and a 32px citizen portrait has no
@@ -87,12 +84,55 @@ export function installOverflowTips(): void {
     tip.textContent = heldTitle && heldTitle !== full ? `${full} — ${heldTitle}` : full;
     tip.hidden = false;
     place(tip, el);
+  };
+
+  const candidate = (e: Event): HTMLElement | null =>
+    (e.target as Element | null)?.closest<HTMLElement>(CANDIDATES) ?? null;
+
+  document.addEventListener('mouseover', (e) => {
+    const el = candidate(e);
+    if (el === current) return;
+    hide();
+    show(el);
   });
   document.addEventListener('mouseout', (e) => {
     if (current && !current.contains(e.relatedTarget as Node | null)) hide();
   });
-  // Anything that moves the element out from under the pop-up takes it away.
-  document.addEventListener('mousedown', hide, true);
+
+  /**
+   * Section 182: a tap, which is the only reading of hover a phone has.
+   *
+   * This replaces the `mousedown` listener that used to hide the pop-up. A
+   * tap on a touch screen also synthesises a `mousedown` afterwards, so
+   * showing on one event and hiding on the other would have shown nothing --
+   * handling the whole thing on `pointerdown`, where the pointer type is
+   * known, avoids racing the compatibility events.
+   *
+   * **Buttons and links are left out on touch**, and they are most of
+   * `CANDIDATES`. A tap on one of them already does something, and a pop-up
+   * that appears over the panel the tap just changed is worse than no pop-up.
+   * What is left is everything with no other way to be read: the stats, the
+   * citizen portraits, the mood bar, panel titles, and anything carrying its
+   * own `data-tip`. A narrow window's clipped buttons are not stranded by
+   * this -- `ui/topbarMore.ts` moves them into a menu rather than cutting
+   * them -- but a tap path for the eight `title`s that carry real prose is
+   * still owed, and the build list's two are on a button.
+   */
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType !== 'touch') {
+        // Anything that moves the element out from under it takes it away.
+        hide();
+        return;
+      }
+      const el = candidate(e);
+      const again = el !== null && el === current;
+      hide();
+      if (!again && el && !el.closest('button, a')) show(el);
+    },
+    true,
+  );
   window.addEventListener('scroll', hide, true);
   window.addEventListener('blur', hide);
 }
