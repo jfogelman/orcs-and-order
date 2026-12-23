@@ -217,6 +217,10 @@ export const control = () => {
   // guard compares settings rather than outcomes so nothing would have said
   // so. Exactly the leak that made these two lines necessary.
   NEW_GAME.opponents = undefined;
+  // The 300 in `gamestate.ts`. The screen scales its default for a crowded
+  // game and the harness does not, so an arm that wants the longer clock has
+  // to say so -- and one that does must not leave it set for the next arm.
+  NEW_GAME.maxTurns = undefined;
   // Section 158: and the kinship term that only a twin can ever trigger. It
   // is pinned even though a five-sided game never reaches it, because an arm
   // that turns it off must leave it off for that arm alone.

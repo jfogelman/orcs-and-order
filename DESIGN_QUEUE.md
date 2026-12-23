@@ -13926,7 +13926,7 @@ cannot afford Recruit"* and *"there is nobody to ask"* are three different
 claims that all look like a low win rate, and only one of them was testable
 before this.
 
-## 158. More than one of a faction, and where the next ones come from — PLANNED
+## 158. More than one of a faction, and where the next ones come from — SHIPPED, and measured
 
 Jeremy's, 2026-10-27, and explicitly **after every other item**. No work until
 the queue above it is clear.
@@ -14206,6 +14206,263 @@ Jeremy's other half: Kingdoms *"will struggle over nearby resources they might
 want and will be sneaky about it"*. Nothing in this game models wanting a
 particular tile from a particular rival, and this entry said before any of it
 was built that it is its own item and must not be smuggled in. It was not.
+
+### Measured: 324 games, and three answers
+
+Run 2026-12-22, `sweep-results/2026-12-22T04-36-19-894Z.txt`. Three arms, both
+seed sets, 83.9 minutes. The reads were written into `tools/sweep.run.test.ts`
+before it started.
+
+**The arm was mislabelled.** `crowded` lists *opponents*, and the player adds
+one more, so five entries seat six -- and the duplicate is the player's own
+side, so the twin that got seated was `Orcs#2` and `Humans#2` never existed.
+The labels now say six. A real seven-sided game needs `'human'` in the list
+twice and nobody has paid for that run. The harness also pins its own turn
+cap at 300; the scaled 300/350/400 default lives in the new-game screen and
+never reached these games.
+
+#### A sixth side does not finish
+
+| | five sides | six sides | six, no kin |
+|---|---|---|---|
+| unfinished, of 108 | 27 (25%) | **44 (41%)** | 43 (40%) |
+| tuned / held-out | 15 / 12 | 22 / 22 | 21 / 22 |
+| mean turns | 252 / 250 | 249 / 243 | 250 / 239 |
+
+Both sets move the same way by about the same amount, and mean turns barely
+shifts because both arms are pressed against the cap. **At a fixed 300 turns,
+two games in five with six sides have no winner.** That is the case for
+scaling the default, arriving after the default shipped. It is not a test of
+the scaled default: no arm here ran at 400.
+
+#### The twin is a contender, and the stronger Horde
+
+Pooled over both six-side arms and both sets, `Orcs#2` won 27 of 216 and
+`Orcs` 12. The wins only separate on the tuned set (8 vs 3; held-out is 5 vs
+4, which is noise) -- but every supporting column separates on both:
+
+| | Orcs#2 | Orcs |
+|---|---|---|
+| cities | 6.09 / 4.96 | 4.22 / 4.61 |
+| techs | 29.7 / 28.4 | 26.1 / 26.3 |
+| units | 24.3 / 26.1 | 19.9 / 19.9 |
+| banked gold | 274 / 195 | 105 / 154 |
+| joined | 75% / 65% | 55% / 57% |
+
+So the question "contender or passenger" is answered, and the gap runs the
+opposite way from the worry: the weaker seat is seat 0. It is **not** a
+handicap artifact -- `playGame` sets `players[0].controller = 'ai'` and
+`control()` pins difficulty to `normal`, where `handicapFor` returns
+`undefined` for every seat. What favours seat 1 is start slot or arrival
+order, which this run cannot separate. Both Hordes are below the 5.3 wins a
+seat would take by lot; the seat clearly above it is the Hive, 13 and 15.
+
+#### Kinship is a null, and a clean one
+
+`kinMet` says the two Hordes met in **100 of 108 games**, so this is not
+section 204 -- the lever reached.
+
+| | kinship on | off |
+|---|---|---|
+| treaties signed between the Hordes | 34 | 35 |
+| broken | 26 | 25 |
+| `kinKept` | 28% / 19% | 28% / 29% |
+
+The sharpest version: arms two and three share all 108 maps, and **80 of the
+108 games are byte-identical across every column with the switch flipped**.
+The 28 that diverge shuffle wins inside noise -- the Hive takes 7 either way.
+A term of 0.45 to 0.5 on `wantPeace`, souring to about -0.85 by turn 400,
+moves one treaty in a hundred and eight games.
+
+This is the honest null that was pre-registered, so it is recorded rather than
+tuned. `DIPLOMACY_AI.kinship` stays `true` and pinned: it costs nothing, it is
+the rule the Orcpedia describes, and the next lever is raising the term or
+finding what in `wantPeace` drowns it -- not re-running this.
+
+#### Not pre-registered: a second Horde ruins the Kingdom
+
+The largest number in the run is one nobody asked for.
+
+| Kingdom | five sides | six sides |
+|---|---|---|
+| wins | 16 / 12 | 4 / 4 |
+| cities | 7.74 / 7.43 | 3.06 / 5.20 |
+| population | 58.9 / 57.1 | 20.2 / 34.4 |
+| **wiped out, of 54** | **4 / 3** | **29 / 17** |
+
+Dilution does not explain it: a seat's share of finished games falls from 7.8
+to 5.3, and the Hive went *up*, 10/20 to 13/15. The arms are different maps
+with different rosters and were never paired, so this is a **lead, not a
+result** -- but it is where the next person will look, and it is the first
+sign that the crowded game needs balance work of its own rather than only a
+longer clock.
+
+### Second run: seven sides, both twins, and two turn caps
+
+216 games, two arms, two seed sets. The harness estimated *"about 65 minutes
+(39-84, depending on how many run to the turn limit)"*; it took **68.1 minutes
+at 18.9s a game**, inside the band.
+
+The roster is `['wandering', 'orc', 'human', 'human', 'hivekin', 'unbound']`
+opposite a Horde player: seven seats, both twins, and slot 0 -- the one seat
+that starts on the map at `normal` -- held by the Wandering Folk, who had won
+one game in 216 without it. The arms differ only in `NEW_GAME.maxTurns`, 300
+against 400.
+
+**They are paired.** All 108 maps match, and every one of the 34 games that
+finished before turn 300 replays **identically on every column** in the 400
+arm. This is the first section 158 comparison that is a comparison rather than
+a lead.
+
+Before any of it: the first run never seated a latecomer twin at all.
+`dueNow` asked `hasArrived`, which is a question about a *side* when the thing
+it decides is a *seat*, so a roster naming the Kingdom twice seated one
+Kingdom. The first run only had a twin because its roster put that twin in
+slot 0, where seats are made at setup and the latecomer road is never walked.
+Fixed in `seatsOf`/`owedBefore`; no fixture moved.
+
+#### 1. The kin claim, answered -- and `kept` was the wrong column
+
+| | pairs | met | made | broke | kept |
+|---|---|---|---|---|---|
+| Kingdom, 300 | 54 / 54 | 22 / 23 | 19 / 19 | 0 / 1 | 100% / 95% |
+| Kingdom, 400 | 54 / 54 | 23 / 25 | 19 / 24 | 0 / 2 | 100% / 92% |
+| Horde, 300 | 54 / 54 | 37 / 40 | 1 / 2 | 1 / 2 | 0% / 0% |
+| Horde, 400 | 54 / 54 | 38 / 41 | 1 / 2 | 1 / 2 | 0% / 0% |
+
+The pre-registered read asked for `kept`, Kingdom against Horde. The Horde
+pair's 0% rests on a denominator of **one or two treaties in 54 games**, so it
+says nothing -- the same trap as section 203's share of nothing, caught here
+only because `met` and `pairs` were printed beside it.
+
+The column that separates is **`made` against `met`**. The Kingdom pair signs
+in 83-96% of the games where it meets. The Horde pair signs in 2.6-5%. Four
+cells of four, both seed sets, a thirty-fold gap, and `met` rules out reach:
+the Horde pair meets *more* often (37-41 of 54) than the Kingdom pair (22-25).
+
+The non-kin baseline in the same games is `othKept` 55-60% on roughly 170-210
+treaties. So the Kingdom pair's 92-100% on 19-24 treaties is real and large.
+
+**Kingdom twins ally and hold. Horde twins meet constantly and never sign.**
+
+This is `DIPLOMACY_AI.kin` doing what it is configured to do -- `human` sours
+at 0, `orc` at 1.3 -- so it is a reach check that passed, not an emergent
+finding. It is also the other end of the first run's null: kinship between two
+*rival* Hordes moved one treaty in 108 games; kinship inside a Kingdom pair is
+worth nineteen.
+
+#### 2. The scaled default is the fix
+
+| unfinished, of 108 | |
+|---|---|
+| five sides, 300 | 27 (25%) |
+| six sides, 300 | 44 (41%) |
+| **seven sides, 300** | **71 (66%)** |
+| **seven sides, 400** | **31 (29%)** |
+
+Two thirds of a seven-side game never ends on the shipped 300. The extra
+hundred turns, on the same 108 maps, take it to under a third -- better than
+six sides at 300 and close to five. Turns 246/245 to 274/278, fights 505/495
+to 604/606.
+
+What the clock buys is not only endings but *kinds* of ending. Victory types,
+both sets pooled:
+
+| | 300 | 400 |
+|---|---|---|
+| dominance | 19 | 24 |
+| portal | 5 | 11 |
+| hive | 6 | 12 |
+| object | 2 | 8 |
+| circle | 2 | 17 |
+| parley | 0 | 4 |
+| points | 3 | 0 |
+| **finished** | **37** | **77** |
+
+Dominance grows by a quarter; every alternative victory multiplies. **At seven
+sides on a 300-turn clock the only ending that happens is conquest** -- the
+section 110 and 111 endings are priced for a game that has time to reach them,
+and a crowded game on the old default does not. The screen already scales its
+default, so the shipped game is the 400 column; the harness did not, which is
+why `control()` now pins `maxTurns` and an arm must ask for the longer clock.
+
+#### 3. The Kingdom collapse was the slot, not the second Horde
+
+The first run's unasked finding was the Kingdom falling from 16/12 wins at
+five sides to 4/4 at six, wiped out in 29 and 17 games of 54. The reading
+offered was Horde pressure. It was not.
+
+Slot 0 is the first entry of the roster, held still by `ARRIVALS.shuffle =
+'latecomers'`, and at `normal` it is the only opponent that starts on the map.
+Who held it:
+
+| roster | slot 0 | |
+|---|---|---|
+| five sides | **the Kingdom** | default roster is `FACTION_IDS` minus the player, so `human` is first |
+| six sides | **the Horde twin** | the roster began `['orc', ...]` |
+| seven sides | **the Wandering Folk** | chosen deliberately this run |
+
+And what the Kingdom did, 108 games each at the 300 cap:
+
+| Kingdom | five (slot 0) | six (latecomer) | seven (latecomer) |
+|---|---|---|---|
+| wins | 16 / 12 | 4 / 4 | 3 / 3 |
+| cities | 7.74 / 7.43 | 3.06 / 5.20 | 4.20 / 4.56 |
+| wiped out, of 54 | 4 / 3 | 29 / 17 | 20 / 17 |
+
+Giving the Kingdom a twin did not bring it back: the pair together wins 3/3,
+and the second seat wins nothing. Meanwhile the side that took slot 0 this
+run went from 1 win in 216 games to 15 in 108, cities 3.09/3.80 to 7.50/7.41,
+eliminations 27/20 of 54 to 3/1.
+
+The Wandering Folk's 7.50 cities in slot 0 is the same number section 160
+measured for them in the turn-1 slot, on a different roster with two fewer
+sides. So this is corroboration of 160 rather than a new result -- but it
+retires 158's own lead, which read a slot effect as a balance problem and
+pointed the next person at the wrong thing.
+
+#### 4. The twin-against-original comparison cannot be made this way
+
+The `#2` label is handed out by **arrival order**, in both seating paths:
+`twinIndexOf(chosen, i, player)` counts position in the already-shuffled
+queue at setup, and `maybeArrive` asks `hasArrived` on the latecomer road.
+A side matching the player's own faction is therefore always `#2`, and of two
+latecomer seats the earlier one is always the plain name.
+
+So `Orcs` is seat 0, on the map from turn 1, and `Orcs#2` is a latecomer;
+`Humans` is by construction the earlier-arriving Kingdom seat and `Humans#2`
+the later. Both originals beat their twins on every column in both sets --
+and both had to.
+
+| 300 cap, 108 games | wins | cities | wiped out, of 54 |
+|---|---|---|---|
+| Orcs | 5 | 4.63 / 4.35 | 12 / 16 |
+| Orcs#2 | 3 | 2.41 / 2.43 | 30 / 32 |
+| Humans | 6 | 4.20 / 4.56 | 20 / 17 |
+| Humans#2 | 0 | 1.33 / 3.06 | 40 / 21 |
+
+This also retires the first run's headline. **`Orcs#2` was not the stronger
+Horde**; it held slot 0 while `Orcs` held seat 0. Reverse the seats and the
+result reverses with them: 13 wins to 7 there, 3 to 5 here.
+
+What does survive from that comparison is the narrower one, faction held
+constant and both seats starting at turn 1: in the six-side run slot 0 beat
+seat 0, 13 wins to 7, 6.09/4.96 cities to 4.22/4.61, eliminated in 5/10 games
+to 16/12. The player's own seat is the weaker of the two that start. That is
+unexplained and worth an instrument of its own -- start-position quality is
+the first place to look.
+
+#### What this leaves
+
+- **Nothing to tune from this run.** The kin numbers are the configured
+  behaviour; the cap is already scaled on the screen.
+- **A queue item: slot 0 is never shuffled.** `latecomers` was section 160's
+  deliberate choice, but it means the default roster puts the Kingdom opposite
+  the player at turn 1 in every game ever played, in the seat worth roughly
+  twice the wins. Whether that is the intended shape of the shipped game is a
+  design question, not a measurement.
+- **A second: seat 0 against slot 0** with the faction held constant, which
+  the six-side run saw and nothing since has explained.
 
 ## 159. The escort budget answered: no at 90, nothing at 40, and the arrival order was never chosen
 

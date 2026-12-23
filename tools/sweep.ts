@@ -6,9 +6,17 @@ import { FORTIFY_BONUS_REF, XP } from '../src/sim/combat';
 import { DIFFICULTIES } from '../src/sim/difficulty';
 import { NAVAL } from '../src/ai/naval';
 import { INTIMIDATE, LEGION, RAIDER_TIERS } from '../src/sim/wilds';
-import { PEACE, STANDING, TRIBUTE, tributeTally } from '../src/sim/diplomacy';
+import {
+  PAIR_TRACE,
+  PEACE,
+  STANDING,
+  TRIBUTE,
+  countPairs,
+  resetPairTrace,
+  tributeTally,
+} from '../src/sim/diplomacy';
 import { bribeTally } from '../src/sim/bribery';
-import { CONTACT } from '../src/sim/contact';
+import { CONTACT, haveMet } from '../src/sim/contact';
 import { NEGOTIATION } from '../src/model/factions';
 import { DISGUISE } from '../src/sim/disguise';
 import { SPY, SPY_TRACE, resetSpyCoverage, townsCovered } from '../src/sim/spying';
@@ -105,6 +113,21 @@ export const NEW_GAME: {
    * for one, which is the only way the seat columns are ever exercised.
    */
   opponents?: FactionId[];
+  /**
+   * Section 158, second run: the turn limit, because a crowded game needs a
+   * longer one and the harness was never told.
+   *
+   * The new-game screen scales its default -- 300 at five sides, 400 at seven
+   * -- and the sweep does not go through the screen, so every arm the first
+   * run played was capped at the 300 in `gamestate.ts`. Six sides left two
+   * games in five with no winner at that cap, and seven would be worse. An
+   * arm that wants to measure the game a player is actually handed has to ask
+   * for the cap that player gets.
+   *
+   * Undefined is `createGame`'s own 300, which is what every measurement
+   * before this one was taken at. It stays the default.
+   */
+  maxTurns?: number;
 } = {
   barbarians: false,
   playerFaction: undefined,
@@ -493,6 +516,32 @@ export interface Outcome {
    * before the run rather than after it.
    */
   spyCovered: number;
+  /**
+   * Section 158: treaties signed and torn up, **per pair**, kin against the
+   * rest, in the same games. The ratio is the only honest form of the
+   * question -- a lever that makes everybody break more has not done what it
+   * says, and without the stranger column that would read as a success.
+   */
+  /** Pairs that had actually met, which is what makes a zero readable. */
+  kinMet: number;
+  otherMet: number;
+  kinSigned: number;
+  kinBroke: number;
+  otherSigned: number;
+  otherBroke: number;
+  /**
+   * The three kin tallies again, split by which side the pair are two of.
+   *
+   * The first run seated one twin and could not test its own claim; see the
+   * note on `PAIR_TRACE.signedKinBy`. A side with no twin in this game is
+   * absent from the record rather than present as a zero -- the table prints
+   * a row per side that had a pair, and a zero row would be a pair that
+   * signed nothing rather than a pair that did not exist.
+   */
+  kinMetBy: Partial<Record<string, number>>;
+  kinSignedBy: Partial<Record<string, number>>;
+  kinBrokeBy: Partial<Record<string, number>>;
+  kinPairsBy: Partial<Record<string, number>>;
   spyWrecked: number;
   spyLost: number;
   /**
@@ -667,6 +716,7 @@ export function playGame(
     world: NEW_GAME.world,
     playerFaction: NEW_GAME.playerFaction,
     ...(NEW_GAME.opponents ? { opponents: NEW_GAME.opponents } : {}),
+    ...(NEW_GAME.maxTurns ? { maxTurns: NEW_GAME.maxTurns } : {}),
   });
   const map = mapSignature(state);
   const spyBefore = spyCounts();
@@ -674,6 +724,11 @@ export function playGame(
   // one game to the next -- so unlike every counter in `spyCounts`, it cannot
   // be read as a difference. Emptied per game instead.
   resetSpyCoverage();
+  // Section 158: and the pair tallies, which like coverage cannot be a
+  // before/after difference -- they are counts of events in one game, and the
+  // denominator is counted at the end when the roster is final (the Hive may
+  // not have emerged yet at turn one).
+  resetPairTrace();
   state.players[0].controller = 'ai';
   beginPlayerTurn(state, 0);
 
@@ -771,6 +826,37 @@ export function playGame(
   // not a side, and averaging the wilds' cities would be a column of zeroes
   // pretending to be a contender.
   const contending = state.players.filter((p) => !p.barbarian);
+  // Section 158: the denominator, counted now that the roster is final.
+  countPairs(state);
+  /**
+   * And the denominator that actually decides whether a zero means anything.
+   *
+   * Two sides that never met cannot sign anything, so "no treaties between
+   * the twins" is two different findings wearing one number: a kinship that
+   * does nothing, or a pair that was never in the same room. The smoke said
+   * kin treaties are near zero, and without this column that would have been
+   * unreadable -- section 204's lesson, which is to measure the reach before
+   * blaming the mechanism.
+   */
+  const met = (() => {
+    const live = state.players.filter((p) => !p.barbarian);
+    let kin = 0;
+    let other = 0;
+    // Section 158's second run: and which side each met kin pair is two of,
+    // because the claim under test is a difference between the sides and a
+    // pooled figure cannot show one.
+    const by: Record<string, number> = {};
+    for (let i = 0; i < live.length; i++) {
+      for (let j = i + 1; j < live.length; j++) {
+        if (!haveMet(state, live[i].id, live[j].id)) continue;
+        if (live[i].faction === live[j].faction) {
+          kin++;
+          by[live[i].faction] = (by[live[i].faction] ?? 0) + 1;
+        } else other++;
+      }
+    }
+    return { kin, other, by };
+  })();
   /**
    * Section 158: these columns are keyed by **seat**, not by faction.
    *
@@ -824,6 +910,16 @@ export function playGame(
     ...spySince(spyBefore),
     // Section 210: summed over the sides that were in this game, because
     // `townsCovered` is per owner and the rest of this block is not.
+    kinMet: met.kin,
+    otherMet: met.other,
+    kinSigned: PAIR_TRACE.signedKin,
+    kinBroke: PAIR_TRACE.brokeKin,
+    otherSigned: PAIR_TRACE.signedOther,
+    otherBroke: PAIR_TRACE.brokeOther,
+    kinMetBy: { ...met.by },
+    kinSignedBy: { ...PAIR_TRACE.signedKinBy },
+    kinBrokeBy: { ...PAIR_TRACE.brokeKinBy },
+    kinPairsBy: { ...PAIR_TRACE.pairsKinBy },
     spyCovered: state.players
       .filter((p) => !p.barbarian)
       .reduce((n, p) => n + townsCovered(p.id), 0),
@@ -1156,6 +1252,27 @@ export interface Summary {
   spyWrecked: number;
   spyLost: number;
   /**
+   * Section 158: treaties a game, kin against the rest. Reported as a pair
+   * because either on its own is unreadable.
+   */
+  kinMet: number;
+  otherMet: number;
+  kinSigned: number;
+  kinBroke: number;
+  otherSigned: number;
+  otherBroke: number;
+  /**
+   * The same, per twinned side, **summed over the arm rather than averaged**.
+   *
+   * A share of treaties kept is a ratio of two totals, and a ratio of two
+   * per-game means is not the same number once the games differ in how many
+   * treaties they hold. The table divides these, so they are counts.
+   */
+  kinMetBy: Partial<Record<string, number>>;
+  kinSignedBy: Partial<Record<string, number>>;
+  kinBrokeBy: Partial<Record<string, number>>;
+  kinPairsBy: Partial<Record<string, number>>;
+  /**
    * The mean turn a find was made on, over every find in the arm.
    *
    * Zero where the arm made none, which is not a turn and cannot be mistaken
@@ -1199,6 +1316,28 @@ function zeroesPerSide(outcomes: Outcome[], pick: (o: Outcome) => PerSide): PerS
     }
   }
   return out as PerSide;
+}
+
+/**
+ * Totals rather than means, for the tallies a ratio is taken of.
+ *
+ * `meanPerSide` divides by the games a side appeared in, which is right for
+ * cities and wrong for "what share of treaties survived": that is one total
+ * over another, and dividing two per-game means gives a different number as
+ * soon as the games hold different counts.
+ */
+function sumPerSide(
+  outcomes: Outcome[],
+  pick: (o: Outcome) => Partial<Record<string, number>>,
+): Partial<Record<string, number>> {
+  const sum: Record<string, number> = {};
+  for (const o of outcomes) {
+    for (const [side, value] of Object.entries(pick(o))) {
+      if (value === undefined) continue;
+      sum[side] = (sum[side] ?? 0) + value;
+    }
+  }
+  return sum;
 }
 
 function meanPerSide(outcomes: Outcome[], pick: (o: Outcome) => PerSide): PerSide {
@@ -1264,6 +1403,16 @@ export function summarise(results: ArmResult[]): Summary[] {
     spyFindsHidden: mean(r.outcomes.map((o) => o.spyFindsHidden)),
     spyReads: mean(r.outcomes.map((o) => o.spyReads)),
     spyCovered: mean(r.outcomes.map((o) => o.spyCovered)),
+    kinMet: mean(r.outcomes.map((o) => o.kinMet)),
+    otherMet: mean(r.outcomes.map((o) => o.otherMet)),
+    kinSigned: mean(r.outcomes.map((o) => o.kinSigned)),
+    kinBroke: mean(r.outcomes.map((o) => o.kinBroke)),
+    otherSigned: mean(r.outcomes.map((o) => o.otherSigned)),
+    otherBroke: mean(r.outcomes.map((o) => o.otherBroke)),
+    kinMetBy: sumPerSide(r.outcomes, (o) => o.kinMetBy),
+    kinSignedBy: sumPerSide(r.outcomes, (o) => o.kinSignedBy),
+    kinBrokeBy: sumPerSide(r.outcomes, (o) => o.kinBrokeBy),
+    kinPairsBy: sumPerSide(r.outcomes, (o) => o.kinPairsBy),
     spyWrecked: mean(r.outcomes.map((o) => o.spyWrecked)),
     spyLost: mean(r.outcomes.map((o) => o.spyLost)),
     // Pooled over the arm rather than averaged over per-game means, so a game
@@ -1342,6 +1491,66 @@ export function report(results: ArmResult[]): string {
   // reading needs it -- and it is obeyed where it applies: the per-side half
   // of section 203's reading is `agents`, which sits in the side block beside
   // `wins` and `units` for exactly that reason.
+  // Section 158: the table kinship is read off. Kin and stranger side by
+  // side, because either alone says nothing -- a lever that makes *everybody*
+  // break more has not done what it claims, and without the stranger columns
+  // that would read as a success.
+  const pairHead =
+    `${'treaties'.padEnd(18)}${'set'.padEnd(10)}${pad('kinMet', 8)}${pad('othMet', 8)}${pad('kinMade', 9)}${pad('kinBroke', 10)}` +
+    `${pad('othMade', 9)}${pad('othBroke', 10)}${pad('kinKept', 9)}${pad('othKept', 9)}`;
+  const kept = (made: number, broke: number) => (made <= 0 ? '-' : `${Math.round((1 - broke / made) * 100)}%`);
+  const pairBody = rows.map(
+    (r) =>
+      r.arm.padEnd(18) +
+      r.set.padEnd(10) +
+      // Pairs that met. A zero in `kinMade` beside a zero here is a reach
+      // finding; beside a two it is a kinship finding. Different answers.
+      pad(r.kinMet.toFixed(2), 8) +
+      pad(r.otherMet.toFixed(2), 8) +
+      pad(r.kinSigned.toFixed(2), 9) +
+      pad(r.kinBroke.toFixed(2), 10) +
+      pad(r.otherSigned.toFixed(2), 9) +
+      pad(r.otherBroke.toFixed(2), 10) +
+      // The share of treaties that survived. This is the number section 158
+      // predicted would differ: Kingdoms keeping theirs, Hordes not.
+      pad(kept(r.kinSigned, r.kinBroke), 9) +
+      pad(kept(r.otherSigned, r.otherBroke), 9),
+  );
+
+  /**
+   * And the same split by side, which is the table the claim is actually in.
+   *
+   * `kinKept` above pools every twinned side together. The claim is that the
+   * sides differ -- `kin.human.sours` is 0 and `kin.orc.sours` is 1.3, so a
+   * Kingdom pair should keep what a Horde pair tears up -- and a pooled
+   * column cannot show a difference between its own halves.
+   *
+   * One row per side that had a pair in that arm, so a run with no twins
+   * prints no table at all rather than a header over nothing. The counts are
+   * arm totals, not per-game means: `kept` is one total over another.
+   */
+  const kinSides = [
+    ...new Set(rows.flatMap((r) => Object.keys(r.kinPairsBy))),
+  ].sort();
+  const kinByHead =
+    `${'kin by side'.padEnd(18)}${'set'.padEnd(10)}${'side'.padEnd(10)}${pad('pairs', 8)}${pad('met', 8)}` +
+    `${pad('made', 8)}${pad('broke', 8)}${pad('kept', 8)}`;
+  const kinByBody = rows.flatMap((r) =>
+    kinSides
+      .filter((f) => (r.kinPairsBy[f] ?? 0) > 0)
+      .map(
+        (f) =>
+          r.arm.padEnd(18) +
+          r.set.padEnd(10) +
+          label(f).padEnd(10) +
+          pad(String(r.kinPairsBy[f] ?? 0), 8) +
+          pad(String(r.kinMetBy[f] ?? 0), 8) +
+          pad(String(r.kinSignedBy[f] ?? 0), 8) +
+          pad(String(r.kinBrokeBy[f] ?? 0), 8) +
+          pad(kept(r.kinSignedBy[f] ?? 0, r.kinBrokeBy[f] ?? 0), 8),
+      ),
+  );
+
   const spyHead =
     `${'detection'.padEnd(18)}${'set'.padEnd(10)}${pad('sweeps', 8)}${pad('dressed', 9)}${pad('hidden', 8)}` +
     `${pad('finds', 7)}${pad('fHidden', 9)}${pad('when', 7)}${pad('reads', 7)}${pad('cover', 7)}${pad('wrecked', 9)}${pad('lost', 7)}`;
@@ -1428,6 +1637,12 @@ export function report(results: ArmResult[]): string {
     '-'.repeat(spyHead.length),
     ...spyBody,
     '',
+    pairHead,
+    '-'.repeat(pairHead.length),
+    ...pairBody,
+    '',
+    // Printed only where a twin was seated, which is most runs' answer of no.
+    ...(kinByBody.length > 0 ? [kinByHead, '-'.repeat(kinByHead.length), ...kinByBody, ''] : []),
     ...blocks.flatMap((b) => [b, '']),
   ]
     .join('\n')
@@ -1486,6 +1701,24 @@ export function rawRows(results: ArmResult[]): string {
     ['findTurns', (o) => o.spyFindTurns],
     ['reads', (o) => o.spyReads],
     ['covered', (o) => o.spyCovered],
+    ['kinMet', (o) => o.kinMet],
+    ['othMet', (o) => o.otherMet],
+    ['kinMade', (o) => o.kinSigned],
+    ['kinBroke', (o) => o.kinBroke],
+    ['othMade', (o) => o.otherSigned],
+    ['othBroke', (o) => o.otherBroke],
+    // Per side, so the kept-share can be rebuilt from the raw file without
+    // trusting the table's own arithmetic -- which is how section 203's
+    // ceiling was caught.
+    ...(['orc', 'human'] as const).flatMap(
+      (f) =>
+        [
+          [`${f}KinPairs`, (o: Outcome) => o.kinPairsBy[f] ?? 0],
+          [`${f}KinMet`, (o: Outcome) => o.kinMetBy[f] ?? 0],
+          [`${f}KinMade`, (o: Outcome) => o.kinSignedBy[f] ?? 0],
+          [`${f}KinBroke`, (o: Outcome) => o.kinBrokeBy[f] ?? 0],
+        ] as [string, (o: Outcome) => number][],
+    ),
     ['wrecked', (o) => o.spyWrecked],
     // Named for the field it carries, not for the thing a reader might want.
     // It went out of this function once as `agentsLost`, which is the name of

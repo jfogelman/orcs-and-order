@@ -31,6 +31,9 @@ import {
   TRIBUTE,
   tributeOf,
   tributeTally,
+  PAIR_TRACE,
+  resetPairTrace,
+  countPairs,
 } from '../src/sim/diplomacy';
 import {
   DIPLOMACY_AI,
@@ -835,5 +838,67 @@ describe('section 158: how a side feels about another seat of itself', () => {
     } finally {
       DIPLOMACY_AI.kinship = was;
     }
+  });
+});
+
+describe('section 158 second run: the pair tallies name which side', () => {
+  /**
+   * The first run seated one twin, so `kinMade` and `kinBroke` were Horde
+   * figures wearing a neutral name -- and the claim they were built to test
+   * is that the sides *differ*. A pooled count cannot show a difference
+   * between its own halves, however many games it is taken over.
+   */
+  function seatTwins(state: GameState): { orc2: number; human2: number } {
+    const orc2 = state.players.length;
+    state.players.push({ ...state.players[0], id: orc2, faction: 'orc', name: 'Other Horde' });
+    const human2 = state.players.length;
+    state.players.push({ ...state.players[1], id: human2, faction: 'human', name: 'Other Kingdom' });
+    state.players[0].faction = 'orc';
+    state.players[1].faction = 'human';
+    return { orc2, human2 };
+  }
+
+  it('counts a pair of each side, and keeps them apart', () => {
+    const state = board();
+    resetPairTrace();
+    seatTwins(state);
+    countPairs(state);
+    expect(PAIR_TRACE.pairsKin, 'one Horde pair and one Kingdom pair').toBe(2);
+    expect(PAIR_TRACE.pairsKinBy.orc).toBe(1);
+    expect(PAIR_TRACE.pairsKinBy.human).toBe(1);
+  });
+
+  it('files a broken treaty under the side that broke it', () => {
+    const state = board();
+    resetPairTrace();
+    const { orc2, human2 } = seatTwins(state);
+    signPeace(state, { from: 0, to: orc2, gold: 0 });
+    signPeace(state, { from: 1, to: human2, gold: 0 });
+    breakPeace(state, 0, orc2);
+    expect(PAIR_TRACE.brokeKin, 'one broken, pooled').toBe(1);
+    expect(PAIR_TRACE.brokeKinBy.orc, 'and it was the Hordes').toBe(1);
+    expect(PAIR_TRACE.brokeKinBy.human, 'the Kingdoms broke nothing').toBeUndefined();
+    expect(PAIR_TRACE.signedKinBy.orc).toBe(1);
+    expect(PAIR_TRACE.signedKinBy.human).toBe(1);
+  });
+
+  it('leaves a treaty between two different sides out of the kin tallies', () => {
+    const state = board();
+    resetPairTrace();
+    seatTwins(state);
+    signPeace(state, { from: 0, to: 1, gold: 0 });
+    expect(PAIR_TRACE.signedKin).toBe(0);
+    expect(PAIR_TRACE.signedOther).toBe(1);
+    expect(Object.keys(PAIR_TRACE.signedKinBy)).toHaveLength(0);
+  });
+
+  it('empties the by-side tallies between games', () => {
+    const state = board();
+    resetPairTrace();
+    const { orc2 } = seatTwins(state);
+    signPeace(state, { from: 0, to: orc2, gold: 0 });
+    expect(PAIR_TRACE.signedKinBy.orc).toBe(1);
+    resetPairTrace();
+    expect(PAIR_TRACE.signedKinBy.orc, 'a stale key is a count from last game').toBeUndefined();
   });
 });

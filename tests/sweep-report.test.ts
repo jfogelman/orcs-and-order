@@ -59,6 +59,16 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     spyFindsHidden: 1,
     spyReads: 1,
     spyCovered: 1,
+    kinMet: 0,
+    otherMet: 0,
+    kinSigned: 0,
+    kinBroke: 0,
+    otherSigned: 0,
+    otherBroke: 0,
+    kinMetBy: {},
+    kinSignedBy: {},
+    kinBrokeBy: {},
+    kinPairsBy: {},
     spyWrecked: 0,
     spyLost: 0,
     agents: flat(1),
@@ -530,5 +540,72 @@ describe('section 158: two seats of one side are two columns', () => {
     const plain = arm('plain', [outcome({ sides: ['orc', 'human'] })]);
     expect(summarise([plain])[0].sides).toEqual(['orc', 'human']);
     expect(report([plain])).not.toContain('#2');
+  });
+});
+
+describe('section 158 second run: the kin table splits by side', () => {
+  /**
+   * The first run seated one twin, so every kin figure it printed was a Horde
+   * figure and the claim -- Kingdoms keep what Hordes tear up -- had nothing
+   * to be read against. Pooling the two pairs would make the same table again
+   * with twice the denominator.
+   */
+  const bothTwins = (over: Partial<Outcome> = {}): Outcome =>
+    outcome({
+      sides: ['orc', 'orc#2', 'human', 'human#2'],
+      kinPairsBy: { orc: 1, human: 1 },
+      kinMetBy: { orc: 1, human: 1 },
+      ...over,
+    });
+
+  it('prints a row per twinned side, with its own kept share', () => {
+    const text = report([
+      arm('seven', [
+        bothTwins({ kinSignedBy: { orc: 2, human: 2 }, kinBrokeBy: { orc: 2, human: 0 } }),
+      ]),
+    ]);
+    expect(text, 'the table is printed at all').toContain('kin by side');
+    const rows = text.split('\n').filter((l) => l.startsWith('seven') && /\d%|\s-\s/.test(l));
+    const horde = rows.find((l) => l.includes('Orcs'));
+    const kingdom = rows.find((l) => l.includes('Humans'));
+    expect(horde, 'the Horde pair kept none of two').toMatch(/0%\s*$/);
+    expect(kingdom, 'the Kingdom pair kept both').toMatch(/100%\s*$/);
+  });
+
+  it('keeps the two sides apart rather than pooling them', () => {
+    const row = summarise([
+      arm('seven', [
+        bothTwins({ kinSignedBy: { orc: 3, human: 1 }, kinBrokeBy: { orc: 3, human: 0 } }),
+        bothTwins({ kinSignedBy: { orc: 1, human: 1 }, kinBrokeBy: { orc: 1, human: 0 } }),
+      ]),
+    ])[0];
+    // Totals, not per-game means: a kept share is one total over another and
+    // a ratio of two means is a different number.
+    expect(row.kinSignedBy.orc).toBe(4);
+    expect(row.kinSignedBy.human).toBe(2);
+    expect(row.kinBrokeBy.orc).toBe(4);
+    expect(row.kinBrokeBy.human).toBe(0);
+    expect(row.kinPairsBy.orc, 'two games, one pair each').toBe(2);
+  });
+
+  it('prints no kin table at all when nobody has a twin', () => {
+    const text = report([arm('five', [outcome({ sides: ['orc', 'human'] })])]);
+    expect(text, 'a header over nothing is worse than no header').not.toContain('kin by side');
+  });
+
+  it('carries the per-side counts into the raw file', () => {
+    const rows = rawRows([
+      arm('seven', [bothTwins({ kinSignedBy: { orc: 2 }, kinBrokeBy: { orc: 1 } })]),
+    ]);
+    const lines = rows.split('\n');
+    const head = lines[0].split('\t');
+    expect(head).toContain('orcKinMade');
+    expect(head).toContain('humanKinMade');
+    const cell = (name: string) => lines[1].split('\t')[head.indexOf(name)];
+    expect(cell('orcKinMade')).toBe('2');
+    expect(cell('orcKinBroke')).toBe('1');
+    // A side with a pair that signed nothing is a zero, not a gap.
+    expect(cell('humanKinMade')).toBe('0');
+    expect(cell('humanKinPairs')).toBe('1');
   });
 });

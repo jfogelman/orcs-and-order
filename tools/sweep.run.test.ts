@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
-import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
-import { SPY } from '../src/sim/spying';
+import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
+import type { FactionId } from '../src/model/types';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1041,11 +1041,233 @@ const buildArms = (): Arm[] => {
   //    other direction and would mean the lever went the wrong way.
   // 4. `captures` and `combats`, since a better-targeted army is the only
   //    route by which knowing more towns could pay at all.
+  /**
+   * Section 158: the first measurement of a game with a twin in it.
+   *
+   * **Arms two and three are the comparison; arm one is not.** Five sides and
+   * seven sides are different games on different maps with different
+   * densities -- the five-side row is here for context and nothing is
+   * attributed to it. The controlled question is kinship, and arms two and
+   * three differ in that lever alone.
+   *
+   * Pre-registered, before the run:
+   *
+   * - **Does a crowded game finish?** `unfinished` and `turns`. Section 154
+   *   measured three quarters of games already ending on the limit, and the
+   *   400-turn default was a guess at making room. If seven sides are *more*
+   *   unfinished than five at 400 turns, the default is too low and the
+   *   number to change is that one, not the game.
+   * - **Is a twin a contender or a passenger?** `Orcs#2` and `Humans#2` wins
+   *   and cities against their originals'. These are two seats of one side
+   *   with one roster between them, so a large gap is a seating or arrival
+   *   problem rather than a balance one.
+   * - **Does kinship reach anything?** `kinKept` against `othKept`. The claim
+   *   is that Kingdoms keep treaties with their own kind and Hordes do not.
+   *   **The stranger column is what makes this readable**: a lever that moves
+   *   both has not done what it says.
+   * - **The null that would be honest.** If arms two and three agree on every
+   *   column, kinship is 203 again -- a lever that reached nothing -- and it
+   *   should be said plainly rather than tuned until it shows something.
+   *
+   * ## What it measured: six sides, not seven
+   *
+   * **The arm was mislabelled and the run is still worth reading.** `crowded`
+   * is a list of *opponents*, and the player makes one more, so five entries
+   * seat six. Only one of them is a twin: the duplicate is the player's own
+   * side, the Horde, so `Orcs#2` was seated and `Humans#2` never was. A real
+   * seven-sided game needs `'human'` in the list twice as well, and nobody has
+   * paid for that run. The labels here now say six, which is what they build.
+   *
+   * **The turn cap was 300, not 400.** The scaled default shipped in section
+   * 158 lives in the new-game screen; the harness builds its games through
+   * `createGame` and takes the 300 in `gamestate.ts`. So the first read below
+   * holds the cap fixed and asks what a sixth side costs at it -- which is the
+   * question the scaled default was answering, but it is not a test *of* the
+   * scaled default.
+   *
+   * 324 games, both seed sets, 83.9 minutes. `sweep-results/
+   * 2026-12-22T04-36-19-894Z.txt`.
+   *
+   * ### A sixth side does not finish: 25% -> 41% unfinished
+   *
+   * Five sides left 27 of 108 games on the limit; six left 44, and the no-kin
+   * arm 43. Both seed sets move the same way and by about the same amount
+   * (15 -> 22 tuned, 12 -> 22 held-out), and mean `turns` barely moves (252/250
+   * -> 249/243) because the cap is what both arms are pressed against. At a
+   * fixed 300 turns, **two games in five with six sides have no winner.** That
+   * is the evidence for scaling the default, after the fact; what it does not
+   * say is whether 400 is enough, because no arm here ran at 400.
+   *
+   * ### The twin is a contender, and the stronger Horde
+   *
+   * Pooled over both six-side arms and both sets, `Orcs#2` won 27 of 216 and
+   * `Orcs` 12. The win counts only separate on the tuned set (8 vs 3; held-out
+   * is 5 vs 4, which is nothing), **but every supporting column separates on
+   * both**: cities 6.09/4.96 against 4.22/4.61, techs 29.7/28.4 against
+   * 26.1/26.3, units 24.3/26.1 against 19.9/19.9, banked gold 274/195 against
+   * 105/154, `joined` 75%/65% against 55%/57%. So the twin is not a passenger,
+   * and the gap runs the other way from the worry -- seat 0 is the weaker one.
+   *
+   * **It is not a handicap artifact.** `playGame` sets
+   * `state.players[0].controller = 'ai'`, and `control()` pins difficulty to
+   * `normal`, where `handicapFor` returns `undefined` for every seat. Whatever
+   * favours seat 1 over seat 0 is start slot or arrival order, which this run
+   * cannot separate, and both Hordes are below the 5.3 wins a seat would take
+   * by lot anyway. The one that is clearly above it is the Hive, at 13 and 15.
+   *
+   * ### Kinship is a null, and a very clean one
+   *
+   * `kinMet` says the two Hordes met in **100 of 108 games**, so this is not
+   * section 204 -- the lever reached. With kinship on they signed 34 treaties
+   * with each other and broke 26; with it off, 35 and 25. `kinKept` reads
+   * 28%/19% against 28%/29%, on a denominator of roughly a third of a treaty
+   * per game, which is to say on nothing at all.
+   *
+   * The sharpest version: arms two and three share all 108 maps, and **80 of
+   * the 108 games are byte-identical across every column with the switch
+   * flipped**. The 28 that diverge shuffle wins inside noise (the Hive takes 7
+   * either way). A term of 0.45 to 0.5 on `wantPeace`, souring to about -0.85
+   * by turn 400, moves one treaty in a hundred and eight games.
+   *
+   * This is the honest null that was written down first, so it is recorded
+   * rather than tuned. `DIPLOMACY_AI.kinship` stays `true` and pinned in
+   * `control()`: it costs nothing, it is the rule the Orcpedia describes, and
+   * the next person to care about it should raise the term or find out what in
+   * `wantPeace` is drowning it -- not re-run this.
+   *
+   * ### Not pre-registered: a second Horde ruins the Kingdom
+   *
+   * The largest number in the run is one nobody asked for. The Kingdom went
+   * from 16/12 wins to 4/4, cities 7.74/7.43 to 3.06/5.20, population
+   * 58.9/57.1 to 20.2/34.4 -- and **was wiped out in 29 and 17 games of 54,
+   * against 4 and 3 before**. Dilution does not explain it: a seat's share of
+   * finished games falls from 7.8 to 5.3, and the Hive went *up*, 10/20 to
+   * 13/15.
+   *
+   * It is a finding about a different map with a different roster, so it is a
+   * lead and not a result -- the arms are not paired and section 158 did not
+   * ask this. It is written here because it is where the next person will look.
+   */
+  /**
+   * ## Section 158, second run: the seven-sided game, with both twins
+   *
+   * The first run asked for seven and built six. `crowded` lists *opponents*
+   * and the player adds one more, and because the duplicate was the player's
+   * own side only `Orcs#2` was ever seated. So every kin figure in that run
+   * was a Horde figure, and section 158's actual claim -- *"Kingdoms keep
+   * treaties with their own kind and Hordes do not"*, which is
+   * `kin.human.sours = 0` against `kin.orc.sours = 1.3` -- had nothing to be
+   * read against. `'human'` appears twice below, and the player's `'orc'`
+   * makes the second Horde, so this seats all seven.
+   *
+   * ### The comparison is inside each game, not between the arms
+   *
+   * The first run spent a third of its machine time on a kinship on/off arm
+   * and got the cleanest null this project has produced: the two Hordes met
+   * in 100 of 108 games, signed 34 treaties with the lever on and 35 with it
+   * off, and **80 of the 108 games were byte-identical with the switch
+   * flipped**. Running that arm again would buy another interval around zero.
+   *
+   * With both twins seated there is a better test and it is free. Two kin
+   * pairs now exist in every game -- one Horde, one Kingdom -- on the same
+   * map, in the same turn, among the same neighbours, differing only in which
+   * side they are. That is a paired comparison where the on/off arm was an
+   * unpaired one, and it is read off the new `kin by side` table rather than
+   * off a third arm. So the kinship arm is **retired**, not forgotten.
+   *
+   * ### Why two arms and not one
+   *
+   * The harness caps every game at the 300 in `gamestate.ts`; the new-game
+   * screen scales its default to 400 for a crowded game and the sweep has
+   * never gone through the screen. At 300, six sides left **two games in five
+   * with no winner** and seven would be worse -- so an arm at 300 alone would
+   * hand back a table whose every per-side column is short of half its games.
+   *
+   * `seven, 400 turns` is therefore the game a player is actually handed, and
+   * `seven sides` at 300 is the rung that makes the ladder read: five 25%,
+   * six 41%, seven ?. One says what the shipped game does; the other says
+   * what the seventh side costs with the clock held still.
+   *
+   * ### Pre-registered
+   *
+   * 1. **`kept` in `kin by side`, Kingdom against Horde.** The claim, at
+   *    last testable. A Kingdom pair should keep treaties a Horde pair tears
+   *    up. `met` and `pairs` sit beside it so a zero is readable as reach or
+   *    as kinship, which is the distinction section 204 had to go back for.
+   *    The first run puts the floor at about a third of a treaty per pair per
+   *    game, so expect roughly 35 treaties a side over 108 games -- thin, and
+   *    **a ten-point gap in `kept` on one seed set alone is noise.**
+   * 2. **`unfinished`, both arms.** Against 27 of 108 at five sides and 44 at
+   *    six. If seven at 400 is no better than six at 300, the scaled default
+   *    is not the fix and the queue should say so.
+   * 3. **Is the Kingdom still ruined?** The unasked finding of the first run
+   *    was the Kingdom falling from 16/12 wins to 4/4 and being wiped out in
+   *    29 and 17 games of 54 when a second Horde sat down. It now has a twin
+   *    of its own. `Humans` and `Humans#2` wins, cities and `gone` against
+   *    that 4/4 and that 29/17 say whether the collapse was Horde pressure or
+   *    simply being outnumbered.
+   * 4. **Both twins against their originals.** The first run found `Orcs#2`
+   *    the stronger Horde on every column in both sets. If `Humans#2` beats
+   *    `Humans` the same way, it is the seat and not the side, and the next
+   *    item is start slots rather than balance.
+   *
+   * ### Slot 0 is the Wandering Folk on purpose
+   *
+   * At `normal`, `atStartOf` puts **one** opponent on the map and staggers
+   * every other in, and `rosterOrder` holds slot 0 still while it shuffles
+   * the queue behind it. So slot 0 is a privileged seat and whoever sits in
+   * it is not taking the same lottery as anybody else.
+   *
+   * Put the player's own side there -- which is what the first draft of this
+   * roster did -- and `Orcs#2` starts on the map while `Humans#2` arrives
+   * last, so the twin comparison mixes the seat with the arrival and section
+   * 160 has already established that the arrival wins. The Wandering Folk
+   * take it instead: both twins then face the same shuffled queue, and the
+   * one seat that gets a head start is the side that won 0 of 216 games with
+   * one. It is a constant across every game in both arms, not a confound
+   * between the numbers being compared.
+   *
+   * ### What this run cannot say
+   *
+   * The arms are different rosters on different maps and are **not paired**
+   * with the first run or with each other on anything but the turn cap. Every
+   * cross-roster number here is a lead. The five-side baseline is deliberately
+   * absent: `control()` and the game code are unchanged since
+   * `2a824bd`, so that arm would replay the 2026-12-22 file bit for bit and
+   * cost half an hour to do it.
+   *
+   * ### Measured: 216 games, 68.1 min at 18.9s a game
+   *
+   * Full write-up in `DESIGN_QUEUE.md` section 158. The short of it, against
+   * the four reads above:
+   *
+   * 1. **`kept` was the wrong column.** The Horde pair's 0% rests on one or
+   *    two treaties in 54 games. `made` against `met` is what separates: the
+   *    Kingdom pair signs in 83-96% of the games where it meets, the Horde
+   *    pair in 2.6-5%, four cells of four. Non-kin `othKept` is 55-60%; the
+   *    Kingdom pair keeps 92-100% of 19-24. The lever reaches and does what
+   *    `DIPLOMACY_AI.kin` says it does.
+   * 2. **The cap is the fix.** 71 of 108 unfinished at 300, 31 at 400, on the
+   *    same maps -- the arms are paired and the 34 games that end before turn
+   *    300 replay identically. The longer clock also buys the *kinds* of
+   *    ending: dominance 19 -> 24, every alternative victory multiplies.
+   * 3. **The Kingdom collapse was slot 0**, which it held at five sides and
+   *    lost at six. A twin of its own did not bring it back.
+   * 4. **Read 4 cannot be asked this way.** The `#2` label is handed out by
+   *    arrival order in both seating paths, so the original is the earlier
+   *    seat by construction and had to win. It retires the first run's
+   *    headline too: `Orcs#2` was not the stronger Horde, it was in slot 0.
+   *
+   * Nothing to tune. Two queue items came out of it, both about seats.
+   */
+  const crowded: FactionId[] = ['wandering', 'orc', 'human', 'human', 'hivekin', 'unbound'];
   return [
-    research('as shipped', () => {}),
-    research('far and seldom', () => {
-      SPY.travelWeight = 0.75;
-      SPY.remembers = 24;
+    research('seven sides', () => {
+      NEW_GAME.opponents = crowded;
+    }),
+    research('seven, 400 turns', () => {
+      NEW_GAME.opponents = crowded;
+      NEW_GAME.maxTurns = 400;
     }),
   ];
 };
