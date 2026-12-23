@@ -216,6 +216,9 @@ export const control = () => {
   // have left them seated for every arm after it in the run, and the identity
   // guard compares settings rather than outcomes so nothing would have said
   // so. Exactly the leak that made these two lines necessary.
+  // Section 212: off, so the shipped game is what every arm but 212's plays
+  // and the control arm replays earlier runs bit for bit.
+  SPY.strandedWants = undefined;
   NEW_GAME.opponents = undefined;
   // The 300 in `gamestate.ts`. The screen scales its default for a crowded
   // game and the harness does not, so an arm that wants the longer clock has

@@ -175,6 +175,19 @@ describe('agents', () => {
     // it".** That is deliberate and it is the cheap question; a 2x2 is four
     // probe arms a seed set and nobody should pay for it before the pair has
     // shown it moves anything at all.
+    // Section 212: 198's third option, and the only one of its three that does
+    // not spend the stranded turn somewhere. `PROBE_STRANDED` is how many
+    // agents a side wants when it can reach nobody -- 1 keeps the home watch,
+    // 0 says an agent with nowhere to walk is thirty shields of nothing.
+    //
+    // **It does not imply the filter**, unlike `comesHome` and `crosses`.
+    // Those two are branches inside `actSpy` and cannot fire until
+    // `reachableWants` makes the candidate list empty; this one asks
+    // `anyApproachable` directly, from the build planner, so the chooser is
+    // left exactly as it ships. That isolates the hammers from any change to
+    // where the agents that *do* exist choose to walk.
+    const stranded = process.env.PROBE_STRANDED;
+    if (stranded !== undefined) SPY.strandedWants = Number(stranded);
     const travel = process.env.PROBE_TRAVEL;
     if (travel !== undefined) SPY.travelWeight = Number(travel);
     const memory = process.env.PROBE_REMEMBERS;
@@ -195,7 +208,8 @@ describe('agents', () => {
         comesHome ? ', comesHome' : ''
       }${crosses ? ', crosses' : ''}` +
         `${travel === undefined ? '' : `, travelWeight ${SPY.travelWeight}`}` +
-        `${memory === undefined ? '' : `, remembers ${SPY.remembers}`}`,
+        `${memory === undefined ? '' : `, remembers ${SPY.remembers}`}` +
+        `${stranded === undefined ? '' : `, strandedWants ${stranded}`}`,
     );
 
     const rows: Side[] = [];
@@ -250,6 +264,18 @@ describe('agents', () => {
     const stuck = { ringFull: 0, noRoute: 0, sameWant: 0, miles: 0, repeat: 0, offLand: 0, blocked: 0, watched: 0, watchSwept: 0, watchFound: 0 };
     /** Section 209: the crossing branch, which is also an overlay on `turnNoTarget`. */
     const sea = { asked: 0, waited: 0, noHull: 0, yielded: 0, landed: 0, hulls: 0, hullsForPassage: 0 };
+    /**
+     * Section 212: what the build planner was asked and what it held back.
+     *
+     * **Yard decisions, not side-turns**: `wantedHere` runs once per city with
+     * a free yard, so these do not divide by games or by turns into anything
+     * meaningful. `held` is the only one that says the lever changed an
+     * answer, and it is the figure that decides whether a sweep is worth
+     * paying for -- 203's lever reached one agent in twenty and 207's index
+     * skipped 98.9% of its comparisons, both measured at nothing for reach
+     * alone.
+     */
+    const dry = { asked: 0, yards: 0, held: 0 };
     /** Section 211: side-turns the board offered a double, and side-turns it could have. */
     const dbl = { could: 0, of: 0, episodes: 0, sideGames: 0, sidesAble: 0, longest: 0, games: 0 };
     /** `faction|want|tag` summed over every game, from `WANT_TRACE`. */
@@ -415,6 +441,9 @@ describe('agents', () => {
       sea.noHull += SPY_TRACE.crossNoHull;
       sea.yielded += SPY_TRACE.crossYielded;
       sea.landed += SPY_TRACE.crossLanded;
+      dry.asked += SPY_TRACE.strandedAsked;
+      dry.yards += SPY_TRACE.strandedYards;
+      dry.held += SPY_TRACE.strandedHeld;
       sea.hulls += NAVAL_TRACE.carrierCityTurns;
       sea.hullsForPassage += NAVAL_TRACE.carrierCityTurnsForPassage;
     }
@@ -741,6 +770,39 @@ describe('agents', () => {
         `**The three rows do not sum to \`asked\` (${sea.waited + sea.noHull + sea.yielded} ` +
           `against ${sea.asked}).** They are meant to partition it, so this is ` +
           'an instrument fault and not a finding.',
+      );
+    }
+    if (stranded !== undefined) {
+      out.push('');
+      out.push('## section 212: the agent that was not built');
+      out.push('');
+      out.push(
+        'Section 198 left three destinations for a stranded turn and this is ' +
+          'the third: do not buy the turns. `asked` is yard decisions at which ' +
+          'the rule was consulted, `stranded` the subset where no foreign town ' +
+          'was reachable from any of this side\'s own ground, and `held` the ' +
+          'subset of *those* where the lowered want was already met, so a build ' +
+          'that `aiWants` would have made did not happen. **Yard decisions, not ' +
+          'side-turns** -- a side with eight towns asks eight times a turn.',
+      );
+      out.push('');
+      out.push('| | decisions | share of asked |');
+      out.push('|---|---|---|');
+      const dryShare = (n: number): string =>
+        dry.asked === 0 ? '--' : `${Math.round((n / dry.asked) * 100)}%`;
+      out.push(`| asked | ${dry.asked} | -- |`);
+      out.push(`| nobody reachable | ${dry.yards} | ${dryShare(dry.yards)} |`);
+      out.push(`| **a build held** | **${dry.held}** | ${dryShare(dry.held)} |`);
+      out.push('');
+      out.push(
+        `**\`held\` is ${dry.held}.** It is the only column here that says the ` +
+          'lever changed an answer, and it is what decides whether the sweep is ' +
+          'worth paying for. A `stranded` in the hundreds with a `held` near ' +
+          'zero means the sides that cannot reach anybody were never going to ' +
+          'build the agent anyway -- the want was already met, or the advance ' +
+          'is not known -- and there is nothing to measure. Compare it against ' +
+          'the `spy` row of the want table below, whose `live` count is how ' +
+          'often an agent actually was ordered.',
       );
     }
     out.push('');

@@ -421,6 +421,36 @@ export const SPY = {
    */
   crossStaleness: 2,
   /**
+   * Section 212: **how many agents a side wants when it cannot reach anybody.**
+   *
+   * Section 198's third option, and the only one of its three never built.
+   * Options 1 and 2 both spent the freed turn somewhere -- `comesHome` on a
+   * home sweep, `crosses` on a boat -- and both measured nothing: 4,155 idle
+   * sweeps caught nobody across 199 and 208, and 78 agents put ashore read no
+   * more towns in 209. **This one does not spend the turn. It declines to buy
+   * the agent whose turns those were.**
+   *
+   * That is why the two nulls above do not settle it. Every other rung in this
+   * arc was priced in espionage -- reads, finds, gold spent through an agent --
+   * and measured at zero because the agent had nowhere useful to be. This rung
+   * is priced in **hammers**, and the hammers are real whether or not the
+   * agent's turns were ever worth anything. If the espionage half is worth
+   * nothing on these maps, that is an argument *for* this lever, not against
+   * it.
+   *
+   * **`undefined` is off, and off is the shipped behaviour**: a stranded side
+   * wants `aiWants` like everybody else. A number is how many it wants
+   * instead, so `1` keeps the home watch and drops the one that would have
+   * gone abroad, and `0` says an agent with nowhere to walk is thirty shields
+   * of nothing. Both are arms; neither is a recommendation yet.
+   *
+   * **Stranded means nothing *reachable*, not nothing *found*.** See
+   * `anyApproachable` in `ai/reach.ts`: it reads static terrain and the side's
+   * own explored map, so a side on turn five that has met nobody is early
+   * rather than stranded, and the two must not collapse into one rule.
+   */
+  strandedWants: undefined as number | undefined,
+  /**
    * Chance of seeing through a disguise, between agents of equal rank.
    *
    * Under a half on purpose. A sweep that reliably found everybody would make
@@ -814,6 +844,32 @@ export const SPY_TRACE = {
   crossYielded: 0,
   /** Section 209: agents actually put ashore on another landmass. */
   crossLanded: 0,
+  /**
+   * Section 212: what the build planner was asked, and what it did about it.
+   *
+   * **These are yard decisions, not side-turns, and the names say so.**
+   * `wantedHere` runs once per city with a free yard, so a side with eight
+   * towns asks eight times a turn and a side with one asks once. Dividing
+   * `strandedYards` by games or by turns would be section 196's mistake in its
+   * other form -- a share of a denominator nobody counted.
+   * The column that decides is `strandedHeld`, which is the only one of the
+   * three where the lever changed an answer.
+   */
+  /** Yard decisions at which the rule was consulted at all. */
+  strandedAsked: 0,
+  /** Of those, the ones where no foreign town was reachable from our ground. */
+  strandedYards: 0,
+  /**
+   * Of those, the ones where the lowered target **suppressed a build** that
+   * `aiWants` would have left standing.
+   *
+   * Section 203 shipped a lever whose reach was one agent in twenty and
+   * measured as nothing for that reason alone; section 207's index skipped
+   * 98.9% of its comparisons and bought nothing. So the reach figure is
+   * counted here before any arm is paid for, and if `strandedHeld` is near
+   * zero there is no sweep to run.
+   */
+  strandedHeld: 0,
   /** Section 211: reports a doubled agent filed for the side that bought it. */
   doubleFed: 0,
   /**

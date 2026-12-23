@@ -23410,3 +23410,129 @@ reports differ in kind, coming from home ground that our own agents never walk
 to. **That remains an argument, not a result.** The rung ships on being a
 mechanic a player can find and use, which is the bar a player-facing feature
 has always had here, and not on a win rate.
+
+## 212. The agent that is not built, which is 198's third option
+
+Jeremy picked this one off section 198's list of three, after the other two had
+been built and declined. It is the last thing `turnStuck` has left to try, and
+it is the only one of the three whose payoff is not measured in reports.
+
+**The arc so far.** 196 found a third of a tuned agent-abroad's turns ending at
+`turnStuck`. 197 found the cause -- `worth()` is capped staleness minus
+straight-line distance and nothing in it asks whether the agent can get there,
+so 95% of stuck turns re-chose the town they had failed to reach the turn
+before. 198 built the detector, `SPY.reachableWants`, and measured it inert:
+1,599 wasted turns on tuned became 1,499 idle ones. It named three
+destinations for the freed turn and shipped none of them:
+
+| option | section | measured |
+|---|---|---|
+| 1. nothing reachable, so go home | 199, re-asked 208 | 4,155 idle sweeps caught **nobody** |
+| 2. board a ship | 209 | 78 put ashore, reads +6% / **-4%** |
+| 3. **do not build it** | **212** | never built |
+
+### Why four nulls do not settle the fifth
+
+Every rung in this arc has been priced in **espionage** -- reads, finds, gold
+spent through an agent -- and each measured at nothing because the agent had
+nowhere useful to be. Option 3 is priced in **hammers**. The agent costs thirty
+shields whether or not its turns were ever worth anything, so "the espionage
+half is worthless on these maps" is the argument *for* this lever rather than
+against it. That is the whole of the case, it is written before the run, and if
+the measurement says otherwise this paragraph is what was wrong.
+
+### The rule
+
+`SPY.strandedWants`: how many agents a side wants when it cannot walk one to
+anybody. `undefined` is off and is the shipped behaviour; a number is how many
+it wants instead. It never raises the want -- `Math.min` against `aiWants` --
+and it never disbands: a side already holding agents when the last reachable
+town goes under water keeps them, and simply builds no more.
+
+The detector is `anyApproachable` in the new `src/ai/reach.ts`, which is 198's
+`canApproach` lifted from one unit to one side. The anchor is the side's own
+towns: a yard builds an agent and the agent walks out of it, so the landmasses
+this side holds towns on are the landmasses its next agent can start from.
+Explored towns only -- **a side that has met nobody is early, not stranded**,
+and collapsing those two would suppress the agent on turn five in every game
+ever played.
+
+#### And it does not need 198's filter, which 198 did not foresee
+
+198 wrote that its filter "should ship as part of whichever of the three above
+is built, or not at all", and both 199 and 209 duly implied it: they are
+branches inside `actSpy` that cannot fire until `reachableWants` empties the
+candidate list. This one asks the question from the **build planner**, so
+`reachableWants` stays `false` and the chooser ships exactly as it is. That
+isolates the hammers from any change to where the agents that still exist
+choose to walk, and it means 212 can ship without 198's declined behaviour
+change riding along.
+
+`canApproach` and `ringAround` moved to `reach.ts` rather than being copied,
+because `ai.ts` imports `wants.ts` and a second copy of a reachability rule is
+exactly the shape of a special case that drifts from the caller it was written
+for.
+
+### Reach, counted before any machine time was paid for
+
+Three games of `npm run agents` with `PROBE_STRANDED=0`:
+
+| | decisions | share of asked |
+|---|---|---|
+| yard decisions the rule was asked at | 7,815 | -- |
+| no foreign town reachable from our ground | 1,670 | 21% |
+| **a build held** | **1,106** | 14% |
+
+against 527 decisions in the same three games where the spy want was `live` --
+an agent actually ordered. So the lever bites: it changes about two decisions
+for every one agent the shipped game orders. On the twelve-game sweep smoke it
+reads 369 and 899 held decisions a game against a flat zero on control.
+
+**These are yard decisions, not agents.** `wantedHere` runs once per city with
+a free yard, so a side with four towns stranded for fifty turns counts two
+hundred of them and may have skipped two agents. The column that counts agents
+is `agents`, per side, and it is pre-registered below.
+
+> **The first version of that counter read 1,541 and was wrong.** It counted
+> stranded sides that had not learned `someone-elses-business`, which
+> `wantedHere` would have tagged `blocked` rather than `live` -- a side the
+> question was never put to is not a side that declined. A 28% overstatement,
+> and the same mistake section 211's `couldHave` made at six times the size.
+> `strandedHeld` now checks `unlockedUnits`. Both versions would have printed a
+> confident table.
+
+### One arm, because the control replays
+
+`control()` pins `SPY.strandedWants = undefined`, and `SPY` is in the sweep's
+`LEVERS` fingerprint, so the identity guard covers it. The control arm of the
+twelve-game smoke replays the 2026-12-22 five-side arm **identically on all six
+shared seeds across 113 columns**, which means the move of `canApproach`, the
+indirection through `agentsWanted` and the `spyHeld` plumbing are all inert with
+the lever off -- and that the 108-game five-side arm already on disk is the
+control. So the real run is one arm of 108 games rather than two of 216.
+
+### Pre-registered
+
+1. **`agents`, per side.** The reach figure counts yard decisions; this counts
+   units. If `agents` does not fall, the lever is saving nothing and nothing
+   downstream can be attributed to it.
+2. **`cities`, `units` and `techs` on the sides whose `agents` fall.** Thirty
+   shields have to turn into something. A side that builds fewer agents should
+   show it somewhere; if it shows nowhere, the saving is being banked or wasted
+   and the next lever is in `chooseProduction` rather than here.
+3. **`wins`, both sets.** The headline, and the likeliest null -- four in a row
+   on this arc. **A five-game swing on one seed set is noise**: believe it when
+   both sets agree and reads 1 and 2 move with it.
+4. **`reads` and `sweeps`.** The cost side. Fewer agents is less espionage, and
+   206 measured the home watch at 504 sweeps a find, so a fall in `sweeps` is
+   the saving working rather than a loss. A fall in `reads` would be the odd
+   one -- a stranded agent was not reading anybody -- and would mean the
+   detector is firing on sides that could reach somebody after all.
+
+### No Orcpedia entry
+
+The whole of 212 is the AI's own build planner and a sweep column. Nothing a
+player does, sees or can act on changes, and the Orcpedia describes the game
+rather than how the other side decides what to put in its yards. The rule that
+a feature ships with its entry is about player-facing rules; this is the same
+exemption 206 and 210 took.

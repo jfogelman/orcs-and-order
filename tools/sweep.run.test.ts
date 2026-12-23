@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
-import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
-import type { FactionId } from '../src/model/types';
+import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
+import { SPY } from '../src/sim/spying';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1260,14 +1260,89 @@ const buildArms = (): Arm[] => {
    *
    * Nothing to tune. Two queue items came out of it, both about seats.
    */
-  const crowded: FactionId[] = ['wandering', 'orc', 'human', 'human', 'hivekin', 'unbound'];
+  /**
+   * ## Section 212: the agent that is not built
+   *
+   * Section 198's third option, and the only one of its three never built.
+   * The arc that chased `turnStuck` closed on four nulls -- 199 and 208 sent
+   * the stranded agent home (4,155 sweeps, nobody caught), 209 put it on a
+   * boat (78 landings, no more reads), 210 priced the walk itself. Every one
+   * of them spent the stranded turn somewhere and measured the spending at
+   * zero.
+   *
+   * **This arm does not spend the turn. It declines to buy it.** A side that
+   * cannot walk an agent to any foreign town stops wanting the agent that
+   * would have gone there, and the payoff is **hammers** -- which is why the
+   * four nulls above do not settle it. They each priced an espionage effect
+   * and found none; the hammers are real whether or not the agent's turns
+   * were ever worth anything. If the espionage half is worthless on these
+   * maps, that is the argument *for* this lever.
+   *
+   * ### It does not need section 198's filter, which 198 did not foresee
+   *
+   * 198 said its filter "should ship as part of whichever of the three above
+   * is built, or not at all", and both 199 and 209 duly implied it: they are
+   * branches inside `actSpy` that cannot fire until `reachableWants` empties
+   * the candidate list. This one asks `anyApproachable` from the build
+   * planner instead, so `SPY.reachableWants` stays **false** and the chooser
+   * ships exactly as it is. That isolates the hammers from any change to
+   * where the agents that still exist choose to walk, and it means 212 can
+   * ship without 198's behaviour change riding along.
+   *
+   * ### Reach, read before the machine time
+   *
+   * Three games of `npm run agents` with `PROBE_STRANDED=0`:
+   *
+   * | | decisions | share |
+   * |---|---|---|
+   * | yard decisions the rule was asked at | 7,815 | -- |
+   * | no foreign town reachable from our ground | 1,670 | 21% |
+   * | **a build held** | **1,106** | 14% |
+   *
+   * against 527 decisions in the same games where the spy want was `live` --
+   * an agent actually ordered. So the lever bites: it changes about two
+   * decisions for every one agent the shipped game orders.
+   *
+   * **The first version of that counter read 1,541** and was wrong, because
+   * it counted stranded sides that had not learned the advance and so would
+   * have been tagged `blocked` rather than `live`. That is section 211's
+   * counter overstating its own reach a second time, caught here before it
+   * reached a design document. `strandedHeld` now checks `unlockedUnits`.
+   *
+   * ### One arm, because `control()` replays
+   *
+   * `SPY.strandedWants` is `undefined` in `control()`, so the shipped game is
+   * untouched and the five-side control arm would replay the 2026-12-22 run
+   * bit for bit -- the same identity that let section 158's second run drop
+   * its baseline, verified there on every shared seed. The smoke below checks
+   * it again on this code before the real run is paid for, because the check
+   * is cheap and the assumption is the expensive one.
+   *
+   * ### Pre-registered
+   *
+   * 1. **`agents`, per side.** The reach figure counts yard decisions; this
+   *    counts units. If `agents` does not fall, the lever is not saving
+   *    anything and nothing downstream can be attributed to it.
+   * 2. **`cities`, `units` and `techs` on the sides that fall.** The hammers
+   *    have to turn into something. An agent is thirty shields, so a side
+   *    that builds one fewer should show it somewhere, and if it shows
+   *    nowhere the saving is being banked or wasted.
+   * 3. **`wins`, both sets.** The headline, and the one most likely to be a
+   *    null -- four of them in a row on this arc. **A five-game swing on one
+   *    seed set is noise**; believe it when both sets agree and reads 1 and 2
+   *    move with it.
+   * 4. **`reads` and `sweeps`.** The cost side. Fewer agents is less
+   *    espionage, and 206 measured the home watch at 504 sweeps a find, so a
+   *    fall in `sweeps` is the saving working rather than a loss. A fall in
+   *    `reads` on a side that is stranded would be odd -- a stranded agent
+   *    was not reading anybody -- and would mean the detector is firing on
+   *    sides that could reach somebody after all.
+   */
+  const stranded = process.env.SWEEP_STRANDED ?? '0';
   return [
-    research('seven sides', () => {
-      NEW_GAME.opponents = crowded;
-    }),
-    research('seven, 400 turns', () => {
-      NEW_GAME.opponents = crowded;
-      NEW_GAME.maxTurns = 400;
+    research('control', () => {}),
+    research(`stranded wants ${stranded}`, () => {
+      SPY.strandedWants = Number(stranded);
     }),
   ];
 };

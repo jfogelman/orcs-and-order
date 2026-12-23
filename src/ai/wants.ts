@@ -3,8 +3,10 @@ import type { GameState, Player, ProductionItem, Unit } from '../model/types';
 import type { UnitTypeDef } from '../model/units';
 import { unitType } from '../model/units';
 import { allUnitsOf } from '../sim/ships';
+import { unlockedUnits } from '../sim/research';
 import { BURROW, burrows } from '../sim/burrow';
-import { SPY } from '../sim/spying';
+import { SPY, SPY_TRACE } from '../sim/spying';
+import { anyApproachable } from './reach';
 import { UNSEEN, goesUnseen } from '../sim/unseen';
 import { DISPERSAL, REFORM_SITES, dispersingSide, reformBuildings } from '../sim/dispersal';
 import {
@@ -14,6 +16,56 @@ import {
   exorcistsOf,
   faceAnUnbound,
 } from '../sim/exorcism';
+
+function agentsOf(state: GameState, player: Player): number {
+  return allUnitsOf(state, player.id).filter((u: Unit) => unitType(u.type).spy).length;
+}
+
+/**
+ * Section 212: how many agents this side wants, which is `SPY.aiWants` unless
+ * it cannot walk an agent to anybody.
+ *
+ * Section 198's option 3, and the one place in this arc where the payoff is
+ * **hammers rather than reports**. Options 1 and 2 gave the stranded turn
+ * somewhere to go and both measured nothing; this one declines to buy the
+ * turns. That the espionage half is worth nothing on these maps is the
+ * argument *for* it.
+ *
+ * Three things this deliberately does not do:
+ *
+ * - **It never raises the want.** `Math.min` against `aiWants`, so a
+ *   mis-set lever can only ever buy fewer agents than the shipped game does.
+ * - **It does not disband.** A side that is already at `aiWants` when the last
+ *   reachable town goes under water keeps the agents it paid for; the want is
+ *   met and nothing more is built. Taking units away from a side because a
+ *   build rule changed its mind is a different and much ruder feature.
+ * - **It leaves the expensive agent alone.** The `unseen-agent` want below
+ *   gates on `SPY.aiWants`, which a stranded side now never reaches, so the
+ *   high tier stops being wanted as a consequence rather than as a second
+ *   rule. That is the intended behaviour and not an oversight.
+ *
+ * The counters are named for yard decisions because that is what they count:
+ * `wantedHere` runs once per city with a free yard. `strandedHeld` is the only
+ * one of the three that says the lever changed an answer, and it is the one to
+ * read before paying for an arm.
+ */
+function agentsWanted(state: GameState, player: Player): number {
+  const stranded = SPY.strandedWants;
+  if (stranded === undefined) return SPY.aiWants;
+  SPY_TRACE.strandedAsked++;
+  if (anyApproachable(state, player.id)) return SPY.aiWants;
+  SPY_TRACE.strandedYards++;
+  const want = Math.min(stranded, SPY.aiWants);
+  const have = agentsOf(state, player);
+  // **And only if a yard could actually have offered one.** A stranded side
+  // that has not learned the advance was never going to build an agent, so
+  // counting it here would be section 211's overstated counter again -- that
+  // one read six times the reach it had, and it read that way for a whole PR.
+  // `wantedHere` would have tagged this decision `blocked`, not `live`.
+  const could = unlockedUnits(player).some((u) => u.spy);
+  if (could && have >= want && have < SPY.aiWants) SPY_TRACE.strandedHeld++;
+  return want;
+}
 
 /**
  * Things a side should keep a couple of, that nothing else will ever ask for.
@@ -95,9 +147,9 @@ export const STANDING_WANTS: StandingWant[] = [
     // Section 136. One: a second spy reads the same towns the first one does.
     id: 'spy',
     when: () => SPY.ai && SPY.enabled,
-    have: (state, player) =>
-      allUnitsOf(state, player.id).filter((u: Unit) => unitType(u.type).spy).length,
-    target: () => SPY.aiWants,
+    have: (state, player) => agentsOf(state, player),
+    // Section 212: `SPY.aiWants` unless this side cannot reach anybody.
+    target: (state, player) => agentsWanted(state, player),
     // The cheap one, explicitly. Once section 138's advance is known both
     // tiers are offered, and taking whichever happens to be first would have
     // the chooser spending fifty-five shields on its *first* agent, in a yard
