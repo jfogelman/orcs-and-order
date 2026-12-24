@@ -17766,7 +17766,7 @@ paragraph in it fails that test instead of silently making the dialog jump.
 - Driven in the browser besides, which is where the below-the-fold problem and
   the 52-pixel jump were found. Neither would have failed a test.
 
-## 182. Playing it on a phone — IN PROGRESS, slice 1 done
+## 182. Playing it on a phone — DONE, eight slices, #213 to #218
 
 Jeremy, 2026-11-15, placing it himself: *"an item for the end of the queue --
 optimize for playing the game on a device (phone/tablet) since the design
