@@ -17766,7 +17766,7 @@ paragraph in it fails that test instead of silently making the dialog jump.
 - Driven in the browser besides, which is where the below-the-fold problem and
   the 52-pixel jump were found. Neither would have failed a test.
 
-## 182. Playing it on a phone — QUEUED, last
+## 182. Playing it on a phone — IN PROGRESS, slice 1 done
 
 Jeremy, 2026-11-15, placing it himself: *"an item for the end of the queue --
 optimize for playing the game on a device (phone/tablet) since the design
@@ -17833,6 +17833,126 @@ Nothing in this section, but a rule for the sections before it: **when a new
 control is added, give it a tap path at the same time or write down that it has
 none.** The fixing is not the expensive part. Finding out which of two hundred
 interactions quietly assumed a mouse, three years after they were written, is.
+
+### Jeremy's three rulings, 2026-12-23
+
+Asked before anything was built, because all three change what the slices are.
+
+1. **The act gesture is tap-the-target-again.** Not a long press, which fights
+   iOS's own selection and callout timers and is undiscoverable; not a mode
+   button, because modes are where the armed-tool bugs in 112 and 177 came
+   from.
+2. **Phone layout is bottom sheets over the map.** Selection, city and minimap
+   slide up over the canvas, one at a time, so the map keeps the viewport.
+   Explicitly not "squeeze the existing columns", which is the narrow-desktop
+   answer this section says a phone is not.
+3. **Input plumbing is the first slice**, before layout, so that what the
+   layout is judged on is reachable by touch rather than by a mouse.
+
+### Slice 1: the map under a finger — DONE
+
+**One line of CSS was the whole blocker, and it was not on the list above.**
+`#map` never set `touch-action`, so a browser on a phone claimed every gesture
+before a handler saw it: a one-finger drag scrolled the page, two fingers
+zoomed it, and the handlers got a `pointercancel` for their trouble. Everything
+this section assumed was missing -- pointer events, capture, a tap/drag slop,
+a cancel path -- had been there since section 80 and had simply never run.
+`touch-action: none` on `#map` and `#minimap-panel`, and
+`overscroll-behavior: none` on the body so a drag is not read as
+pull-to-refresh.
+
+Then the two things genuinely absent:
+
+- **Pinch to zoom.** The camera has five discrete `ZOOM_LEVELS` and no
+  continuous zoom, so a pinch is read the way a wheel notch is: every 1.25x of
+  finger spread is one level, and the baseline resets after each step, which
+  lets one long pinch walk the whole range without letting go. The midpoint
+  between the fingers is the pin, which is the contract `zoomAt` already keeps
+  for the pointer. A second finger also ends any pan in progress and pushes
+  `dragMoved` past the slop, so the lift at the end of a pinch is not read as a
+  tap on whatever happened to be underneath.
+- **A tap path for the pop-ups.** `overflowTips.ts` was bound to `mouseover`,
+  so the 45 `title`/`data-tip` elements -- eight of which carry real prose --
+  were unreadable on a phone rather than merely awkward. It now also answers a
+  touch `pointerdown`, toggling off on a second tap. **Buttons and links are
+  deliberately left out**: a tap on one already does something, and a pop-up
+  over the panel the tap just changed is worse than none. Nothing is stranded
+  by that, because `ui/topbarMore.ts` already moves a narrow window's clipped
+  buttons into a menu instead of cutting them.
+
+Published in the Orcpedia as a `TOUCH` table beside `MOUSE` in `ui/controls.ts`,
+so the book and the `?` list both get it from the one source the handlers read
+-- which is what section 73 built that file for.
+
+**Verified on a device-emulated phone**, 375x812 with five touch points:
+`touch-action` computes to `none`, two fingers spreading 100px to 130px moves
+`zoomIndex` 2 to 3, an 80px one-finger drag pans 27 world units and changes no
+zoom, and the console is clean. 16 tests in `tests/ui/touchInput.test.ts`, 9 of
+which fail against the old code; the 4 that pass either way are the
+"nothing happens" guards, where the old code also did nothing.
+
+### Slice 2: tap again, and only where a tap would select — DONE
+
+Jeremy, told that the gap was narrower than his ruling assumed: *"keep
+tap-again, but only where a tap would select instead of act."*
+
+**The case is one tile wide, not the whole map.** A left click on open ground
+is already a march at any distance, and the four armed confirms (Road To,
+Irrigate, Burrow, Landing) already run on left click, so charging every order
+two taps would have paid for almost nothing. What a tap cannot say is "walk
+this one *into* my own town", because a tap there opens the town.
+
+So: with a unit in hand, a tap on your own town opens it and offers the move;
+the next tap on that same tile walks the unit in. Nothing is offered unless the
+unit could actually be ordered there, and there is **no timer** -- tapping
+anywhere else cancels it, which is predictable in a way that "within two
+seconds" is not. Mouse behaviour is untouched; the offer is made only for
+`pointerType === 'touch'`.
+
+**The second half of the case does not exist.** The ruling, and my own first
+build, also covered a tile one of your own units stands on. `movement.ts`:
+*"Tiles occupied by friendly units are pathable but not valid destinations."*
+One unit to a tile means right-click does not move anybody there either, so the
+offer was an offer the game refuses. It armed, fired, re-selected and moved
+nobody -- found by driving the real game in a browser, not by the suite, which
+was happily testing the town case next door. Now narrowed to the town, with a
+test that taps an occupied tile twice and asserts nothing is offered.
+
+Verified in the browser as well as in jsdom: peon at (37, 14), town at
+(37, 15), first tap opens the town and arms `{unitId: 2, x: 37, y: 15}`,
+Escape, second tap and the peon is in the town.
+
+### Three ways the tests lied, all of them silent
+
+Worth writing down, because every one of them made a *correct* feature look
+broken and cost more than the feature did:
+
+1. **The side was eliminated before the test began.** `beginPlayerTurn` runs
+   `checkElimination`, and the units were being spawned after it, so player 0
+   had nothing on the board and the game was already over. `actOn` returns on
+   `isOver` without a word. `app.test.ts` documents this exact trap at the top
+   of its own `board()`, and it was walked into anyway. There is now an
+   `expect(isOver(...)).toBe(false)` in the setup.
+2. **The fingers were never lifted.** The pinch tests dispatched `pointerdown`
+   twice and stopped. A real browser always delivers a `pointerup` or a
+   `pointercancel`; the app went on believing two fingers were on the glass, so
+   every tap in every later test was read as half a pinch and dropped. Three
+   failures downstream, none of them in the code they pointed at.
+3. **The camera moved between the probe and the tap.** Tile positions are read
+   by asking the app what is under a point; `beginPlayerTurn` re-centres, so
+   probing before it and tapping after it asks about one tile and taps another.
+   The `tap` helper now asserts the tile it is about to hit.
+
+A fourth, fixed in the product rather than the test: an offer survived
+`adopt`, so a new or loaded game could inherit "send unit 11 into the town at
+(2, 4)" and find a different unit 11 waiting for it.
+
+### What is still not done
+
+- Layout: the bottom sheets, the top bar, the city panel on a narrow screen.
+- The keyboard-only controls, which a phone has no way to reach at all.
+- The eight prose `title`s that sit on buttons, which the tap path skips on
+  purpose.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 

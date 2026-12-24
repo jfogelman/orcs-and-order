@@ -154,6 +154,15 @@ const BATTLE_LINGER_TURNS = 2;
 const AUDIO_UNLOCK_EVENTS = ['pointerdown', 'mousedown', 'touchstart', 'keydown'] as const;
 
 /**
+ * Section 182: how far two fingers must spread to be worth one zoom level.
+ *
+ * 1.25 rather than something smaller because the camera's levels are coarse:
+ * a step is a visible jump, and a pinch that fires one every few pixels feels
+ * like the map is fighting back.
+ */
+const PINCH_STEP = 1.25;
+
+/**
  * The list of every control, printed from the tables the game itself reads.
  *
  * There were two lists of shortcuts once. The buttons in the unit panel print
@@ -236,6 +245,23 @@ class App {
   private lookHeldUntil = 0;
   private dragMoved = 0;
   private lastPointer: { x: number; y: number } | null = null;
+  /**
+   * Section 182: every finger currently on the map, by `pointerId`.
+   *
+   * Pointer events already unify mouse and touch, so the pan and tap code
+   * below needed nothing for one finger. Two is a different gesture, and the
+   * only way to know a second one has arrived is to count them.
+   */
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  /** Finger spread the current pinch is measured from, or null if not pinching. */
+  private pinchFrom: number | null = null;
+  /**
+   * Section 182: the tile a tap has offered to order into, and who would go.
+   *
+   * Set only where a tap means **select** rather than **act** -- see
+   * `onLeftClick`. Null the rest of the time, which is almost always.
+   */
+  private tapAgain: { x: number; y: number; unitId: number } | null = null;
   /** Turn on which the battle theme may give way to the world theme again. */
   private calmAgainOnTurn = -1;
   /** How much of the log has already been turned into noise. */
@@ -352,6 +378,10 @@ class App {
     this.state = state;
     // A new or loaded game is not half way through somebody else's turn.
     this.endTurnArmed = false;
+    // Section 182: nor half way through a tap. An offer to send unit 11 into
+    // the town on tile (2, 4) means nothing in a game where unit 11 is
+    // somebody else, and the id would be looked up in the new state and found.
+    this.tapAgain = null;
     // Nor does it replay a peace broken before it was loaded -- nor the
     // follies, nor anything critical, which is the same rule three times: news
     // from before you sat down is not news. (The follies had this bug the
@@ -2590,6 +2620,18 @@ class App {
         // Capture is an optimisation for dragging outside the canvas; if the
         // browser refuses it, panning still works without it.
       }
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size > 1) {
+        // Section 182: a second finger means pinch, and never a pan or a tap.
+        // `dragMoved` is pushed past the slop so the lift at the end of a
+        // pinch is not read as a click on whatever was under one of them.
+        this.pinchFrom = this.pinchSpread();
+        this.dragging = false;
+        this.dragMoved = Infinity;
+        this.canvas.classList.remove('panning');
+        return;
+      }
+
       this.dragging = true;
       // Taking hold of the view cancels the look the turn was owed. A camera
       // that yanks itself out of your hand is worse than one that stayed put.
@@ -2599,6 +2641,14 @@ class App {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
+      if (this.pointers.has(e.pointerId)) {
+        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (this.pointers.size > 1) {
+        this.pinch();
+        return;
+      }
+
       const t = this.tileFromEvent(e);
       this.overlay.hover = t;
       this.updatePathPreview();
@@ -2616,16 +2666,18 @@ class App {
     });
 
     this.canvas.addEventListener('pointerup', (e) => {
+      this.releasePointer(e.pointerId);
       if (!this.dragging) return;
       this.dragging = false;
       this.canvas.classList.remove('panning');
       if (this.dragMoved <= 4) {
         const t = this.tileFromEvent(e);
-        if (t) this.onLeftClick(t.x, t.y);
+        if (t) this.onLeftClick(t.x, t.y, e.pointerType === 'touch');
       }
       this.lastPointer = null;
     });
-    this.canvas.addEventListener('pointercancel', () => {
+    this.canvas.addEventListener('pointercancel', (e) => {
+      this.releasePointer(e.pointerId);
       this.dragging = false;
       this.canvas.classList.remove('panning');
     });
@@ -2855,7 +2907,97 @@ class App {
     return true;
   }
 
-  private onLeftClick(x: number, y: number): void {
+  /** Distance between the first two fingers, or 0 if there are not two. */
+  private pinchSpread(): number {
+    const [a, b] = [...this.pointers.values()];
+    if (!a || !b) return 0;
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  /**
+   * Section 182: pinch to zoom, in the steps the camera actually has.
+   *
+   * `camera.zoomAt` moves by whole levels out of `ZOOM_LEVELS` -- there is no
+   * continuous zoom to drive, and inventing one here would mean the pinch and
+   * the wheel disagreed about what the zoom is. So a pinch is read the way a
+   * wheel notch is: each `PINCH_STEP` of spread is one level, and the spread it
+   * is measured from resets after every step, which lets a long slow pinch walk
+   * the whole range without ever letting go.
+   *
+   * The midpoint between the fingers is the pin, so the thing between them
+   * stays put -- the same contract `zoomAt` keeps for the pointer.
+   */
+  private pinch(): void {
+    const spread = this.pinchSpread();
+    if (!spread || this.pinchFrom === null) return;
+    const ratio = spread / this.pinchFrom;
+    const step = ratio >= PINCH_STEP ? 1 : ratio <= 1 / PINCH_STEP ? -1 : 0;
+    if (step === 0) return;
+    const [a, b] = [...this.pointers.values()];
+    const rect = this.canvas.getBoundingClientRect();
+    this.camera.zoomAt(step, (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top);
+    this.pinchFrom = spread;
+  }
+
+  /** A finger lifted or was taken away; the pinch it was half of is over. */
+  private releasePointer(id: number): void {
+    this.pointers.delete(id);
+    if (this.pointers.size < 2) this.pinchFrom = null;
+  }
+
+  /**
+   * Section 182: tap again to order, **and only where a tap would not already**.
+   *
+   * Jeremy's ruling, narrowed twice by what the code turned out to do. A left
+   * click on open ground is already a march at any distance, and the four
+   * armed confirms already run on it, so charging every order two taps would
+   * have paid for a case two tiles wide: your own town, and a tile one of your
+   * own units stands on. On both a tap means *select* -- open the town, pick
+   * up the other unit -- and right-click is the only way to say "no, walk this
+   * one in there".
+   *
+   * **Then the second of those two turned out not to exist.** `movement.ts`:
+   * "Tiles occupied by friendly units are pathable but not valid
+   * destinations." There is one unit to a tile, so a right-click there does
+   * not move anybody either, and an offer to send one would have been an offer
+   * the game refuses. Found by driving the real thing in a browser, where the
+   * tap armed, fired, re-selected and moved nobody. So this is your own town,
+   * and nothing else.
+   *
+   * The first tap does its ordinary thing and remembers the pair. Nothing is
+   * remembered unless the held unit could actually be ordered there, so a tap
+   * on a city across the sea arms nothing and the next tap opens it as usual.
+   * There is **no timer**: the offer is cancelled by tapping anywhere else,
+   * which is predictable in a way that "within two seconds" is not.
+   *
+   * Returns true when it has handled the tap.
+   */
+  private tapAgainHandled(x: number, y: number, ourTown: boolean): boolean {
+    const armed = this.tapAgain;
+    if (armed && armed.x === x && armed.y === y) {
+      const unit = this.state.units.find((u) => u.id === armed.unitId);
+      this.tapAgain = null;
+      if (unit && unit.owner === this.viewerId) {
+        this.select(unit);
+        this.actOn(x, y);
+        return true;
+      }
+      return false;
+    }
+
+    this.tapAgain = null;
+    const held = this.selected;
+    if (!ourTown || !held || (held.x === x && held.y === y)) return false;
+    const i = idx(x, y, this.state.width);
+    const couldGo =
+      this.overlay.attacks?.has(i) || this.overlay.reachable?.has(i) || !!routeTo(this.state, held, x, y);
+    if (!couldGo) return false;
+    this.tapAgain = { x, y, unitId: held.id };
+    this.flash(`Tap again to send the ${unitType(held.type).name} here.`);
+    return false;
+  }
+
+  private onLeftClick(x: number, y: number, fromTouch = false): void {
     if (this.clickWhileBurrowArmed(x, y)) return;
     if (this.clickWhileRoadArmed(x, y)) return;
     if (this.clickWhileIrrigateArmed(x, y)) return;
@@ -2866,6 +3008,8 @@ class App {
     const visible = this.state.players[this.viewerId].visible[idx(x, y, this.state.width)] === 1;
     const mine = unit && unit.owner === this.viewerId && visible;
     const myCity = city && city.owner === this.viewerId;
+
+    if (fromTouch && this.tapAgainHandled(x, y, !!myCity)) return;
 
     // Your own city wins the tile, whatever is standing on it. Resting units
     // were already handled this way -- they are drawn as a number on the city

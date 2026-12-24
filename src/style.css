@@ -29,6 +29,10 @@ body {
   padding: 0;
   height: 100%;
   overflow: hidden;
+  /* Section 182: a phone's browser treats a drag that starts anywhere as a
+     pull-to-refresh or a rubber-band scroll. `overflow: hidden` above stops
+     the scrolling; this stops the gesture being claimed before it is read. */
+  overscroll-behavior: none;
   background: var(--stone-lo);
   color: var(--parch);
   font-family: var(--ui-font);
@@ -50,6 +54,14 @@ body {
   display: block;
   cursor: crosshair;
   image-rendering: pixelated;
+  /* Section 182: **the one line the rest of the touch work rests on.** The map
+     has been wired on pointer events with capture and a 4px tap/drag slop
+     since long before any of this, and none of it ran on a phone: with the
+     default `touch-action`, the browser claims a one-finger drag for scrolling
+     and a two-finger one for page zoom, then fires `pointercancel`. `none`
+     hands every gesture to the handlers instead, which is also what turns off
+     the double-tap-zoom delay on a tap. */
+  touch-action: none;
 }
 
 #map.panning {
@@ -199,6 +211,8 @@ button.small {
 
 /* --------------------------------------------------------------- minimap */
 #minimap-panel {
+  /* The minimap jumps the camera on `pointerdown`, so the same applies. */
+  touch-action: none;
   position: absolute;
   right: 10px;
   bottom: 10px;

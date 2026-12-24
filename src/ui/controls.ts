@@ -76,6 +76,38 @@ export const MOUSE: Control[] = [
 ];
 
 /**
+ * Section 182: what a finger does.
+ *
+ * Listed beside the mouse rather than instead of it, from the same table, for
+ * the reason at the top of this file: a second hand-written copy rots. The map
+ * has read pointer events all along, so a tap and a drag are the left click and
+ * the drag above arriving by another route -- what is new here is the pinch,
+ * and a tap path for the pop-ups that were hover-only.
+ *
+ * **Right-click is not in this table, and does not need to be.** It is the
+ * order button, and the only thing it does that a tap cannot is walk a unit
+ * into your own town, which a tap reads as "open the town" instead. That one
+ * case takes a second tap. Everywhere else a tap already orders, so charging
+ * the whole map two taps would have been paying for a case one tile wide.
+ */
+export const TOUCH: Control[] = [
+  { group: 'By touch', keys: 'Tap', does: 'The same as a left click: pick up, open, or order' },
+  {
+    group: 'By touch',
+    keys: 'Tap again',
+    does: 'Your own town, with a unit in hand: walk it in, instead of opening the town',
+  },
+  { group: 'By touch', keys: 'Drag', does: 'Pan the map' },
+  { group: 'By touch', keys: 'Pinch', does: 'Zoom, around the point between your fingers' },
+  { group: 'By touch', keys: 'Tap the minimap', does: 'Jump the view there' },
+  {
+    group: 'By touch',
+    keys: 'Tap a face, a stat or the mood bar',
+    does: 'Read what it says, where a mouse would hover. Tap it again to put it away',
+  },
+];
+
+/**
  * The whole list, abilities included.
  *
  * Abilities are generated from `ABILITIES` for the same reason: the handler and
@@ -85,6 +117,7 @@ export const MOUSE: Control[] = [
 export function allControls(): Control[] {
   return [
     ...MOUSE,
+    ...TOUCH,
     ...SHORTCUTS,
     ...Object.values(ABILITIES).map((a) => ({
       group: 'Abilities, when the unit has one',
