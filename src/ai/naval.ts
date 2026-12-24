@@ -4,10 +4,12 @@ import { unitType } from '../model/units';
 import type { City, GameState, ProductionItem, TerrainId, Unit } from '../model/types';
 import type { UnitTypeDef } from '../model/units';
 import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
+import { hostile } from '../sim/diplomacy';
 import { playerCities } from '../sim/gamestate';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
+import { HARD_TARGET, townHardness } from './hardness';
 
 /**
  * Section 209: how much production attention went to carriers.
@@ -27,7 +29,22 @@ import { SPY_TRACE } from '../sim/spying';
  * Read arm against arm and as a proxy only. The honest column for hammers is a
  * counter on the carrier that actually *completes*, which nothing has yet.
  */
-export const NAVAL_TRACE = { carrierCityTurns: 0, carrierCityTurnsForPassage: 0 };
+export const NAVAL_TRACE = {
+  carrierCityTurns: 0,
+  carrierCityTurnsForPassage: 0,
+  /** Section 220: times a loaded carrier chose where to go. */
+  invasionPicks: 0,
+  /** Of those, times weighing the garrison changed the answer. The dose. */
+  invasionSofter: 0,
+  /**
+   * Of those, times the town picked belongs to a side we are **not** at war
+   * with. `invasionTarget` has never asked, while `nearestEnemyTarget` has
+   * since section 116; soldiers put ashore there will not attack, because
+   * the land AI does ask. Counted, not fixed: a fix inside this slice would
+   * be a second cause in the same arm.
+   */
+  invasionAtPeace: 0,
+};
 
 /**
  * The AI at sea.
@@ -61,6 +78,20 @@ export const NAVAL = {
   invasionWait: 8,
   /** How far a warship will go to sink something or to keep a carrier company. */
   huntRange: 8,
+  /**
+   * Section 220: how much a held town is worth sailing past, as a multiple of
+   * the weight the land AI has used since section 136.
+   *
+   * 0 is where the sea has been since ships existed -- `invasionTarget` took
+   * the nearest known enemy town and nothing else, so three soldiers were
+   * routinely landed at the strongest town on the facing coast. 1 is the land
+   * AI's own weight, `HARD_TARGET`, applied to the voyage.
+   *
+   * **Off until a sweep says otherwise.** Section 118 measured two conquests
+   * in 108 island games and named this as one of three pieces an invasion
+   * needs; naming is not measuring.
+   */
+  softTarget: 0,
   /**
    * Towns past its usual target an empire will found *overseas*, when its own
    * island is full and there is good ground across the water.
@@ -348,14 +379,38 @@ function settleTarget(state: GameState, ship: Unit, settler: Unit, helpers: Nava
   return best;
 }
 
-/** Where a load of soldiers should go: the nearest enemy town we know of. */
-function invasionTarget(state: GameState, ship: Unit): City | null {
+/**
+ * Where a load of soldiers should go.
+ *
+ * The nearest enemy town we know of, until `NAVAL.softTarget` says to weigh
+ * what is standing in it -- the reading `nearestEnemyTarget` has used on land
+ * since section 136, shared from `hardness.ts`. Distance still decides between
+ * towns that look equally held, and an unseen town reads as middling rather
+ * than as empty, so this cannot send a fleet at a town because nobody has
+ * looked at it.
+ */
+export function invasionTarget(state: GameState, ship: Unit): City | null {
   const seen = state.players[ship.owner].explored;
-  return (
-    state.cities
-      .filter((c) => c.owner !== ship.owner && seen[idx(c.x, c.y, state.width)] && !state.players[c.owner]?.barbarian)
-      .sort((a, b) => distance(ship.x, ship.y, a.x, a.y) - distance(ship.x, ship.y, b.x, b.y))[0] ?? null
+  const known = state.cities.filter(
+    (c) => c.owner !== ship.owner && seen[idx(c.x, c.y, state.width)] && !state.players[c.owner]?.barbarian,
   );
+  if (!known.length) return null;
+
+  const byDistance = (a: City, b: City) => distance(ship.x, ship.y, a.x, a.y) - distance(ship.x, ship.y, b.x, b.y);
+  const nearest = [...known].sort(byDistance)[0];
+
+  const cost = (c: City) =>
+    distance(ship.x, ship.y, c.x, c.y) *
+    (1 + townHardness(state, ship.owner, c) * HARD_TARGET * NAVAL.softTarget);
+  const pick = NAVAL.softTarget ? known.reduce((best, c) => (cost(c) < cost(best) ? c : best), known[0]) : nearest;
+
+  // Counted in **both** arms. `invasionPicks` is the denominator the other two
+  // are read against, and `invasionAtPeace` is a reading on what the game does
+  // today, which an arm that only counts when the lever is on cannot give.
+  NAVAL_TRACE.invasionPicks++;
+  if (pick.id !== nearest.id) NAVAL_TRACE.invasionSofter++;
+  if (!hostile(state, ship.owner, pick.owner)) NAVAL_TRACE.invasionAtPeace++;
+  return pick;
 }
 
 /**

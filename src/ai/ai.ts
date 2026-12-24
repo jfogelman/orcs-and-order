@@ -22,7 +22,6 @@ import {
   SPY_WANTS,
   canReach,
   canRead,
-  lastReading,
   missingAgentTech,
   readCity,
   researchOrder,
@@ -70,7 +69,7 @@ import { DIRS8, distance, fatCrossIndices, idx } from '../engine/grid';
 import { TERRAIN } from '../model/terrain';
 import { BUILDINGS } from '../model/buildings';
 import type { UnitTypeDef } from '../model/units';
-import { UNIT_TYPES, ammoLeft, headcount, holdsGround, unitType, maxHp } from '../model/units';
+import { UNIT_TYPES, ammoLeft, holdsGround, unitType, maxHp } from '../model/units';
 import type { City, FactionId, GameState, Player, ProductionItem, Unit } from '../model/types';
 import { owedPerks, perkChoices } from '../model/perks';
 import {
@@ -100,6 +99,7 @@ import { COWED, hasStatus } from '../sim/status';
 import { RUINS, expectedGuard, isWarden, standingRuins } from '../sim/ruins';
 import { faceAnUnbound, missingExorcismTech } from '../sim/exorcism';
 import { endingOpen, hasEndingPiece, isEndingPiece } from '../sim/endings';
+import { HARD_TARGET, townHardness } from './hardness';
 import { anyUnitAt, playerCities, playerUnits, unitAt, withRng } from '../sim/gamestate';
 import { buyUpgrade, upgradeBlocked, upgradeFee } from '../sim/upgrading';
 import { UPGRADES } from '../model/upgrades';
@@ -760,7 +760,7 @@ export function attackOdds(state: GameState, attacker: Unit, defender: Unit): nu
  * further for. Deliberately a preference rather than a rule: a strong city that
  * is right there is still a better idea than a weak one across the map.
  */
-const HARD_TARGET = 0.6;
+
 
 /**
  * How much nearer a city with an ending counting down counts, as a multiple of
@@ -781,7 +781,7 @@ const ENDING_PULL = 0.35;
 const BEGUN_PULL = 0.6;
 
 /** Defence at which a city counts as thoroughly held. */
-const GUARD_REFERENCE = 12;
+
 
 /**
  * Where to march.
@@ -877,23 +877,9 @@ export function nearestEnemyTarget(
     if (c.owner === playerId) continue;
     // Section 116: a town of a side at peace with us is not a target.
     if (!hostile(state, playerId, c.owner)) continue;
-    const i = idx(c.x, c.y, state.width);
-    // Half, meaning *no idea*: a town nobody can see is assumed middling,
-    // because assuming anything else would be the AI seeing through fog.
-    let hardness = 0.5;
-    if (player.visible[i]) {
-      const guard = unitAt(state, c.x, c.y);
-      const held = guard ? unitType(guard.type).defense * headcount(guard) : 0;
-      hardness = Math.min(1, held / GUARD_REFERENCE);
-    } else {
-      // Section 136: and this is what a spy is *for*. A report replaces the
-      // guess with a number, for as long as it is worth acting on -- the
-      // difference between marching on the nearest town and marching on the
-      // weakest one. Eyes still beat a report: the gate you can see is the
-      // gate as it is now.
-      const filed = lastReading(state, playerId, c.id);
-      if (filed) hardness = Math.min(1, filed.held / GUARD_REFERENCE);
-    }
+    // Section 220: the same reading the sea now uses, moved to `hardness.ts`
+    // so there is one of it. Section 136's spy report is inside it.
+    const hardness = townHardness(state, playerId, c);
     const begun =
       state.players[c.owner]?.endingBegunAt !== undefined &&
       (hasEndingPiece(c) || capitalOf(state, c.owner)?.id === c.id);
