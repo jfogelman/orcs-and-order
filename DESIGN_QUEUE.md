@@ -17947,12 +17947,66 @@ A fourth, fixed in the product rather than the test: an offer survived
 `adopt`, so a new or loaded game could inherit "send unit 11 into the town at
 (2, 4)" and find a different unit 11 waiting for it.
 
+### Slice 3: the shell on a phone — DONE
+
+Jeremy's second ruling, built: below **640px** the map keeps the whole
+viewport and everything else is a sheet over it, one at a time.
+
+- **The sidebar is a sheet that follows the selection.** Up when something is
+  selected, down when nothing is -- no handle to drag, no button to find,
+  because the game already knows when it has something to say. It slides
+  rather than vanishing, so the movement says it is still there.
+- **The minimap is a sheet with one button**, a pill at the **top** right. It
+  was at the bottom right first, where a thumb is, and that is exactly where
+  the selection sheet lives -- measured at 375x812, the button sat on top of
+  the sheet's last row. Chasing the sheet's height with a custom property
+  would have worked and would have meant the button that opens a sheet moves
+  whenever anything is selected. Out of the sheets' half of the screen is
+  steadier. The sheet closes itself when you tap the small map, because
+  jumping somewhere was the errand.
+- **One at a time is a class on `#game`, not a controller.** `sheet-up` and
+  `minimap-up`; the stylesheet decides what they mean, and it is the only
+  thing that can see the whole layout. The minimap wins.
+- **The top bar needed almost nothing.** `ui/topbarMore.ts` has folded its
+  buttons into a More menu since section 73 and it measures overflow rather
+  than asking the width, so at 375px it already did the right thing: five
+  buttons fold, End Turn stays. Only the title and the research readout are
+  hidden, the widest two things on the bar, and the readout is the whole of
+  the Advances screen a tap away.
+- **The log keeps three lines** instead of 168 pixels, and lifts above
+  whichever sheet is up rather than being read through it.
+- **A modal is the screen.** 24px of backdrop each side of a 375px window is
+  13% of the width spent on margin; 6px now.
+
+**Why 640 and not the 560 or 720 already in the file.** Those two govern the
+insides of panels -- a city grid going single-column, an advisor row wrapping.
+This one governs the shell. A small desktop window gets the sheets too, which
+is right: the layout should follow the width it has rather than guess at the
+device.
+
+**Measured, not eyeballed**, at 375x812 and again at 768x1024: top bar 42px
+and fitting, sidebar sheet 375 wide at the foot of the screen, minimap sheet
+up at y=527 with the sidebar hidden behind it, log clear of both, button at
+the top right. At 768 the desktop layout is untouched -- sidebar back in its
+column at x=484, minimap in its corner, button gone, title back.
+
+### What the tests can and cannot say
+
+jsdom does no layout and applies no media queries, so the suite asserts the
+two halves it can: the **classes** the stylesheet reads, which is where the
+one-at-a-time rule actually lives, and that the **rules exist at all** -- a
+source assertion, for the same reason slice 1 asserted `touch-action`. These
+rules are invisible in every desktop run and nothing else in the suite would
+notice them going. Where the classes are honoured is a width question only a
+browser answers, and that is the measurement above.
+
 ### What is still not done
 
-- Layout: the bottom sheets, the top bar, the city panel on a narrow screen.
 - The keyboard-only controls, which a phone has no way to reach at all.
 - The eight prose `title`s that sit on buttons, which the tap path skips on
   purpose.
+- A city panel that is a full-screen modal on a phone rather than a card: it
+  fits, but it was not designed for the width.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 

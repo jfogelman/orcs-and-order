@@ -2721,6 +2721,16 @@ class App {
     el<HTMLButtonElement>('btn-mute').addEventListener('click', () =>
       openAudioMenu(() => this.refreshMuteButton()),
     );
+    // Section 182: on a phone the minimap is a sheet rather than a corner
+    // panel, and this is the one tap that brings it up. The button is hidden
+    // by CSS on anything wide enough to show the minimap where it has always
+    // been, so on a desktop this listener never fires.
+    el<HTMLButtonElement>('btn-minimap').addEventListener('click', () =>
+      this.showMinimapSheet(!el('game').classList.contains('minimap-up')),
+    );
+    // Tapping the small map is "take me there", and taking you there is the
+    // end of the errand: the sheet closes so you can see where you landed.
+    this.minimapCanvas.addEventListener('pointerup', () => this.showMinimapSheet(false));
     // Said from the stored preference at once, not on the first click. The page
     // ships reading "Sound: on", and this only ran when somebody touched something
     // -- so a player who had muted the game reloaded into a button claiming the
@@ -3336,6 +3346,19 @@ class App {
     box.scrollTop = box.scrollHeight;
   }
 
+  /**
+   * Section 182: raise or lower the minimap sheet, and nothing else with it.
+   *
+   * Jeremy's ruling is one sheet at a time. Rather than a controller that
+   * knows about every sheet there might be, the state is a single class on
+   * `#game` and the stylesheet decides what that means -- which keeps the
+   * one-at-a-time rule in the place that can see the whole layout, and keeps
+   * this method to the one fact it knows.
+   */
+  private showMinimapSheet(up: boolean): void {
+    el('game').classList.toggle('minimap-up', up);
+  }
+
   private refreshSidebar(): void {
     // Most unit actions land here rather than in refreshHud, and dealing with a
     // unit is exactly what changes how many are still waiting -- so this is also
@@ -3345,6 +3368,12 @@ class App {
     this.refreshEndTurn();
     const panel = el('selection');
     const unit = this.selected;
+    // Section 182: on a phone the sidebar is a bottom sheet, and a sheet
+    // reading "Nothing selected." is a sheet in the way. The classes say what
+    // is true -- something is selected, a sheet is up -- and the stylesheet
+    // decides what that looks like at each width.
+    el('sidebar').classList.toggle('empty', !unit);
+    el('game').classList.toggle('sheet-up', !!unit);
 
     if (unit) {
       const t = unitType(unit.type);

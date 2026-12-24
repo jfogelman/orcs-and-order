@@ -2557,3 +2557,155 @@ kbd {
   opacity: 0.62;
   font-style: italic;
 }
+
+/* ------------------------------------------------- section 182: the phone
+
+   Jeremy's ruling: **bottom sheets over the map**, one at a time -- not the
+   desktop columns squeezed, because a 390-point screen given a 274px side
+   panel and a 274px minimap is mostly furniture. So below 640px the map keeps
+   the whole viewport and everything else slides up over it.
+
+   640px rather than the 560 and 720 already in this file: those two govern
+   the insides of panels, this one governs the shell, and a window narrow
+   enough to want sheets is wider than one whose city grid has to go
+   single-column. A small laptop window gets the sheets too, which is correct
+   -- the layout should follow the width it has, not a guess at the device.
+
+   The top bar needs almost nothing: `ui/topbarMore.ts` has folded its buttons
+   into a More menu since section 73, and it measures overflow rather than
+   asking how wide the screen is, so it already does the right thing here. */
+@media (max-width: 640px) {
+  #topbar {
+    height: 42px;
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  /* The title is the one thing on the bar nobody needs mid-game, and it is
+     also the widest. The stats stay. */
+  .brand {
+    display: none;
+  }
+
+  /* The research readout is the next-widest and the only one with a home of
+     its own: it is the whole of the Advances screen, a tap away. */
+  .stat.wide {
+    display: none;
+  }
+
+  /* ------------------------------------------------------------- sheets */
+  #sidebar,
+  #minimap-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    border-radius: 10px 10px 0 0;
+    border: 2px solid var(--edge);
+    border-bottom: none;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55);
+    /* Clear of a home indicator on a notched phone, and of nothing at all on
+       a browser that has never heard of one. */
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    transition: transform 160ms ease-out;
+    z-index: 9;
+  }
+
+  /* A sheet closes by leaving, not by vanishing: the slide is what says it is
+     still there to be brought back. `transform` rather than `display` so it
+     animates, and `visibility` so a closed sheet cannot be tapped through. */
+  #sidebar.empty,
+  #game.minimap-up #sidebar,
+  #minimap-panel {
+    transform: translateY(100%);
+    visibility: hidden;
+  }
+
+  #game.minimap-up #minimap-panel {
+    transform: translateY(0);
+    visibility: visible;
+  }
+
+  #sidebar {
+    max-height: 46vh;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, var(--stone), var(--stone-lo));
+    overscroll-behavior: contain;
+  }
+
+  #sidebar.empty {
+    /* Belt and braces: an empty sheet that somehow stays on screen should at
+       least not eat taps meant for the map underneath it. */
+    pointer-events: none;
+  }
+
+  #minimap-panel {
+    width: auto;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #minimap-panel canvas {
+    width: 100%;
+    height: auto;
+  }
+
+  /* The log is still worth having and is no longer worth 168 pixels. Three
+     lines above the sheet, and the rest by scrolling. */
+  #logbox {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    max-height: 58px;
+    font-size: 11.5px;
+    z-index: 7;
+  }
+
+  /* A sheet sits over the log, so the log gets out from under it rather than
+     being read through it. Only while one is actually up: with nothing
+     selected the log has the foot of the screen to itself. */
+  #game.sheet-up #logbox,
+  #game.minimap-up #logbox {
+    bottom: calc(46vh + 6px);
+  }
+
+  /* The one tap that brings the whole map back, and only on the screens that
+     have no room for a docked minimap.
+
+     **Top right, not bottom right.** A thumb reaches the bottom corner more
+     easily and that is where it was first put -- on top of the selection
+     sheet, which is also anchored there. Chasing the sheet's height with a
+     custom property would have worked and would have meant the button that
+     opens a sheet moves whenever anything is selected. Out of the sheets'
+     half of the screen entirely is steadier. */
+  .map-fab {
+    display: inline-block;
+    position: fixed;
+    right: 10px;
+    top: 50px;
+    z-index: 11;
+    padding: 8px 14px;
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+
+  /* A modal on a phone is the screen, not a card floating in the middle of
+     it: 24px of backdrop on each side of a 375px window is 13% of the width
+     spent on margin. */
+  .modal-backdrop {
+    padding: 6px;
+  }
+
+  .modal {
+    max-width: 100vw;
+    max-height: 94vh;
+  }
+}
+
+/* No room for a sheet to slide out of: the button only exists where the
+   sheets do. */
+.map-fab {
+  display: none;
+}
