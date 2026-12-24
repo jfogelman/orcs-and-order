@@ -43,6 +43,27 @@ const titleOf = (match: RegExp): HTMLElement =>
   )!;
 
 beforeAll(async () => {
+  // Silenced before `main.ts` is imported, the way the other interface tests
+  // do it. The Enter and Space below reach the document, which is where the
+  // game waits for a first keypress to unlock its audio, and jsdom's
+  // `audio.play()` returns nothing to call `.then` on -- an unhandled
+  // rejection that passes every test and fails the run.
+  const store = new Map<string, string>([
+    ['orcs-and-order:audio', JSON.stringify({ muted: true, sfxVolume: 0, musicVolume: 0 })],
+  ]);
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+      key: (i: number) => [...store.keys()][i] ?? null,
+      get length() {
+        return store.size;
+      },
+    },
+  });
   await import('../../src/main');
 });
 
