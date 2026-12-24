@@ -4,7 +4,7 @@ import { DRAIN, SPLIT } from '../src/sim/abilities';
 import { CALM, DISORDER, MILITIA, POSTING, RESETTLE, RUIN, SETTLER, SUPPLY } from '../src/sim/city';
 import { FORTIFY_BONUS_REF, XP } from '../src/sim/combat';
 import { DIFFICULTIES } from '../src/sim/difficulty';
-import { NAVAL } from '../src/ai/naval';
+import { NAVAL, NAVAL_TRACE } from '../src/ai/naval';
 import { INTIMIDATE, LEGION, RAIDER_TIERS } from '../src/sim/wilds';
 import {
   PAIR_TRACE,
@@ -556,6 +556,21 @@ export interface Outcome {
    */
   spyHeld: number;
   /**
+   * Section 220: where a loaded carrier decided to go, counted in **both**
+   * arms.
+   *
+   * `invasionPicks` is the denominator. `invasionSofter` is the dose -- the
+   * share of those picks that weighing the garrison actually moved, which is
+   * zero on any arm leaving `NAVAL.softTarget` at 0 and is what a result
+   * should be terciled against rather than taken whole. `invasionAtPeace` is
+   * not about the lever at all: it counts picks landing on a side we are not
+   * at war with, which `invasionTarget` has never checked.
+   */
+  invasionPicks: number;
+  invasionSofter: number;
+  invasionAtPeace: number;
+  invasionSkipped: number;
+  /**
    * Spy units alive at the end, per side.
    *
    * The one column that can say an agent *died* of being found. Section 201
@@ -692,6 +707,10 @@ const spyCounts = () => ({
   spyWrecked: SPY_TRACE.wrecked,
   spyLost: SPY_TRACE.caught + SPY_TRACE.lostAtWorks,
   spyHeld: SPY_TRACE.strandedHeld,
+  invasionPicks: NAVAL_TRACE.invasionPicks,
+  invasionSofter: NAVAL_TRACE.invasionSofter,
+  invasionAtPeace: NAVAL_TRACE.invasionAtPeace,
+  invasionSkipped: NAVAL_TRACE.invasionSkipped,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1264,6 +1283,10 @@ export interface Summary {
   spyWrecked: number;
   spyLost: number;
   spyHeld: number;
+  invasionPicks: number;
+  invasionSofter: number;
+  invasionAtPeace: number;
+  invasionSkipped: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1429,6 +1452,10 @@ export function summarise(results: ArmResult[]): Summary[] {
     spyWrecked: mean(r.outcomes.map((o) => o.spyWrecked)),
     spyLost: mean(r.outcomes.map((o) => o.spyLost)),
     spyHeld: mean(r.outcomes.map((o) => o.spyHeld)),
+    invasionPicks: mean(r.outcomes.map((o) => o.invasionPicks)),
+    invasionSofter: mean(r.outcomes.map((o) => o.invasionSofter)),
+    invasionAtPeace: mean(r.outcomes.map((o) => o.invasionAtPeace)),
+    invasionSkipped: mean(r.outcomes.map((o) => o.invasionSkipped)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1590,6 +1617,33 @@ export function report(results: ArmResult[]): string {
       pad(r.spyHeld.toFixed(1), 7),
   );
 
+  /**
+   * Section 220: where the boats went, printed only on runs that sail.
+   *
+   * `softer` over `picks` is the **dose**, and the reason this is a table
+   * rather than three more columns on a row already 180 characters wide: a
+   * result on an arm whose lever moved one pick in forty is a result about
+   * something else. `peace` is a reading on the game as it stands and is
+   * expected to be non-zero on the control arm too.
+   */
+  const seaHead =
+    `${'invasion'.padEnd(18)}${'set'.padEnd(10)}${pad('picks', 9)}${pad('softer', 9)}` +
+    `${pad('soft%', 8)}${pad('skipped', 9)}${pad('peace', 8)}${pad('peace%', 8)}`;
+  const share = (part: number, whole: number) => (whole > 0 ? `${((100 * part) / whole).toFixed(1)}%` : '-');
+  const seaBody = rows
+    .filter((r) => r.invasionPicks > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.invasionPicks.toFixed(1), 9) +
+        pad(r.invasionSofter.toFixed(1), 9) +
+        pad(share(r.invasionSofter, r.invasionPicks), 8) +
+        pad(r.invasionSkipped.toFixed(1), 9) +
+        pad(r.invasionAtPeace.toFixed(1), 8) +
+        pad(share(r.invasionAtPeace, r.invasionPicks), 8),
+    );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1653,6 +1707,8 @@ export function report(results: ArmResult[]): string {
     '-'.repeat(spyHead.length),
     ...spyBody,
     '',
+    // Nothing sailed on a continent run, and an empty table is a question.
+    ...(seaBody.length > 0 ? [seaHead, '-'.repeat(seaHead.length), ...seaBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -1745,6 +1801,10 @@ export function rawRows(results: ArmResult[]): string {
     // and the per-side one `aGone`; these two must not nearly-rhyme.
     ['spyLost', (o) => o.spyLost],
     ['spyHeld', (o) => o.spyHeld],
+    ['invasionPicks', (o) => o.invasionPicks],
+    ['invasionSofter', (o) => o.invasionSofter],
+    ['invasionAtPeace', (o) => o.invasionAtPeace],
+    ['invasionSkipped', (o) => o.invasionSkipped],
   ];
   const cols = [
     'arm',

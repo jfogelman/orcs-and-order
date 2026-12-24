@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
-import { estimate, rawRows, report, runSweep, seedSet } from './sweep';
-import { SPY } from '../src/sim/spying';
+import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
+import { NAVAL } from '../src/ai/naval';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1380,11 +1380,66 @@ const buildArms = (): Arm[] => {
    * a single changed build decision reshapes 250 turns. Note also that ~50
    * paired tests buy ~2.5 false positives at p<0.05 before anything is caused.
    */
-  const stranded = process.env.SWEEP_STRANDED;
+  /**
+   * ## Section 220: the archipelago war, piece one
+   *
+   * Section 118 measured islands twice and wrote the same sentence both
+   * times -- two conquests in 108 games, the Portal or the Object decides
+   * about 95% of them -- then named three pieces an invasion AI would need.
+   * This is the one that needs no new rule: `invasionTarget` took the nearest
+   * known enemy town and nothing else, so a carrier carrying three soldiers
+   * sailed at whatever was closest, which on an archipelago is routinely the
+   * strongest town on the facing coast. `nearestEnemyTarget` has weighed the
+   * same question on land since section 136.
+   *
+   * **Both arms are archipelago.** The continent is not the question and an
+   * arm of it would buy nothing but noise; section 114 and section 118 both
+   * measured the continent untouched by naval work.
+   *
+   * **The read is pre-registered**: conquest endings, confirmed only if
+   * `captures` or `townsLost` moves with them. A swing in one column at this
+   * sample size is chance. The `invasion` table carries the dose --
+   * `softer/picks`, the share of voyages the weighting actually redirected --
+   * and a result on an arm that moved one pick in forty is a result about
+   * something else.
+   *
+   * `SWEEP_SOFT` overrides the weight: 1 is the land AI's own `HARD_TARGET`,
+   * above that is this game caring more about a garrison at sea than on land,
+   * which wants its own argument.
+   */
+  const soft = Number(process.env.SWEEP_SOFT ?? 1);
+  if (process.env.SWEEP_SOFT) {
+    return [
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+      research(`soft targets ${soft}`, () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.softTarget = soft;
+      }),
+    ];
+  }
+
+  /**
+   * ### Slice 2, and the arms are the other way round
+   *
+   * The hostility gate **ships on**: it is a defect rather than a tuning
+   * question, since the land AI has refused a town at peace since section
+   * 116 and the sea was carrying soldiers to one in two picks in five. So
+   * `control()` has it on, the control arm is the fixed game, and the second
+   * arm puts the old behaviour back to price it.
+   *
+   * Read `peace%` as the canary: it must be **0.0% on the control arm and
+   * non-zero on `friends are targets`**, or the gate is not reaching the
+   * thing slice 1 counted.
+   */
   return [
-    research('control', () => {}),
-    research(stranded === undefined ? 'stranded rule off' : `stranded wants ${stranded}`, () => {
-      SPY.strandedWants = stranded === undefined ? undefined : Number(stranded);
+    research('archipelago', () => {
+      NEW_GAME.world = 'archipelago';
+    }),
+    research('friends are targets', () => {
+      NEW_GAME.world = 'archipelago';
+      NAVAL.onlyAtWar = false;
     }),
   ];
 };

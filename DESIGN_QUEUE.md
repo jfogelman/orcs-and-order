@@ -23985,3 +23985,164 @@ player does, sees or can act on changes, and the Orcpedia describes the game
 rather than how the other side decides what to put in its yards. The rule that
 a feature ships with its entry is about player-facing rules; this is the same
 exemption 206 and 210 took.
+
+
+## 220. The archipelago war, piece one: a carrier that looks before it lands
+
+Jeremy, 2026-12-24, after v0.14.0: *"then start on the archipelago war."*
+
+Section 118 measured islands twice and wrote the same sentence both times --
+**two conquests in 108 games**, and the Portal or the Object decides about 95%
+of them -- then named three pieces a real invasion AI would need: warships
+that soften a garrison before a landing, carriers that pick weakly-held towns
+rather than the nearest, and several carriers arriving together.
+
+His rulings for this section:
+
+- **Weakly-held targets first.** The one piece that needs no new rule.
+- **Bombardment, when it is built, is a real rule**: a player button and an
+  Orcpedia entry, not an AI-only coordination step. It was in the original
+  ships design and `bombard` appears nowhere in `src/`.
+- **The read is pre-registered**: conquest endings on the archipelago, with
+  `captures` or `townsLost` required to move with them.
+
+### What was wrong
+
+`invasionTarget` sorted the known enemy towns by distance and took the first.
+`nearestEnemyTarget` has weighed what is standing in a town since section 136
+-- 0 for open, 1 for held, and **half for no idea**, because assuming anything
+else is the AI seeing through fog, with a spy's report standing in for sight.
+The sea never asked. A carrier with three soldiers aboard sailed at whatever
+was nearest, which on an archipelago is routinely the strongest town on the
+facing coast.
+
+### The reading is one function now
+
+`src/ai/hardness.ts`, a **leaf module**: `ai.ts` imports `naval.ts`, so a
+scorer exported from `ai.ts` and used by the sea would close the ring -- the
+same shape as the circular import that killed twenty test files in the unrest
+work. Nothing in `hardness.ts` imports anything from `ai/`.
+
+The move out of `ai.ts` is a pure refactor and is **proven** so: the fixture
+replays regenerate rather than compare, and `git diff fixtures/` is empty
+after it.
+
+### The lever, and why it is off
+
+`NAVAL.softTarget` multiplies the land AI's own `HARD_TARGET` of 0.6, and
+ships at **0**, which is the game as it stands. At 1 the worst town in the
+game costs 1.6 walks and the best costs 1, so the weighting can reverse a
+pick between towns of comparable distance and cannot send a fleet twice as
+far. Section 118 named this piece; naming is not measuring.
+
+### What the smoke run already says
+
+Twelve games, `SWEEP_PER_BASE=1`, which is plumbing and not a result:
+
+| arm | set | picks | softer | soft% | peace | peace% |
+| --- | --- | --- | --- | --- | --- | --- |
+| archipelago | tuned | 21.0 | 0.0 | 0.0% | 0.0 | 0.0% |
+| archipelago | held-out | 67.7 | 0.0 | 0.0% | 26.7 | **39.4%** |
+| soft targets 1 | tuned | 24.0 | 3.0 | **12.5%** | 0.0 | 0.0% |
+| soft targets 1 | held-out | 69.7 | 3.0 | **4.3%** | 28.3 | **40.7%** |
+
+Two things, and the second is the bigger one.
+
+**The dose is small.** The weighting redirected one voyage in eight on one
+set and one in twenty-three on the other. Section 204 found a lever whose
+consequence was lethal and whose reach was one agent in twenty, and section
+207's index skipped 98.9% of the comparisons it was built to skip and
+measured nothing. A full run at this dose is likely to buy a null, and the
+honest options before paying for one are a heavier weight (`SWEEP_SOFT=2`)
+or a different piece.
+
+**Two in five invasion targets belong to a side we are not at war with.**
+`invasionTarget` has never asked `hostile`; `nearestEnemyTarget` has since
+section 116. The soldiers are landed and then do not attack, because the land
+AI *does* ask. This is counted and not fixed -- a fix inside this arm would
+be a second cause in the same measurement -- but it is a candidate for the
+next slice that costs nothing to believe, because it is an existence count
+rather than an effect.
+
+### What a full run costs
+
+Quoted from the harness: **216 games, about 65 minutes (39-84)** for two arms
+on both seed sets, or **108 games, about 32 minutes (19-42)** at nine a base.
+Not run; it waits on which arm is worth paying for.
+
+### Slice 2: a friend is not a target
+
+Jeremy, on slice 1's smoke: *"fix the hostility check as slice two."*
+
+`invasionTarget` filtered out your own towns and the wilds' and asked nothing
+else. `nearestEnemyTarget` has refused a town belonging to a side at peace
+with you **since section 116**. So a carrier would load three soldiers, sail
+them across the map to somebody we had signed with, and put them ashore --
+where they would decline to attack, because the land AI *does* ask. Slice 1
+counted it at **two in five picks** on the held-out seed set.
+
+`NAVAL.onlyAtWar` ships **on**, which is not how a lever usually arrives
+here. This is a defect and not a tuning question: the voyage was already
+incoherent with a rule the land side has followed for a hundred sections. The
+lever exists so an arm can put the old behaviour back and price it.
+
+**No war on anybody we can reach is a reason to stay home**, not a reason to
+sail at a friend, so the no-target path in `actCarrier` is the right one and
+the function returns null.
+
+### What it moved, and how that was attributed
+
+Two of the ten replay fixtures diverge: `about-to-end-on-points` and
+`deadline-in-thirty`. That is a real behaviour change and the oracle is
+regenerated for it -- but a whole-game diff names no culprit, so it was
+attributed rather than assumed:
+
+| gate | fixtures that move |
+| --- | --- |
+| `onlyAtWar: false` | none |
+| `onlyAtWar: true` | those two, and no others |
+
+A carrier that stops sailing at a friend spends its turn elsewhere, and from
+there the two games take a different path.
+
+### The arms are the other way round
+
+Because the gate ships on, `control()` holds the **fixed** game and the
+second arm, `friends are targets`, restores the old behaviour. `peace%` is
+the canary: **0.0% on the control arm and non-zero on the other**, or the
+gate is not reaching what slice 1 counted. `skipped` is the dose -- towns
+struck off a pick for being at peace.
+
+Not run. Slice 1's figures stand as the only measurement, and they are twelve
+games of plumbing.
+
+### The smoke, and the thing it says about paying for a run
+
+Twelve games, 5.4 minutes. The canary passed:
+
+| arm | set | picks | skipped | peace% |
+| --- | --- | --- | --- | --- |
+| archipelago (the fix) | tuned | 21.0 | 4.0 | 0.0% |
+| archipelago (the fix) | held-out | 44.0 | 116.3 | 0.0% |
+| friends are targets | tuned | 21.0 | 4.0 | 0.0% |
+| friends are targets | held-out | 67.7 | 65.0 | **39.4%** |
+
+The gate reaches exactly what slice 1 counted, and strikes off 116 town
+considerations a game on the held-out set.
+
+**But on the tuned set the two arms are the same game.** 247 turns, 400
+fights, 19.7 captures, 87 road tiles and the same endings on both -- those
+seeds sign no peace with anybody reachable, so the gate never fires and the
+two arms replay identically. That is the outcome version of the trap the
+sweep's identity guard was built for: the guard compares *settings*, and here
+the settings differ while the games do not.
+
+So a two-set run spends half its budget on a duplicate arm and the whole
+measurement rests on held-out. Before paying for 216 games, the choice is a
+seed base that signs peace, accepting one working set, or not measuring a
+defect fix at all.
+
+### No Orcpedia entry
+
+Which town the other side's boats sail at is not a rule the player can read or
+act on. Same exemption as 206, 210 and 212.
