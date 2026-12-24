@@ -18111,13 +18111,13 @@ things in it were invisible at 375x812 in a desktop browser, which is the
 lesson of the slice: an emulated viewport is the right instrument for layout
 and a poor one for everything else.
 
-**1. An empty box above the side's name, since section 73.** `.topbar-menu`
-sets `display: flex`, and the closed menu carries the `hidden` attribute --
-an author rule against a UA rule, so the author rule wins and the **closed**
-menu has been painted all along: an empty bordered box, 170 by 16, in the
-top-left corner. On a desktop it sits over the title, dark on dark, and
-nobody has seen it in months. On a phone the title is hidden and the box is
-alone. One line: `.topbar-menu[hidden] { display: none; }`.
+**1. An empty box above the side's name.** `.topbar-menu` sets
+`display: flex`, and the closed menu carries the `hidden` attribute -- an
+author rule against a UA rule, so the author rule wins and the **closed**
+menu is painted: an empty bordered box, 170 by 16, in the top-left corner.
+On a desktop it lands on the title, dark on dark. On a phone the title is
+hidden and the box is alone. One line:
+`.topbar-menu[hidden] { display: none; }`.
 
 **2. The log, cut through the middle of its first line.** The box pins itself
 to the newest entry, so the moment there is more news than room the oldest

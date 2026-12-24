@@ -343,9 +343,9 @@ describe('section 182: what the phone showed that the emulator did not', () => {
 
   it('does not paint the More menu while it is closed', () => {
     // `hidden` is an attribute and `.topbar-menu { display: flex }` is an
-    // author rule, so the rule won and an empty bordered box has sat in the
-    // top-left corner since section 73 -- invisible on a dark desktop, and
-    // the first thing Jeremy saw on a phone.
+    // author rule, so the rule wins and an empty bordered box is painted in
+    // the top-left corner -- invisible on a dark desktop, and the first
+    // thing Jeremy saw on a phone.
     const menu = document.querySelector<HTMLElement>('.topbar-menu');
     expect(menu, 'the menu exists from the start, open or not').toBeTruthy();
     expect(menu!.hidden, 'and starts closed').toBe(true);

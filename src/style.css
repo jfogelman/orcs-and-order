@@ -2034,10 +2034,10 @@ kbd {
 }
 
 /* `hidden` is an attribute and `display: flex` above is an author rule, so
-   the rule won and the closed menu has been painted since section 73: an
-   empty bordered box, 170 by 16, in the top-left corner over the title.
-   Dark on dark on a desktop, and nobody saw it until Jeremy looked at the
-   game on a phone, where the title is hidden and the box sits on its own. */
+   the rule wins and the closed menu is painted: an empty bordered box, 170
+   by 16, in the top-left corner over the title. Dark on dark on a desktop,
+   and plain to see on a phone, where the title is hidden and the box sits on
+   its own. */
 .topbar-menu[hidden] {
   display: none;
 }
