@@ -250,6 +250,17 @@ button.small {
   z-index: 8;
 }
 
+/* A line cut in half at the top reads as a broken panel rather than as a
+   scrolled one -- which is what Jeremy saw on a phone, because the log pins
+   itself to the newest line and anything older is half off the top. The fade
+   says "there is more above" in the only place that can say it. Only while
+   it really is scrolled: a permanent fade on the first line would be a
+   decoration pretending to be information. */
+#logbox.scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+}
+
 #logbox .entry {
   padding: 1px 0;
   border-bottom: 1px solid rgba(107, 85, 55, 0.2);
@@ -2022,6 +2033,15 @@ kbd {
   box-shadow: var(--panel-shadow);
 }
 
+/* `hidden` is an attribute and `display: flex` above is an author rule, so
+   the rule won and the closed menu has been painted since section 73: an
+   empty bordered box, 170 by 16, in the top-left corner over the title.
+   Dark on dark on a desktop, and nobody saw it until Jeremy looked at the
+   game on a phone, where the title is hidden and the box sits on its own. */
+.topbar-menu[hidden] {
+  display: none;
+}
+
 .topbar-menu button {
   display: flex;
   justify-content: space-between;
@@ -2644,6 +2664,54 @@ kbd {
     display: none;
   }
 
+  /* The side's name is the widest thing left and the least urgent: at 390px
+     "The Bleeding Skull Horde" was 166 of them. It ellipses, and a tap reads
+     it in full, which is what the overflow tip is for. */
+  #stat-civ {
+    max-width: 34vw;
+    /* A floor, not nothing. Allowed to shrink to zero it collapsed to
+       "Th...", which is not a side's name -- and the bar would rather fold
+       a button than leave the player unable to tell who they are. */
+    min-width: 96px;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* End Turn ran off the right-hand edge -- the one button that must never
+     fold, invisible. An arrow instead of the words, with the words left in
+     the DOM at no size so a screen reader still reads "End Turn".
+
+     **Except when it is warning you.** Armed, the button says "3 waiting --
+     End anyway", and that sentence is the whole point of the warning press.
+     A glyph cannot say it, so when it is armed the words come back. */
+  #btn-endturn {
+    font-size: 0;
+    padding: 6px 11px;
+  }
+
+  #btn-endturn::after {
+    content: '\25B6';
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  #btn-endturn.armed {
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+
+  #btn-endturn.armed::after {
+    content: none;
+  }
+
+  /* With the newest line pinned to the bottom, 58px showed two and a half of
+     them. Five fit now, and the folded sheet below is short enough to spare
+     the room. */
+  #logbox {
+    max-height: 84px;
+  }
+
   /* ------------------------------------------- the sheet, folded away
 
      Jeremy: *"hide most of the info on the selected unit but allow a quick
@@ -2853,6 +2921,35 @@ kbd {
      spent on margin. */
   .modal-backdrop {
     padding: 6px;
+  }
+
+  /* ------------------------------------------ the city panel, section 182
+
+     At 390px wide the panel is 1,709 pixels of content in a 738-pixel pane,
+     and *Building: Goblin (5 turns)* -- the thing you opened the town to
+     see -- was 1,207 of them down, below the land, the garrison, the palace
+     and the standing structures. On a desktop those two are side by side and
+     the order means nothing. Stacked, order is everything.
+
+     The columns already exist and already stack at 760px, so this is one
+     line: what the town is making goes first. The state of the place is
+     still there, one scroll down, in the order it has always been.
+
+     `order` moves the box and not the document, so a screen reader and the
+     Tab key still go through the state first. That is the known cost of
+     doing this in the stylesheet, and it is worth paying here: the phone
+     layout has no Tab key, and moving the markup would reorder the desktop
+     too, where side-by-side columns have no order to get wrong. */
+  .city-grid > div:last-child {
+    order: -1;
+  }
+
+  /* 23 pixels is half a fingertip. These six sit in a row of their own and
+     are the most consequential buttons in the panel -- buying a unit outright
+     and handing the town's choices to an advisor. */
+  .modal .small.rush,
+  .auto-build .small {
+    min-height: 32px;
   }
 
   .modal {

@@ -328,3 +328,92 @@ describe('section 182: the four that were a key and nothing else', () => {
     expect(block, 'and the small map gives up room for it').toMatch(/max-height: 24vh/);
   });
 });
+
+describe('section 182: what the phone showed that the emulator did not', () => {
+  beforeEach(() => {
+    app.adopt(board());
+    app.select(null);
+    game().classList.remove('minimap-up');
+  });
+
+  afterEach(() => {
+    document.getElementById('modal-root')!.innerHTML = '';
+    game().classList.remove('minimap-up');
+  });
+
+  it('does not paint the More menu while it is closed', () => {
+    // `hidden` is an attribute and `.topbar-menu { display: flex }` is an
+    // author rule, so the rule won and an empty bordered box has sat in the
+    // top-left corner since section 73 -- invisible on a dark desktop, and
+    // the first thing Jeremy saw on a phone.
+    const menu = document.querySelector<HTMLElement>('.topbar-menu');
+    expect(menu, 'the menu exists from the start, open or not').toBeTruthy();
+    expect(menu!.hidden, 'and starts closed').toBe(true);
+    expect(css(), 'so the stylesheet has to honour that').toMatch(
+      /\.topbar-menu\[hidden\] \{\s*\n\s*display: none;/,
+    );
+  });
+
+  it('says when the log has news above what it is showing', () => {
+    const box = document.getElementById('logbox')!;
+    box.classList.remove('scrolled');
+    // jsdom lays nothing out, so `scrollTop` is a constant 0 unless it is
+    // told otherwise. What is under test is the rule, not the geometry.
+    //
+    // **Put back afterwards, and writable while it stands in.** A read-only
+    // stand-in threw the moment anything in the app pinned the log to its
+    // newest line, and every later test in this file failed somewhere else
+    // -- which is the trap `ui-tests-leak-between-tests` is about, walked
+    // into while writing a test for a bug found on a phone.
+    let faked = 42;
+    Object.defineProperty(box, 'scrollTop', {
+      configurable: true,
+      get: () => faked,
+      set: (v: number) => void (faked = v),
+    });
+    try {
+      box.dispatchEvent(new Event('scroll'));
+      expect(box.classList.contains('scrolled')).toBe(true);
+
+      faked = 0;
+      box.dispatchEvent(new Event('scroll'));
+      expect(box.classList.contains('scrolled'), 'and stops saying it').toBe(false);
+    } finally {
+      delete (box as unknown as Record<string, unknown>).scrollTop;
+    }
+  });
+
+  it('fades the top edge only while there is something above it', () => {
+    expect(css()).toMatch(/#logbox\.scrolled \{[\s\S]*?mask-image/);
+    expect(css(), 'Safari wants the prefix as well').toMatch(/-webkit-mask-image/);
+  });
+
+  it('turns End Turn into an arrow, and back into words when it warns', () => {
+    const block = phoneBlock();
+    expect(block).toMatch(/#btn-endturn \{\s*\n\s*font-size: 0;/);
+    expect(block, 'the arrow is drawn, the words stay in the DOM').toMatch(
+      /#btn-endturn::after \{\s*\n\s*content: '\\25B6'/,
+    );
+    // Armed it reads "3 waiting -- End anyway", and that sentence is the
+    // whole point of the warning press. A glyph cannot say it.
+    expect(block).toMatch(/#btn-endturn\.armed \{\s*\n\s*font-size: 11\.5px/);
+    expect(block).toMatch(/#btn-endturn\.armed::after \{\s*\n\s*content: none/);
+  });
+
+  it('leaves the side its name, rather than shrinking it to nothing', () => {
+    // Allowed to shrink freely it collapsed to "Th...". The floor makes the
+    // bar fold a button instead.
+    expect(phoneBlock()).toMatch(/#stat-civ \{[\s\S]*?min-width: 96px/);
+  });
+
+  it('opens a town on what the town is making', () => {
+    // 1,709 pixels of panel in a 738-pixel pane, with "Building: Goblin"
+    // 1,207 of them down. The columns already stack; this just puts the
+    // right one first.
+    expect(phoneBlock()).toMatch(/\.city-grid > div:last-child \{\s*\n\s*order: -1;/);
+  });
+
+  it('gives the town\u2019s smallest buttons a fingertip', () => {
+    expect(phoneBlock()).toMatch(/\.auto-build \.small \{\s*\n\s*min-height: 32px/);
+  });
+});
