@@ -228,3 +228,24 @@ export function confirmAction(options: {
     },
   });
 }
+
+/**
+ * Section 182: the tip a finger can reach, where the words sit on a button.
+ *
+ * `overflowTips` deliberately shows nothing when a **button** is tapped: a tap
+ * on one already does something, and a pop-up over the panel the tap just
+ * changed is worse than no pop-up. That left a handful of buttons whose
+ * `title` says what the label cannot -- what the order risks, what it costs,
+ * what the thing it builds is for -- readable with a mouse and unreadable
+ * with a finger.
+ *
+ * This is the way in: a dot beside the button, which is not a button, so the
+ * tap path shows it like any other declared tip.
+ *
+ * **It carries no words of its own.** `data-help` means "my text is the title
+ * of the thing before me", so there is never a second copy of the sentence to
+ * drift from the first -- the same reason section 73 made one table serve the
+ * key handler and the Orcpedia both.
+ */
+export const HELP_DOT =
+  '<span class="help" data-help tabindex="0" role="note" aria-label="What this does">i</span>';
