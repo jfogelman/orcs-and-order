@@ -17990,6 +17990,66 @@ up at y=527 with the sidebar hidden behind it, log clear of both, button at
 the top right. At 768 the desktop layout is untouched -- sidebar back in its
 column at x=484, minimap in its corner, button gone, title back.
 
+### Slice 4: the sheet, folded away — DONE
+
+Jeremy, on seeing slice 3: *"I'm wondering if it makes sense to hide most of
+the info on the selected unit but allow a quick expand to see the full set,
+with something to indicate too far away (consistent) and we already have
+health bars. Otherwise it can be hard to see the map."*
+
+He was right about the indicator already existing, and it was closer than
+either of us said: `mapRenderer` has drawn a gold `!` on any out-of-supply
+unit of yours, and a red cross on a disarmed one, since long before this
+section. The panel was answering with **five lines of red prose** saying the
+same thing in words. Now the folded header shows the same glyph and the words
+live in the tip behind it -- which a finger can open, because slice 1 gave
+the tips a tap path.
+
+**Folded** (the default): the name, what is left to move, a pill for each
+thing that is wrong, and every button. **Expanded**: everything, as before.
+
+| | folded | expanded |
+| --- | --- | --- |
+| sheet height, a peon on 375x812 | **174px** | 333px |
+| map band between bar and log | **~540px** | ~356px |
+| stat rows | 0 | 4 |
+
+**What is hidden is what does not change.** Attack and defence belong to the
+unit *type* -- they are the same for every peon anyone will ever select.
+Health is already a bar over the unit's head. The blurb is the Orcpedia's,
+one tap away on the name. What is kept is what the unit has left to spend,
+what is wrong with it, what it is in the middle of, and the buttons.
+
+**The chips stay.** "marching to (31, 18)", "laying a road &middot; 2 turns
+left" -- the unit's orders are the one thing in the body that changes while
+you are looking at it. Cargo rows stay too: they carry the Ashore button, and
+hiding a button was never the idea.
+
+**Jeremy's three rulings**, all as recommended: the buttons stay out (an
+order should not cost two taps, which is most of what slice 2 was for); the
+fold is a **preference**, remembered until changed, so a player comparing
+units does not ask twice (session only, not saved to disk); and it is
+**phone-only** -- the desktop sidebar has a column to itself and nothing to
+gain by hiding half of itself.
+
+**`--sheet-h`, and where it is not used.** The sheets have a cap -- 46vh, or
+34vh folded -- and almost never reach it: measured, a folded peon's sheet is
+174px against a 276px cap, so a log positioned off the cap floated a hundred
+pixels clear of the thing it was meant to sit on. The app measures the sheet
+and hands the number over. It is deliberately **not** used for the Map
+button, which is an opener: a button that moves whenever something is
+selected is harder to find than one that never moves.
+
+**Known, and left:** with nothing selected the sheet carries the tile readout
+and the city list, and on a phone it is down, so that list is reachable only
+through Report. A thin always-there bar would fix it and would also undo the
+point of the slice, so it waits for somebody to miss it.
+
+Verified at 375x812: folded 174px with no stat rows and seven buttons, the
+log 6px above it; expanded 333px with four rows and the blurb, the log
+tracking it; the fold surviving the next selection. At 1024px the panel is
+back in its column at x=740 with the header gone and every row showing.
+
 ### What the tests can and cannot say
 
 jsdom does no layout and applies no media queries, so the suite asserts the

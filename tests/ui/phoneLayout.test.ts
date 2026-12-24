@@ -170,9 +170,89 @@ describe('section 182: which sheet is up', () => {
     const unit = spawnUnit(app.state, app.viewerId, 'footman', 8, 8);
     app.select(unit);
     (document.getElementById('btn-minimap') as HTMLButtonElement).click();
-    expect(game().className.split(/\s+/).sort()).toEqual(['minimap-up', 'sheet-up']);
+    expect(game().classList.contains('sheet-up')).toBe(true);
+    expect(game().classList.contains('minimap-up')).toBe(true);
     expect(phoneBlock(), 'and that the stylesheet settles it in the minimap\u2019s favour').toMatch(
       /#game\.minimap-up #sidebar/,
+    );
+  });
+});
+
+describe('section 182: the folded selection sheet', () => {
+  beforeEach(() => {
+    app.adopt(board());
+    app.select(null);
+    game().classList.remove('minimap-up');
+  });
+
+  afterEach(() => {
+    document.getElementById('modal-root')!.innerHTML = '';
+    game().classList.remove('minimap-up');
+    // The fold is a preference and outlives a selection on purpose, so it
+    // has to be put back or it outlives the test too.
+    if (!game().classList.contains('compact')) {
+      (document.querySelector('.panel-expand') as HTMLButtonElement | null)?.click();
+    }
+  });
+
+  /** Far from every town, so the supply rule has something to say. */
+  function stranded(): Unit {
+    const unit = spawnUnit(app.state, app.viewerId, 'footman', 20, 2);
+    app.select(unit);
+    return unit;
+  }
+
+  it('says what is left to spend, and what is wrong, and nothing else', () => {
+    stranded();
+    const brief = document.querySelector('.panel-brief')!;
+    expect(brief, 'the folded header exists').toBeTruthy();
+    expect(brief.querySelector('.brief-moves')!.textContent).toMatch(/\d+ \/ \d+/);
+    const warn = brief.querySelector('.cond.warn')!;
+    expect(warn.textContent).toContain('Out of supply');
+  });
+
+  it('marks it the way the map marks it, and leaves the sentence to the tip', () => {
+    // mapRenderer draws a gold ! on the tile for this. The sheet used to
+    // answer with a line of red prose saying the same thing; now it shows the
+    // same glyph and keeps the words behind a tip a finger can open.
+    stranded();
+    const warn = document.querySelector('.cond.warn')!;
+    expect(warn.querySelector('.cond-mark')!.textContent).toBe('!');
+    expect(warn.getAttribute('title')).toMatch(/cannot heal/);
+  });
+
+  it('folds and unfolds, and remembers which across the next unit', () => {
+    stranded();
+    expect(game().classList.contains('compact'), 'folded to start with').toBe(true);
+
+    (document.querySelector('.panel-expand') as HTMLButtonElement).click();
+    expect(game().classList.contains('compact')).toBe(false);
+    expect(document.querySelector('.panel-expand')!.textContent).toContain('Less');
+
+    app.select(spawnUnit(app.state, app.viewerId, 'footman', 9, 9));
+    expect(game().classList.contains('compact'), 'a preference, not a peek').toBe(false);
+
+    (document.querySelector('.panel-expand') as HTMLButtonElement).click();
+    expect(game().classList.contains('compact')).toBe(true);
+  });
+
+  it('hands the stylesheet the height the sheet actually is', () => {
+    // The caps are 46vh and 34vh and a folded sheet rarely reaches either --
+    // measured in a browser, 174px against a 276px cap. jsdom does no layout,
+    // so what is asserted here is that the number is handed over at all.
+    stranded();
+    expect(game().style.getPropertyValue('--sheet-h')).toMatch(/px$/);
+  });
+
+  it('hides what does not change, and not one button', () => {
+    const block = phoneBlock();
+    expect(block).toMatch(/#game\.compact #sidebar \.panel-body \.stat-row:not\(\.cargo-row\)/);
+    expect(block, 'the cargo rows carry the Ashore button').toMatch(/:not\(\.cargo-row\)/);
+    expect(block, 'and the chips say what the unit is in the middle of').not.toMatch(
+      /#game\.compact[^\n]*\.chip/,
+    );
+    expect(css(), 'neither exists on a screen with a column to spare').toMatch(
+      /\.panel-brief,\s*\n\.panel-expand \{\s*\n\s*display: none;/,
     );
   });
 });

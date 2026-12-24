@@ -2558,6 +2558,51 @@ kbd {
   font-style: italic;
 }
 
+/* The folded selection sheet's header: a line of what is left to spend and
+   what is wrong, in place of the stat rows. Both of these exist only where
+   the sheet does -- on a wide screen the panel has a column of its own and
+   nothing to gain by hiding half of itself. */
+.panel-brief,
+.panel-expand {
+  display: none;
+}
+
+.cond {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* The same glyphs the map draws on the tile: a gold ! for a unit out of
+   supply, a red cross for one that cannot fight properly. Repeating the mark
+   rather than the sentence is the whole point -- the sentence is in the tip,
+   and a finger can open a tip since slice 1. */
+.cond-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(20, 16, 12, 0.85);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.cond.warn .cond-mark {
+  color: #e8b23c;
+}
+
+.cond.bad .cond-mark {
+  color: #e0603c;
+}
+
 /* ------------------------------------------------- section 182: the phone
 
    Jeremy's ruling: **bottom sheets over the map**, one at a time -- not the
@@ -2591,6 +2636,62 @@ kbd {
      its own: it is the whole of the Advances screen, a tap away. */
   .stat.wide {
     display: none;
+  }
+
+  /* ------------------------------------------- the sheet, folded away
+
+     Jeremy: *"hide most of the info on the selected unit but allow a quick
+     expand to see the full set."* What is hidden is what does not change --
+     attack and defence belong to the unit type, health is a bar on the map,
+     the blurb is the Orcpedia's. What is kept is what is left to spend, what
+     is wrong, what the unit is in the middle of, and every button. */
+  .panel-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .panel-name {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Only while folded. Expanded, the rows say all of this in words, and a
+     summary of what is directly beneath it is just a taller panel. */
+  #game:not(.compact) .panel-brief {
+    display: none;
+  }
+
+  .panel-brief {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .panel-expand {
+    display: inline-block;
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    padding: 3px 9px;
+  }
+
+  /* Chips stay: "marching to (31, 18)", "laying a road, 2 turns left" are the
+     unit's orders, which is the one thing in the body that changes while you
+     are looking at it. Cargo rows stay too -- they carry the Ashore button,
+     and hiding a button was never the idea. */
+  #game.compact #sidebar .panel-body .stat-row:not(.cargo-row),
+  #game.compact #sidebar .panel-body .flavor {
+    display: none;
+  }
+
+  /* With the stats gone the sheet is a header and a row of buttons, so it
+     needs far less of the screen. Expanded, it takes what it took before. */
+  #game.compact #sidebar {
+    max-height: 34vh;
   }
 
   /* ------------------------------------------------------------- sheets */
@@ -2666,9 +2767,13 @@ kbd {
   /* A sheet sits over the log, so the log gets out from under it rather than
      being read through it. Only while one is actually up: with nothing
      selected the log has the foot of the screen to itself. */
+  /* `--sheet-h` is the height of whichever sheet is up, measured and handed
+     over by the app, because a sheet's height is its content's and the vh
+     figures here are only a cap it rarely reaches. The fallback keeps the log
+     where it belongs if the measurement has not happened yet. */
   #game.sheet-up #logbox,
   #game.minimap-up #logbox {
-    bottom: calc(46vh + 6px);
+    bottom: calc(var(--sheet-h, 46vh) + 6px);
   }
 
   /* The one tap that brings the whole map back, and only on the screens that
