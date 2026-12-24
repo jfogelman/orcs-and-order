@@ -20,6 +20,7 @@ import { foundCity } from '../src/sim/city';
 import { townHardness, GUARD_REFERENCE } from '../src/ai/hardness';
 import { NAVAL, NAVAL_TRACE, invasionTarget } from '../src/ai/naval';
 import { SPY } from '../src/sim/spying';
+import { atPeace, peek, signPeace } from '../src/sim/diplomacy';
 import { idx } from '../src/engine/grid';
 import type { City, GameState, Unit } from '../src/model/types';
 
@@ -75,6 +76,8 @@ function seeEmpty(c: City): void {
 
 beforeEach(() => {
   NAVAL.softTarget = 0;
+  NAVAL.onlyAtWar = true;
+  NAVAL_TRACE.invasionSkipped = 0;
   NAVAL_TRACE.invasionPicks = 0;
   NAVAL_TRACE.invasionSofter = 0;
   NAVAL_TRACE.invasionAtPeace = 0;
@@ -178,5 +181,60 @@ describe('section 220: where a loaded carrier goes', () => {
     expect(NAVAL_TRACE.invasionPicks).toBe(1);
     expect(NAVAL_TRACE.invasionAtPeace).toBeGreaterThanOrEqual(0);
     expect(NAVAL_TRACE.invasionAtPeace).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('section 220 slice 2: a friend is not a target', () => {
+  /**
+   * `nearestEnemyTarget` has asked this since section 116 and the sea never
+   * did. Slice 1's counters put it at two in five picks on the held-out seed
+   * set: three soldiers carried across the map to a town they would then
+   * decline to attack, because the land AI *does* ask.
+   */
+  it('leaves a town alone once there is a peace', () => {
+    const { ship, near, far } = board();
+    signPeace(state, { from: 0, to: 1, gold: 0 });
+    expect(atPeace(state, 0, 1), 'the peace took').toBe(true);
+
+    // Both towns belong to that side, so there is nowhere left worth sailing.
+    expect(invasionTarget(state, ship)).toBeNull();
+    expect(NAVAL_TRACE.invasionSkipped).toBe(2);
+    expect(near.owner).toBe(1);
+    expect(far.owner).toBe(1);
+  });
+
+  it('sails again the turn the peace runs out', () => {
+    const { ship, near } = board();
+    signPeace(state, { from: 0, to: 1, gold: 0 });
+    expect(invasionTarget(state, ship)).toBeNull();
+
+    // A peace here is a term of turns, not a permanent state, so the gate has
+    // to open again on its own.
+    const until = peek(state, 0, 1)?.peace?.until;
+    expect(until, 'the peace has an end').toBeGreaterThan(state.turn);
+    state.turn = until!;
+    expect(atPeace(state, 0, 1)).toBe(false);
+
+    NAVAL_TRACE.invasionSkipped = 0;
+    expect(invasionTarget(state, ship)?.id).toBe(near.id);
+    expect(NAVAL_TRACE.invasionSkipped, 'and nothing is struck off now').toBe(0);
+  });
+
+  it('sails at a friend again with the lever put back', () => {
+    const { ship, near } = board();
+    signPeace(state, { from: 0, to: 1, gold: 0 });
+    NAVAL.onlyAtWar = false;
+
+    // What the game did before this slice, kept so the arm can measure it.
+    expect(invasionTarget(state, ship)?.id).toBe(near.id);
+    expect(NAVAL_TRACE.invasionAtPeace, 'and the canary says so').toBe(1);
+  });
+
+  it('counts what it struck off even when it changes nothing', () => {
+    const { ship, near } = board();
+    // No peace with anybody: nothing to skip, and the ordinary answer stands.
+    expect(invasionTarget(state, ship)?.id).toBe(near.id);
+    expect(NAVAL_TRACE.invasionSkipped).toBe(0);
+    expect(NAVAL_TRACE.invasionAtPeace, 'the canary is quiet when it should be').toBe(0);
   });
 });

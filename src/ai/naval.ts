@@ -44,6 +44,13 @@ export const NAVAL_TRACE = {
    * be a second cause in the same arm.
    */
   invasionAtPeace: 0,
+  /**
+   * Towns struck off a pick for being at peace with us. The dose of slice 2,
+   * and a different question from `invasionAtPeace`, which is whether the
+   * town finally chosen was one of them -- zero on any arm with
+   * `onlyAtWar` on, by construction, and the canary that says so.
+   */
+  invasionSkipped: 0,
 };
 
 /**
@@ -92,6 +99,22 @@ export const NAVAL = {
    * needs; naming is not measuring.
    */
   softTarget: 0,
+  /**
+   * Section 220 slice 2: a town of a side we are not at war with is not an
+   * invasion target.
+   *
+   * `nearestEnemyTarget` has asked this since section 116 and the sea never
+   * did, so a carrier would sail three soldiers across the map to a town
+   * belonging to somebody we had signed with -- and the soldiers, once
+   * ashore, would not attack it, because the land AI *does* ask. Slice 1's
+   * counters measured it at **two in five picks** on the held-out set.
+   *
+   * **Shipped on**, which is not how a lever usually arrives here. This is a
+   * defect rather than a tuning question: the voyage was already incoherent
+   * with the rule the land side has followed for a hundred sections. The
+   * lever exists so the arm can put it back.
+   */
+  onlyAtWar: true,
   /**
    * Towns past its usual target an empire will found *overseas*, when its own
    * island is full and there is good ground across the water.
@@ -391,9 +414,15 @@ function settleTarget(state: GameState, ship: Unit, settler: Unit, helpers: Nava
  */
 export function invasionTarget(state: GameState, ship: Unit): City | null {
   const seen = state.players[ship.owner].explored;
-  const known = state.cities.filter(
+  const candidates = state.cities.filter(
     (c) => c.owner !== ship.owner && seen[idx(c.x, c.y, state.width)] && !state.players[c.owner]?.barbarian,
   );
+  const atWar = candidates.filter((c) => hostile(state, ship.owner, c.owner));
+  NAVAL_TRACE.invasionSkipped += candidates.length - atWar.length;
+  const known = NAVAL.onlyAtWar ? atWar : candidates;
+  // No war on anybody we can reach is a reason to stay home, not a reason to
+  // sail at a friend. `actCarrier` has a no-target path and it is the right
+  // one.
   if (!known.length) return null;
 
   const byDistance = (a: City, b: City) => distance(ship.x, ship.y, a.x, a.y) - distance(ship.x, ship.y, b.x, b.y);

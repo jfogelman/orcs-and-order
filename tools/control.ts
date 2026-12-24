@@ -155,6 +155,8 @@ export const control = () => {
   // Section 220: the sea has taken the nearest known town since ships
   // existed, and the control is the game as it stands.
   NAVAL.softTarget = 0;
+  // Section 220 slice 2: shipped on, so the control is on.
+  NAVAL.onlyAtWar = true;
   RAIDER_TIERS.enabled = true;
   // Section 120 measured the chieftain's summons on and shipped them on, so a
   // control that left them off would be measuring a game nobody plays.

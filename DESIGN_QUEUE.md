@@ -24070,6 +24070,52 @@ Quoted from the harness: **216 games, about 65 minutes (39-84)** for two arms
 on both seed sets, or **108 games, about 32 minutes (19-42)** at nine a base.
 Not run; it waits on which arm is worth paying for.
 
+### Slice 2: a friend is not a target
+
+Jeremy, on slice 1's smoke: *"fix the hostility check as slice two."*
+
+`invasionTarget` filtered out your own towns and the wilds' and asked nothing
+else. `nearestEnemyTarget` has refused a town belonging to a side at peace
+with you **since section 116**. So a carrier would load three soldiers, sail
+them across the map to somebody we had signed with, and put them ashore --
+where they would decline to attack, because the land AI *does* ask. Slice 1
+counted it at **two in five picks** on the held-out seed set.
+
+`NAVAL.onlyAtWar` ships **on**, which is not how a lever usually arrives
+here. This is a defect and not a tuning question: the voyage was already
+incoherent with a rule the land side has followed for a hundred sections. The
+lever exists so an arm can put the old behaviour back and price it.
+
+**No war on anybody we can reach is a reason to stay home**, not a reason to
+sail at a friend, so the no-target path in `actCarrier` is the right one and
+the function returns null.
+
+### What it moved, and how that was attributed
+
+Two of the ten replay fixtures diverge: `about-to-end-on-points` and
+`deadline-in-thirty`. That is a real behaviour change and the oracle is
+regenerated for it -- but a whole-game diff names no culprit, so it was
+attributed rather than assumed:
+
+| gate | fixtures that move |
+| --- | --- |
+| `onlyAtWar: false` | none |
+| `onlyAtWar: true` | those two, and no others |
+
+A carrier that stops sailing at a friend spends its turn elsewhere, and from
+there the two games take a different path.
+
+### The arms are the other way round
+
+Because the gate ships on, `control()` holds the **fixed** game and the
+second arm, `friends are targets`, restores the old behaviour. `peace%` is
+the canary: **0.0% on the control arm and non-zero on the other**, or the
+gate is not reaching what slice 1 counted. `skipped` is the dose -- towns
+struck off a pick for being at peace.
+
+Not run. Slice 1's figures stand as the only measurement, and they are twelve
+games of plumbing.
+
 ### No Orcpedia entry
 
 Which town the other side's boats sail at is not a rule the player can read or

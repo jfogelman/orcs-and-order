@@ -1408,13 +1408,38 @@ const buildArms = (): Arm[] => {
    * which wants its own argument.
    */
   const soft = Number(process.env.SWEEP_SOFT ?? 1);
+  if (process.env.SWEEP_SOFT) {
+    return [
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+      research(`soft targets ${soft}`, () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.softTarget = soft;
+      }),
+    ];
+  }
+
+  /**
+   * ### Slice 2, and the arms are the other way round
+   *
+   * The hostility gate **ships on**: it is a defect rather than a tuning
+   * question, since the land AI has refused a town at peace since section
+   * 116 and the sea was carrying soldiers to one in two picks in five. So
+   * `control()` has it on, the control arm is the fixed game, and the second
+   * arm puts the old behaviour back to price it.
+   *
+   * Read `peace%` as the canary: it must be **0.0% on the control arm and
+   * non-zero on `friends are targets`**, or the gate is not reaching the
+   * thing slice 1 counted.
+   */
   return [
     research('archipelago', () => {
       NEW_GAME.world = 'archipelago';
     }),
-    research(`soft targets ${soft}`, () => {
+    research('friends are targets', () => {
       NEW_GAME.world = 'archipelago';
-      NAVAL.softTarget = soft;
+      NAVAL.onlyAtWar = false;
     }),
   ];
 };

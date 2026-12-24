@@ -75,6 +75,7 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     invasionPicks: 0,
     invasionSofter: 0,
     invasionAtPeace: 0,
+    invasionSkipped: 0,
     agents: flat(1),
     agentsLost: flat(0),
     spyFindTurns: 200,

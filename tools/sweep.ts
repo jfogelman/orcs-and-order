@@ -569,6 +569,7 @@ export interface Outcome {
   invasionPicks: number;
   invasionSofter: number;
   invasionAtPeace: number;
+  invasionSkipped: number;
   /**
    * Spy units alive at the end, per side.
    *
@@ -709,6 +710,7 @@ const spyCounts = () => ({
   invasionPicks: NAVAL_TRACE.invasionPicks,
   invasionSofter: NAVAL_TRACE.invasionSofter,
   invasionAtPeace: NAVAL_TRACE.invasionAtPeace,
+  invasionSkipped: NAVAL_TRACE.invasionSkipped,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1284,6 +1286,7 @@ export interface Summary {
   invasionPicks: number;
   invasionSofter: number;
   invasionAtPeace: number;
+  invasionSkipped: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1452,6 +1455,7 @@ export function summarise(results: ArmResult[]): Summary[] {
     invasionPicks: mean(r.outcomes.map((o) => o.invasionPicks)),
     invasionSofter: mean(r.outcomes.map((o) => o.invasionSofter)),
     invasionAtPeace: mean(r.outcomes.map((o) => o.invasionAtPeace)),
+    invasionSkipped: mean(r.outcomes.map((o) => o.invasionSkipped)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1624,7 +1628,7 @@ export function report(results: ArmResult[]): string {
    */
   const seaHead =
     `${'invasion'.padEnd(18)}${'set'.padEnd(10)}${pad('picks', 9)}${pad('softer', 9)}` +
-    `${pad('soft%', 8)}${pad('peace', 8)}${pad('peace%', 8)}`;
+    `${pad('soft%', 8)}${pad('skipped', 9)}${pad('peace', 8)}${pad('peace%', 8)}`;
   const share = (part: number, whole: number) => (whole > 0 ? `${((100 * part) / whole).toFixed(1)}%` : '-');
   const seaBody = rows
     .filter((r) => r.invasionPicks > 0)
@@ -1635,6 +1639,7 @@ export function report(results: ArmResult[]): string {
         pad(r.invasionPicks.toFixed(1), 9) +
         pad(r.invasionSofter.toFixed(1), 9) +
         pad(share(r.invasionSofter, r.invasionPicks), 8) +
+        pad(r.invasionSkipped.toFixed(1), 9) +
         pad(r.invasionAtPeace.toFixed(1), 8) +
         pad(share(r.invasionAtPeace, r.invasionPicks), 8),
     );
@@ -1799,6 +1804,7 @@ export function rawRows(results: ArmResult[]): string {
     ['invasionPicks', (o) => o.invasionPicks],
     ['invasionSofter', (o) => o.invasionSofter],
     ['invasionAtPeace', (o) => o.invasionAtPeace],
+    ['invasionSkipped', (o) => o.invasionSkipped],
   ];
   const cols = [
     'arm',
