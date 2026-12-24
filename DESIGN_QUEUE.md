@@ -24116,6 +24116,32 @@ struck off a pick for being at peace.
 Not run. Slice 1's figures stand as the only measurement, and they are twelve
 games of plumbing.
 
+### The smoke, and the thing it says about paying for a run
+
+Twelve games, 5.4 minutes. The canary passed:
+
+| arm | set | picks | skipped | peace% |
+| --- | --- | --- | --- | --- |
+| archipelago (the fix) | tuned | 21.0 | 4.0 | 0.0% |
+| archipelago (the fix) | held-out | 44.0 | 116.3 | 0.0% |
+| friends are targets | tuned | 21.0 | 4.0 | 0.0% |
+| friends are targets | held-out | 67.7 | 65.0 | **39.4%** |
+
+The gate reaches exactly what slice 1 counted, and strikes off 116 town
+considerations a game on the held-out set.
+
+**But on the tuned set the two arms are the same game.** 247 turns, 400
+fights, 19.7 captures, 87 road tiles and the same endings on both -- those
+seeds sign no peace with anybody reachable, so the gate never fires and the
+two arms replay identically. That is the outcome version of the trap the
+sweep's identity guard was built for: the guard compares *settings*, and here
+the settings differ while the games do not.
+
+So a two-set run spends half its budget on a duplicate arm and the whole
+measurement rests on held-out. Before paying for 216 games, the choice is a
+seed base that signs peace, accepting one working set, or not measuring a
+defect fix at all.
+
 ### No Orcpedia entry
 
 Which town the other side's boats sail at is not a rule the player can read or
