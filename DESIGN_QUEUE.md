@@ -17891,18 +17891,68 @@ zoom, and the console is clean. 16 tests in `tests/ui/touchInput.test.ts`, 9 of
 which fail against the old code; the 4 that pass either way are the
 "nothing happens" guards, where the old code also did nothing.
 
-### What slice 1 did not do
+### Slice 2: tap again, and only where a tap would select — DONE
 
-- **The act gesture.** Reading `onLeftClick` first changed its shape: a left
-  click on open ground is *already* a march at any distance, and the four armed
-  confirms (Road To, Irrigate, Burrow, Landing) already run on left click too.
-  So the gap right-click leaves on touch is narrower than it looked -- it is
-  the tiles where a tap means **select** instead of **act**: walking a unit onto
-  your own city, or onto a tile one of your own units is standing on. Worth
-  settling before building, because the obvious readings of "tap again" cost
-  one-tap marching, which is the thing that already works.
-- Layout, the keyboard-only controls, and the eight prose `title`s that sit on
-  buttons.
+Jeremy, told that the gap was narrower than his ruling assumed: *"keep
+tap-again, but only where a tap would select instead of act."*
+
+**The case is one tile wide, not the whole map.** A left click on open ground
+is already a march at any distance, and the four armed confirms (Road To,
+Irrigate, Burrow, Landing) already run on left click, so charging every order
+two taps would have paid for almost nothing. What a tap cannot say is "walk
+this one *into* my own town", because a tap there opens the town.
+
+So: with a unit in hand, a tap on your own town opens it and offers the move;
+the next tap on that same tile walks the unit in. Nothing is offered unless the
+unit could actually be ordered there, and there is **no timer** -- tapping
+anywhere else cancels it, which is predictable in a way that "within two
+seconds" is not. Mouse behaviour is untouched; the offer is made only for
+`pointerType === 'touch'`.
+
+**The second half of the case does not exist.** The ruling, and my own first
+build, also covered a tile one of your own units stands on. `movement.ts`:
+*"Tiles occupied by friendly units are pathable but not valid destinations."*
+One unit to a tile means right-click does not move anybody there either, so the
+offer was an offer the game refuses. It armed, fired, re-selected and moved
+nobody -- found by driving the real game in a browser, not by the suite, which
+was happily testing the town case next door. Now narrowed to the town, with a
+test that taps an occupied tile twice and asserts nothing is offered.
+
+Verified in the browser as well as in jsdom: peon at (37, 14), town at
+(37, 15), first tap opens the town and arms `{unitId: 2, x: 37, y: 15}`,
+Escape, second tap and the peon is in the town.
+
+### Three ways the tests lied, all of them silent
+
+Worth writing down, because every one of them made a *correct* feature look
+broken and cost more than the feature did:
+
+1. **The side was eliminated before the test began.** `beginPlayerTurn` runs
+   `checkElimination`, and the units were being spawned after it, so player 0
+   had nothing on the board and the game was already over. `actOn` returns on
+   `isOver` without a word. `app.test.ts` documents this exact trap at the top
+   of its own `board()`, and it was walked into anyway. There is now an
+   `expect(isOver(...)).toBe(false)` in the setup.
+2. **The fingers were never lifted.** The pinch tests dispatched `pointerdown`
+   twice and stopped. A real browser always delivers a `pointerup` or a
+   `pointercancel`; the app went on believing two fingers were on the glass, so
+   every tap in every later test was read as half a pinch and dropped. Three
+   failures downstream, none of them in the code they pointed at.
+3. **The camera moved between the probe and the tap.** Tile positions are read
+   by asking the app what is under a point; `beginPlayerTurn` re-centres, so
+   probing before it and tapping after it asks about one tile and taps another.
+   The `tap` helper now asserts the tile it is about to hit.
+
+A fourth, fixed in the product rather than the test: an offer survived
+`adopt`, so a new or loaded game could inherit "send unit 11 into the town at
+(2, 4)" and find a different unit 11 waiting for it.
+
+### What is still not done
+
+- Layout: the bottom sheets, the top bar, the city panel on a narrow screen.
+- The keyboard-only controls, which a phone has no way to reach at all.
+- The eight prose `title`s that sit on buttons, which the tap path skips on
+  purpose.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 

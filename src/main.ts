@@ -255,6 +255,13 @@ class App {
   private readonly pointers = new Map<number, { x: number; y: number }>();
   /** Finger spread the current pinch is measured from, or null if not pinching. */
   private pinchFrom: number | null = null;
+  /**
+   * Section 182: the tile a tap has offered to order into, and who would go.
+   *
+   * Set only where a tap means **select** rather than **act** -- see
+   * `onLeftClick`. Null the rest of the time, which is almost always.
+   */
+  private tapAgain: { x: number; y: number; unitId: number } | null = null;
   /** Turn on which the battle theme may give way to the world theme again. */
   private calmAgainOnTurn = -1;
   /** How much of the log has already been turned into noise. */
@@ -371,6 +378,10 @@ class App {
     this.state = state;
     // A new or loaded game is not half way through somebody else's turn.
     this.endTurnArmed = false;
+    // Section 182: nor half way through a tap. An offer to send unit 11 into
+    // the town on tile (2, 4) means nothing in a game where unit 11 is
+    // somebody else, and the id would be looked up in the new state and found.
+    this.tapAgain = null;
     // Nor does it replay a peace broken before it was loaded -- nor the
     // follies, nor anything critical, which is the same rule three times: news
     // from before you sat down is not news. (The follies had this bug the
@@ -2661,7 +2672,7 @@ class App {
       this.canvas.classList.remove('panning');
       if (this.dragMoved <= 4) {
         const t = this.tileFromEvent(e);
-        if (t) this.onLeftClick(t.x, t.y);
+        if (t) this.onLeftClick(t.x, t.y, e.pointerType === 'touch');
       }
       this.lastPointer = null;
     });
@@ -2934,7 +2945,59 @@ class App {
     if (this.pointers.size < 2) this.pinchFrom = null;
   }
 
-  private onLeftClick(x: number, y: number): void {
+  /**
+   * Section 182: tap again to order, **and only where a tap would not already**.
+   *
+   * Jeremy's ruling, narrowed twice by what the code turned out to do. A left
+   * click on open ground is already a march at any distance, and the four
+   * armed confirms already run on it, so charging every order two taps would
+   * have paid for a case two tiles wide: your own town, and a tile one of your
+   * own units stands on. On both a tap means *select* -- open the town, pick
+   * up the other unit -- and right-click is the only way to say "no, walk this
+   * one in there".
+   *
+   * **Then the second of those two turned out not to exist.** `movement.ts`:
+   * "Tiles occupied by friendly units are pathable but not valid
+   * destinations." There is one unit to a tile, so a right-click there does
+   * not move anybody either, and an offer to send one would have been an offer
+   * the game refuses. Found by driving the real thing in a browser, where the
+   * tap armed, fired, re-selected and moved nobody. So this is your own town,
+   * and nothing else.
+   *
+   * The first tap does its ordinary thing and remembers the pair. Nothing is
+   * remembered unless the held unit could actually be ordered there, so a tap
+   * on a city across the sea arms nothing and the next tap opens it as usual.
+   * There is **no timer**: the offer is cancelled by tapping anywhere else,
+   * which is predictable in a way that "within two seconds" is not.
+   *
+   * Returns true when it has handled the tap.
+   */
+  private tapAgainHandled(x: number, y: number, ourTown: boolean): boolean {
+    const armed = this.tapAgain;
+    if (armed && armed.x === x && armed.y === y) {
+      const unit = this.state.units.find((u) => u.id === armed.unitId);
+      this.tapAgain = null;
+      if (unit && unit.owner === this.viewerId) {
+        this.select(unit);
+        this.actOn(x, y);
+        return true;
+      }
+      return false;
+    }
+
+    this.tapAgain = null;
+    const held = this.selected;
+    if (!ourTown || !held || (held.x === x && held.y === y)) return false;
+    const i = idx(x, y, this.state.width);
+    const couldGo =
+      this.overlay.attacks?.has(i) || this.overlay.reachable?.has(i) || !!routeTo(this.state, held, x, y);
+    if (!couldGo) return false;
+    this.tapAgain = { x, y, unitId: held.id };
+    this.flash(`Tap again to send the ${unitType(held.type).name} here.`);
+    return false;
+  }
+
+  private onLeftClick(x: number, y: number, fromTouch = false): void {
     if (this.clickWhileBurrowArmed(x, y)) return;
     if (this.clickWhileRoadArmed(x, y)) return;
     if (this.clickWhileIrrigateArmed(x, y)) return;
@@ -2945,6 +3008,8 @@ class App {
     const visible = this.state.players[this.viewerId].visible[idx(x, y, this.state.width)] === 1;
     const mine = unit && unit.owner === this.viewerId && visible;
     const myCity = city && city.owner === this.viewerId;
+
+    if (fromTouch && this.tapAgainHandled(x, y, !!myCity)) return;
 
     // Your own city wins the tile, whatever is standing on it. Resting units
     // were already handled this way -- they are drawn as a number on the city

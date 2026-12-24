@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createGame, spawnUnit } from '../../src/sim/gamestate';
 import { foundCity } from '../../src/sim/city';
+import { beginPlayerTurn, isOver } from '../../src/sim/turn';
+import { closeModal, isModalOpen } from '../../src/ui/dom';
 import { FACTIONS } from '../../src/model/factions';
 import { installOverflowTips } from '../../src/ui/overflowTips';
 import { TOUCH, allControls, controlsMarkup } from '../../src/ui/controls';
@@ -23,10 +25,16 @@ import type { GameState, Unit } from '../../src/model/types';
 interface App {
   state: GameState;
   selected: Unit | null;
+  viewerId: number;
+  actOn(x: number, y: number): void;
   adopt(state: GameState): void;
   select(unit: Unit | null): void;
   camera: { zoomIndex: number; centerOnTile(x: number, y: number): void };
-  overlay: { hover: { x: number; y: number } | null };
+  overlay: {
+    hover: { x: number; y: number } | null;
+    reachable?: Set<number>;
+    attacks?: Set<number>;
+  };
 }
 
 let app: App;
@@ -124,6 +132,16 @@ describe('section 182: pinch to zoom', () => {
     app.camera.zoomIndex = 2;
   });
 
+  // **Put the fingers down again.** A real browser always delivers a
+  // `pointerup` or a `pointercancel`; a test that dispatches `pointerdown`
+  // and walks away leaves the app believing two fingers are still on the
+  // glass, and every tap in every later test is then read as half a pinch and
+  // dropped. Three tests below this one failed that way, and the gesture code
+  // they were blaming was correct.
+  afterEach(() => {
+    for (const id of [1, 2, 3]) map().dispatchEvent(finger('pointerup', id, 0, 0));
+  });
+
   it('zooms in a step when two fingers spread far enough', () => {
     const c = map();
     c.dispatchEvent(finger('pointerdown', 1, 100, 100));
@@ -172,6 +190,10 @@ describe('section 182: a second finger is not a tap', () => {
   beforeEach(() => {
     app.adopt(board());
     app.select(null);
+  });
+
+  afterEach(() => {
+    for (const id of [1, 2]) map().dispatchEvent(finger('pointerup', id, 0, 0));
   });
 
   it('does not select whatever a pinching finger happened to lift over', () => {
@@ -259,12 +281,150 @@ describe('section 182: the player is told', () => {
     expect(TOUCH.map((t) => t.keys)).toContain('Pinch');
   });
 
-  it('does not advertise a touch order button, because there is not one yet', () => {
-    // Right-click walks a unit onto your own city and a tap opens the city
-    // instead. Until the next slice gives that a gesture, the book must not
-    // claim it has one.
+  it('says what a second tap is for, and claims no gesture that is not built', () => {
     const said = TOUCH.map((t) => `${t.keys} ${t.does}`.toLowerCase()).join(' | ');
+    expect(said, 'the narrow case right-click used to be needed for').toContain('tap again');
+    // Neither of these exists, and the book must not say otherwise: there is
+    // no long press, and nothing a phone can do is described as a right-click.
     expect(said).not.toContain('right');
     expect(said).not.toContain('long press');
+  });
+});
+
+describe('section 182: tap again, where a tap would select instead of act', () => {
+  /** Which tile a point on the canvas is over, asked of the app itself. */
+  function tileAt(sx: number, sy: number): { x: number; y: number } {
+    map().dispatchEvent(finger('pointermove', 9, sx, sy));
+    const at = app.overlay.hover;
+    expect(at, `the map answers for (${sx}, ${sy})`).toBeTruthy();
+    return { ...at! };
+  }
+
+  /** A point over the tile east of `from`, found by walking right. */
+  function eastOf(from: { x: number; y: number }): { sx: number; tile: { x: number; y: number } } {
+    for (let sx = 4; sx <= 400; sx += 4) {
+      const t = tileAt(sx, 0);
+      if (t.x === from.x + 1 && t.y === from.y) return { sx, tile: t };
+    }
+    throw new Error('no neighbouring tile found on this canvas');
+  }
+
+  let here: { x: number; y: number };
+  let next: { sx: number; tile: { x: number; y: number } };
+  let mine: Unit;
+
+  /** A town of ours, so we exist. See the `beforeEach` below for why. */
+  function town(x: number, y: number): void {
+    const faction = app.state.players[app.viewerId].faction;
+    foundCity(app.state, spawnUnit(app.state, app.viewerId, FACTIONS[faction].settlerUnit, x, y));
+  }
+
+  beforeEach(() => {
+    app.adopt(board());
+    // **A town of ours before the turn begins, and the probes after it.** Two
+    // traps, one ordering, and both of them silent:
+    //
+    // - `beginPlayerTurn` runs `checkElimination`, and a side with no city and
+    //   no unit is eliminated. Spawning afterwards left the game already over,
+    //   `actOn` returns on `isOver` without a word, and every assertion here
+    //   read a unit that had never been allowed to move.
+    // - It also moves the camera, so probing for a tile before it and tapping
+    //   after it asks about one tile and taps another.
+    town(1, 1);
+    beginPlayerTurn(app.state, app.viewerId);
+    expect(isOver(app.state), 'the game is still running, so orders mean something').toBe(false);
+    here = tileAt(0, 0);
+    next = eastOf(here);
+    expect([here, next.tile], 'the probes missed the town above').not.toContainEqual({ x: 1, y: 1 });
+    mine = spawnUnit(app.state, app.viewerId, 'footman', here.x, here.y);
+    town(next.tile.x, next.tile.y);
+    app.select(mine);
+  });
+
+  // One document for the whole file, so a panel one test leaves open is a
+  // panel the next one finds -- and the city panel is exactly what these tests
+  // leave open. `app.test.ts` learned this the same way.
+  afterEach(() => {
+    closeModal();
+    document.getElementById('modal-root')!.innerHTML = '';
+  });
+
+  const tap = (sx: number, expected: { x: number; y: number }, kind = 'touch') => {
+    // The guard for the trap above: if anything has moved the camera since the
+    // probe, this says so instead of letting the assertion fail mysteriously.
+    expect(tileAt(sx, 0), 'the camera has not moved since the probe').toEqual(expected);
+    map().dispatchEvent(finger('pointerdown', 1, sx, 0, kind));
+    map().dispatchEvent(finger('pointerup', 1, sx, 0, kind));
+  };
+
+  /**
+   * What a player does between the two taps, and the reason the offer has no
+   * timer: the first tap opened the city over the map, so the second one
+   * cannot happen until that is out of the way. `actOn` declines while it is
+   * up, which is how this was found.
+   */
+  const putThePanelAway = () => closeModal();
+
+  it('opens the city on the first tap, as a mouse would', () => {
+    tap(next.sx, next.tile);
+    expect([mine.x, mine.y], 'the unit stayed put').toEqual([here.x, here.y]);
+    expect(isModalOpen(), 'the city opened, which is what a tap there means').toBe(true);
+  });
+
+  it('sends the unit in on the second tap of the same tile', () => {
+    tap(next.sx, next.tile);
+    putThePanelAway();
+    tap(next.sx, next.tile);
+    expect([mine.x, mine.y], 'walked into our own city').toEqual([next.tile.x, next.tile.y]);
+  });
+
+  it('forgets the offer when something else is tapped', () => {
+    tap(next.sx, next.tile);
+    putThePanelAway();
+    tap(0, here);
+    tap(next.sx, next.tile);
+    expect([mine.x, mine.y], 'the offer lapsed, so this opened the city again').toEqual([
+      here.x,
+      here.y,
+    ]);
+  });
+
+  it('offers nothing on a tile one of your own is standing on', () => {
+    // `movement.ts`: friendly-occupied tiles are pathable but never valid
+    // destinations. One unit to a tile means right-click does not move
+    // anybody there either, so an offer would be an offer the game refuses --
+    // which is exactly what the real browser did before this was narrowed:
+    // the tap armed, the second tap fired and re-selected, and nobody moved.
+    const beyond = eastOf(next.tile);
+    const friend = spawnUnit(app.state, app.viewerId, 'footman', beyond.tile.x, beyond.tile.y);
+    app.select(mine);
+
+    tap(beyond.sx, beyond.tile);
+    expect(app.selected?.id, 'the tap picked the other one up, as it always did').toBe(friend.id);
+    expect(
+      (app as unknown as { tapAgain: unknown }).tapAgain,
+      'and offered nothing, because there is no order to offer',
+    ).toBeNull();
+
+    tap(beyond.sx, beyond.tile);
+    expect([mine.x, mine.y], 'the one in hand stayed where it was').toEqual([here.x, here.y]);
+  });
+
+  it('leaves the mouse alone: two clicks on your own city are two openings', () => {
+    tap(next.sx, next.tile, 'mouse');
+    putThePanelAway();
+    tap(next.sx, next.tile, 'mouse');
+    expect([mine.x, mine.y], 'right-click is still the mouse answer').toEqual([here.x, here.y]);
+  });
+
+  it('still marches on one tap where a tap already acted', () => {
+    // Open ground, nothing to select on it: the thing that must not regress.
+    // Two tiles away and one move in hand, so what a single tap buys is the
+    // *order*, not the step -- `actOn` sets a march and says it will set off
+    // next turn. Asserting the position here would be asserting that the
+    // march rule does not exist.
+    const open = eastOf(next.tile);
+    tap(open.sx, open.tile);
+    expect(mine.goto, 'one tap, one order').toEqual({ x: open.tile.x, y: open.tile.y });
   });
 });

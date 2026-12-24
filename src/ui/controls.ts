@@ -84,13 +84,19 @@ export const MOUSE: Control[] = [
  * the drag above arriving by another route -- what is new here is the pinch,
  * and a tap path for the pop-ups that were hover-only.
  *
- * **Right-click is not in this table, because it has no gesture yet.** It is
- * the order button, and the one thing it does that a tap cannot is walk a unit
- * onto your own city, where a tap opens the city instead. That is the next
- * slice of 182 and is deliberately not advertised until it exists.
+ * **Right-click is not in this table, and does not need to be.** It is the
+ * order button, and the only thing it does that a tap cannot is walk a unit
+ * into your own town, which a tap reads as "open the town" instead. That one
+ * case takes a second tap. Everywhere else a tap already orders, so charging
+ * the whole map two taps would have been paying for a case one tile wide.
  */
 export const TOUCH: Control[] = [
   { group: 'By touch', keys: 'Tap', does: 'The same as a left click: pick up, open, or order' },
+  {
+    group: 'By touch',
+    keys: 'Tap again',
+    does: 'Your own town, with a unit in hand: walk it in, instead of opening the town',
+  },
   { group: 'By touch', keys: 'Drag', does: 'Pan the map' },
   { group: 'By touch', keys: 'Pinch', does: 'Zoom, around the point between your fingers' },
   { group: 'By touch', keys: 'Tap the minimap', does: 'Jump the view there' },
