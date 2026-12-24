@@ -41,6 +41,19 @@
 
       <div id="minimap-panel">
         <canvas id="minimap"></canvas>
+        <!-- Section 182: the other half of the map sheet, on a phone. Four
+             view controls that were keys and nothing else, and the list of
+             your towns, which the , and . keys used to cycle. Hidden by CSS
+             on anything wide enough to have a keyboard in front of it. -->
+        <div id="map-extras">
+          <div class="map-toggles">
+            <button id="btn-grid" title="The grid, on or off (G)">Grid</button>
+            <button id="btn-borders" title="Each side's land, edged in its own colour (V)">Borders</button>
+            <button id="btn-zoomreset" title="Back to the middle zoom (0)">Middle zoom</button>
+            <button id="btn-centre" title="Centre the view on the unit in hand (C)">Centre on unit</button>
+          </div>
+          <div id="map-cities"></div>
+        </div>
       </div>
 
       <div id="logbox"></div>

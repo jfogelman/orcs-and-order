@@ -2736,6 +2736,29 @@ class App {
     el<HTMLButtonElement>('btn-minimap').addEventListener('click', () =>
       this.showMinimapSheet(!el('game').classList.contains('minimap-up')),
     );
+    // Section 182 slice 5: the four controls that were a key and nothing
+    // else. They live in the map sheet because every one of them answers
+    // "what am I looking at", which is the sheet's own question. Wired once:
+    // unlike the panel's buttons these elements are never rebuilt.
+    el<HTMLButtonElement>('btn-grid').addEventListener('click', () => {
+      this.overlay.showGrid = !this.overlay.showGrid;
+      this.refreshMapSheet();
+    });
+    el<HTMLButtonElement>('btn-borders').addEventListener('click', () => {
+      this.overlay.showBorders = !this.overlay.showBorders;
+      this.refreshMapSheet();
+    });
+    el<HTMLButtonElement>('btn-zoomreset').addEventListener('click', () =>
+      this.camera.zoomAt(2 - this.camera.zoomIndex, this.canvas.width / 2, this.canvas.height / 2),
+    );
+    el<HTMLButtonElement>('btn-centre').addEventListener('click', () => {
+      const unit = this.selected;
+      if (!unit) return;
+      this.camera.centerOnTile(unit.x, unit.y);
+      // Same reasoning as a tap on the small map: you asked to be taken
+      // somewhere, so the sheet that took you there gets out of the way.
+      this.showMinimapSheet(false);
+    });
     // Tapping the small map is "take me there", and taking you there is the
     // end of the errand: the sheet closes so you can see where you landed.
     this.minimapCanvas.addEventListener('pointerup', () => this.showMinimapSheet(false));
@@ -3365,7 +3388,39 @@ class App {
    */
   private showMinimapSheet(up: boolean): void {
     el('game').classList.toggle('minimap-up', up);
+    if (up) this.refreshMapSheet();
     this.syncSheetRoom();
+  }
+
+  /**
+   * Section 182 slice 5: what the map sheet says besides the small map.
+   *
+   * Four controls that a finger could not reach at all -- the grid, each
+   * side's land, the middle zoom, and centring on the unit in hand -- and
+   * the list of your towns, which on a keyboard is the `,` and `.` keys.
+   * The list is better than the keys it replaces: you pick the town rather
+   * than cycling past the ones you did not want.
+   *
+   * Rebuilt when the sheet goes up rather than every frame. A town's size
+   * and what it is building change on a turn boundary, and the sheet is
+   * closed for almost all of one.
+   */
+  private refreshMapSheet(): void {
+    el('btn-grid').classList.toggle('armed', this.overlay.showGrid);
+    el('btn-borders').classList.toggle('armed', !!this.overlay.showBorders);
+    el<HTMLButtonElement>('btn-centre').disabled = !this.selected;
+
+    const list = el('map-cities');
+    list.innerHTML = this.cityList();
+    list.querySelectorAll<HTMLElement>('[data-city]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const city = this.state.cities.find((c) => c.id === Number(row.dataset.city));
+        if (!city) return;
+        this.camera.centerOnTile(city.x, city.y);
+        this.showMinimapSheet(false);
+        this.openCity(city);
+      });
+    });
   }
 
   /**

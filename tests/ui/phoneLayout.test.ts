@@ -28,6 +28,7 @@ interface App {
   state: GameState;
   selected: Unit | null;
   viewerId: number;
+  overlay: { showGrid: boolean; showBorders?: boolean };
   adopt(state: GameState): void;
   select(unit: Unit | null): void;
 }
@@ -254,5 +255,76 @@ describe('section 182: the folded selection sheet', () => {
     expect(css(), 'neither exists on a screen with a column to spare').toMatch(
       /\.panel-brief,\s*\n\.panel-expand \{\s*\n\s*display: none;/,
     );
+  });
+});
+
+describe('section 182: the four that were a key and nothing else', () => {
+  const btn = (id: string) => document.getElementById(id) as HTMLButtonElement;
+
+  beforeEach(() => {
+    app.adopt(board());
+    app.select(null);
+    game().classList.remove('minimap-up');
+  });
+
+  afterEach(() => {
+    document.getElementById('modal-root')!.innerHTML = '';
+    game().classList.remove('minimap-up');
+  });
+
+  it('puts the grid and the borders on a button, and says which is on', () => {
+    btn('btn-minimap').click();
+    const grid = app.overlay.showGrid;
+    btn('btn-grid').click();
+    expect(app.overlay.showGrid, 'the key and the button do the same thing').toBe(!grid);
+    expect(btn('btn-grid').classList.contains('armed')).toBe(app.overlay.showGrid);
+
+    const borders = !!app.overlay.showBorders;
+    btn('btn-borders').click();
+    expect(!!app.overlay.showBorders).toBe(!borders);
+    expect(btn('btn-borders').classList.contains('armed')).toBe(!!app.overlay.showBorders);
+  });
+
+  it('offers centring only when there is something to centre on', () => {
+    btn('btn-minimap').click();
+    expect(btn('btn-centre').disabled, 'nothing in hand').toBe(true);
+
+    app.select(spawnUnit(app.state, app.viewerId, 'footman', 17, 5));
+    btn('btn-minimap').click();
+    btn('btn-minimap').click();
+    expect(btn('btn-centre').disabled).toBe(false);
+    btn('btn-centre').click();
+    expect(game().classList.contains('minimap-up'), 'it took you there, so it leaves').toBe(false);
+  });
+
+  it('lists your towns, which is what , and . used to be for', () => {
+    btn('btn-minimap').click();
+    const rows = document.querySelectorAll('#map-cities .city-row');
+    expect(rows.length, 'one per town the board was given').toBe(
+      app.state.cities.filter((c) => c.owner === app.viewerId).length,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+
+    (rows[0] as HTMLElement).click();
+    expect(game().classList.contains('minimap-up'), 'the sheet gets out of the way').toBe(false);
+    expect(document.getElementById('modal-root')!.innerHTML.length, 'and the town opens').toBeGreaterThan(0);
+  });
+
+  it('rebuilds the list when the sheet goes up, not once at startup', () => {
+    btn('btn-minimap').click();
+    const before = document.querySelectorAll('#map-cities .city-row').length;
+    btn('btn-minimap').click();
+    foundCity(app.state, spawnUnit(app.state, app.viewerId, FACTIONS[app.state.players[app.viewerId].faction].settlerUnit, 18, 6));
+    btn('btn-minimap').click();
+    expect(document.querySelectorAll('#map-cities .city-row').length).toBe(before + 1);
+  });
+
+  it('exists only where the keys do not', () => {
+    expect(css(), 'nothing of it on a screen with a keyboard').toMatch(
+      /#map-extras \{\s*\n\s*display: none;/,
+    );
+    const block = phoneBlock();
+    expect(block).toMatch(/#map-extras \{\s*\n\s*display: block/);
+    expect(block, 'and the small map gives up room for it').toMatch(/max-height: 24vh/);
   });
 });

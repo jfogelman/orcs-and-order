@@ -18060,13 +18060,58 @@ rules are invisible in every desktop run and nothing else in the suite would
 notice them going. Where the classes are honoured is a width question only a
 browser answers, and that is the measurement above.
 
+### Slice 5: the four that were a key and nothing else
+
+**The count in this section was wrong, and wrong by a lot.** "The ~26
+keyboard-only controls" was read off the length of `SHORTCUTS`. Checked
+against the panel instead of counted, almost every one of them already has a
+button: `H` is Mend, `X` is Halt, `U` is Resupply, `Y` is the Cover ability
+button, every Shift+ worker verb is in the panel, and `T` `A` `I` `P` `M`
+`Ctrl+S` `Enter` are top-bar buttons that fold into More. What a finger
+genuinely could not reach was **six**:
+
+| key | what it does | reachable another way? |
+| --- | --- | --- |
+| `V` | each side's land, edged in its colour | none |
+| `G` | the grid, on or off | none |
+| `C` | centre the view on the selected unit | none |
+| `0` | back to the middle zoom | none -- pinch does in and out, not reset |
+| `,` `.` | previous / next town of yours | the sidebar list, which on a phone is down |
+| `?` | the shortcut list | yes, through the Orcpedia, and `P` is on More |
+
+So: four view controls and the town cycle, and the town cycle is the gap
+slice 4 wrote up as known-and-left, arriving from the other direction.
+
+**All of it went in the minimap sheet, which is now the map sheet.** Jeremy
+took the recommendation. Every one of the four answers *"what am I looking
+at"*, which is the sheet's own question, so they need no new home and no new
+button on a bar that just gave up its title for want of room. The town list
+went in with them, and it is **better than the keys it replaces**: you pick
+the town instead of cycling past the ones you did not want. Tapping one jumps
+the camera, closes the sheet and opens the town.
+
+Centring is offered only when something is in hand, and like a tap on the
+small map it closes the sheet behind it -- it took you somewhere, so it gets
+out of the way. The two toggles carry the `armed` class the panel's buttons
+use, so the sheet says which is on rather than leaving you to look.
+
+The small map is capped at 24vh. At 375 wide it was 286px on its own, which
+left the sheet no room for the half of it that is new; the whole sheet is
+344px with one town in the list.
+
+Measured at 375x812: four buttons, both toggles flipping the overlay and
+their own marks with it, Middle zoom returning `zoomIndex` 4 to 2, Centre
+disabled with nothing selected and closing the sheet with something,
+Skullgrind in the list and a tap on it opening the town.
+
 ### What is still not done
 
-- The keyboard-only controls, which a phone has no way to reach at all.
 - The eight prose `title`s that sit on buttons, which the tap path skips on
   purpose.
 - A city panel that is a full-screen modal on a phone rather than a card: it
   fits, but it was not designed for the width.
+- `?` itself, which is only reachable through the Orcpedia on a phone. Left
+  on purpose: it is a list of keys, and the reader has no keys.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 

@@ -2558,6 +2558,12 @@ kbd {
   font-style: italic;
 }
 
+/* The map sheet's other half exists only where the sheet does. On a wide
+   screen these four are keys, and the city list is in the panel. */
+#map-extras {
+  display: none;
+}
+
 /* The folded selection sheet's header: a line of what is left to spend and
    what is wrong, in place of the stat rows. Both of these exist only where
    the sheet does -- on a wide screen the panel has a column of its own and
@@ -2747,9 +2753,55 @@ kbd {
     padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
+  /* The small map gets a quarter of the screen at most. At 375 wide it would
+     otherwise be 286px tall on its own, which leaves the sheet no room for
+     the half of it that is new. */
   #minimap-panel canvas {
     width: 100%;
     height: auto;
+    max-height: 24vh;
+    object-fit: contain;
+  }
+
+  #minimap-panel {
+    max-height: 46vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* ---------------------------------- the four that were keys and nothing
+
+     Grid, borders, the middle zoom and centre-on-unit had no button
+     anywhere, on any screen -- they were a key or they were nothing, and a
+     phone has no keys. They are here rather than on a bar or in the More
+     menu because each of them answers "what am I looking at", which is the
+     question this sheet is for. */
+  #map-extras {
+    display: block;
+    margin-top: 8px;
+  }
+
+  .map-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .map-toggles button {
+    flex: 1 1 auto;
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+
+  /* The town list, which on a keyboard is the , and . keys -- and better
+     than them, because you pick the town instead of cycling past the ones
+     you did not want. Bounded, because a late game has a lot of towns and
+     the sheet is not the Report. */
+  #map-cities {
+    max-height: 17vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 6px;
   }
 
   /* The log is still worth having and is no longer worth 168 pixels. Three

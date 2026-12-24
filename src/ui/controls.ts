@@ -102,7 +102,7 @@ export const TOUCH: Control[] = [
   {
     group: 'By touch',
     keys: 'Map',
-    does: 'The small map, on a screen too narrow to keep it in a corner. It puts itself away once you have jumped somewhere',
+    does: 'The small map, on a screen too narrow to keep it in a corner \u00b7 with the grid, the borders, the middle zoom, centring on the unit in hand, and a list of your towns. It puts itself away once you have jumped somewhere',
   },
   { group: 'By touch', keys: 'Tap the minimap', does: 'Jump the view there' },
   {
