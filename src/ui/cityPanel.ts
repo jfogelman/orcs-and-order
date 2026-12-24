@@ -41,7 +41,7 @@ import {
   toggleChosenTile,
   clearChosenTiles,
 } from '../sim/city';
-import { bar, closeModal, escapeHtml, openModal } from './dom';
+import { bar, closeModal, escapeHtml, openModal, HELP_DOT } from './dom';
 import { splitTrade } from '../sim/research';
 import { openPedia } from './pedia';
 import { CITIZEN_BY_ID, MOOD_LADDER, moodAt, moodTally } from '../model/citizens';
@@ -594,7 +594,7 @@ export function openCityPanel(
           ${autoBtn('coin', 'Auto coin', 'Bank the shields as gold and stop asking')}
           ${autoBtn('beakers', 'Auto study', 'Put the shields into study and stop asking')}
           <button class="small${city.autoCalm ? ' armed' : ''}" data-calm="1"
-                  title="Placate by itself while this city riots, then go back to work">Auto calm</button>
+                  title="Placate by itself while this city riots, then go back to work">Auto calm</button>${HELP_DOT}
         </div>
         <div class="panel-title">Units</div>
         <div class="build-list">

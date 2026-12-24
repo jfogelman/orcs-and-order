@@ -23,7 +23,8 @@
  */
 
 /** What counts as a thing with a label worth reading. */
-const CANDIDATES = 'button, a, .stat, .chip, .panel-title, .build-option, .citizen, [data-tip]';
+const CANDIDATES =
+  'button, a, .stat, .chip, .panel-title, .build-option, .citizen, [data-tip], [data-help]';
 
 /** Whether any of this element's text is out of sight. */
 function isCutShort(el: HTMLElement): boolean {
@@ -73,8 +74,17 @@ export function installOverflowTips(): void {
     // "you cannot read what is there", and a 32px citizen portrait has no
     // text to cut short -- it is unreadable in the other direction, by being
     // a picture. `isCutShort` would never have fired on one.
-    if (!el || (el.dataset.tip === undefined && !isCutShort(el))) return;
-    const full = (el.dataset.tip ?? el.innerText).replace(/\s+/g, ' ').trim();
+    // Section 182: a help dot says "my text is the title of the thing before
+    // me". It holds no words itself, so the sentence a mouse reads by
+    // hovering the button and the one a finger reads by tapping the dot are
+    // the same sentence, and cannot come apart.
+    if (!el) return;
+    const borrowed =
+      el.dataset.help !== undefined
+        ? (el.previousElementSibling?.getAttribute('title') ?? '')
+        : null;
+    if (borrowed === null && el.dataset.tip === undefined && !isCutShort(el)) return;
+    const full = (borrowed ?? el.dataset.tip ?? el.innerText).replace(/\s+/g, ' ').trim();
     if (!full) return;
     current = el;
     if (el.title) {
@@ -97,6 +107,25 @@ export function installOverflowTips(): void {
   });
   document.addEventListener('mouseout', (e) => {
     if (current && !current.contains(e.relatedTarget as Node | null)) hide();
+  });
+
+  /**
+   * Section 182: a help dot can be tabbed to, so tabbing to it has to do
+   * something.
+   *
+   * It is the one candidate that takes focus deliberately -- it exists to be
+   * read, and it holds nothing else. Adding a tab stop that did nothing when
+   * you landed on it would have left a keyboard worse off than before, not
+   * better, so focus reads it and blur puts it away.
+   */
+  document.addEventListener('focusin', (e) => {
+    const el = (e.target as Element | null)?.closest<HTMLElement>('[data-help]') ?? null;
+    if (!el || el === current) return;
+    hide();
+    show(el);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (current && current === (e.target as Element | null)?.closest('[data-help]')) hide();
   });
 
   /**

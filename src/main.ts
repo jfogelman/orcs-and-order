@@ -134,8 +134,7 @@ import {
   el,
   escapeHtml,
   isModalOpen,
-  openModal,
-} from './ui/dom';
+  openModal, HELP_DOT, } from './ui/dom';
 import { ABILITIES, abilitiesOf, abilityReady, abilityTargets, useAbility } from './sim/abilities';
 import type { AbilityId } from './sim/abilities';
 import { controlsMarkup } from './ui/controls';
@@ -892,7 +891,7 @@ class App {
           // promoting one.
           `<button class="small" data-act="read" data-city="${c.id}" title="Spend the turn finding out what is in it, and what it is building toward">Spy on ${escapeHtml(
             c.name,
-          )} &middot; <span class="risk">${escapeHtml(riskBand(unit, 'read'))}</span></button>`,
+          )} &middot; <span class="risk">${escapeHtml(riskBand(unit, 'read'))}</span></button>${HELP_DOT}`,
       )
       .join('');
     // Section 136 slice 5: wrecking the works. Priced per town rather than per
@@ -905,7 +904,7 @@ class App {
         (c) =>
           `<button class="small" data-act="wreck" data-city="${c.id}" title="Spend the turn putting sand in the gears. Being caught at this costs the agent.">Sabotage ${escapeHtml(
             c.name,
-          )} &middot; <span class="risk">${escapeHtml(sabotageBand(this.state, unit, c))}</span></button>`,
+          )} &middot; <span class="risk">${escapeHtml(sabotageBand(this.state, unit, c))}</span></button>${HELP_DOT}`,
       )
       .join('');
     // Section 136 slice 4. Offered wherever the spy is standing rather than
@@ -915,7 +914,7 @@ class App {
     const sweep = canSearch(unit).ok
       ? `<button class="small" data-act="sweep" title="Spend the turn looking for anybody who is not what they appear to be">Search for spies &middot; <span class="risk">${escapeHtml(
           riskBand(unit, 'search'),
-        )}</span></button>`
+        )}</span></button>${HELP_DOT}`
       : '';
     // Section 136 slice 8: a word in the wrong ear.
     const stir = near
@@ -924,7 +923,7 @@ class App {
         (c) =>
           `<button class="small" data-act="stir" data-city="${c.id}" title="Spend the day mentioning the right grievance to the right people. Takes patience away rather than forcing a riot.">Foment discontent in ${escapeHtml(
             c.name,
-          )} &middot; <span class="risk">${escapeHtml(riskBand(unit, 'incite'))}</span></button>`,
+          )} &middot; <span class="risk">${escapeHtml(riskBand(unit, 'incite'))}</span></button>${HELP_DOT}`,
       )
       .join('');
     // Section 184: buying the town itself. Quotes a price in gold rather than
@@ -937,7 +936,7 @@ class App {
         (c) =>
           `<button class="small" data-act="buytown" data-city="${c.id}" title="Make an offer for the whole place. Nothing is sacked, the garrison marches home, and a refusal names us.">Buy ${escapeHtml(
             c.name,
-          )} &middot; <span class="risk">${townPrice(this.state, c)}g</span></button>`,
+          )} &middot; <span class="risk">${townPrice(this.state, c)}g</span></button>${HELP_DOT}`,
       )
       .join('');
     // Section 136 slice 7: ask a town what it thinks of its neighbours.
@@ -947,7 +946,7 @@ class App {
         (c) =>
           `<button class="small" data-act="ask" data-city="${c.id}" title="Spend the day listening. Comes back with what they make of everybody else.">Ask around in ${escapeHtml(
             c.name,
-          )} &middot; <span class="risk">${escapeHtml(riskBand(unit, 'gossip'))}</span></button>`,
+          )} &middot; <span class="risk">${escapeHtml(riskBand(unit, 'gossip'))}</span></button>${HELP_DOT}`,
       )
       .join('');
     // Section 136 slice 6: somebody standing next to us who might be bought.
@@ -959,7 +958,7 @@ class App {
         (u) =>
           `<button class="small" data-act="offer" data-unit="${u.id}" title="Walk up and make an offer. Refused is caught, and the money is gone either way.">Make an offer to ${escapeHtml(
             unitType(appearsTo(u, this.viewerId).type).name,
-          )} &middot; <span class="risk">${askingPrice(u)}g</span></button>`,
+          )} &middot; <span class="risk">${askingPrice(u)}g</span></button>${HELP_DOT}`,
       )
       .join('');
     // Section 211: and somebody in the same trade, which is its own rung and
@@ -972,7 +971,7 @@ class App {
         (u) =>
           `<button class="small" data-act="double" data-unit="${u.id}" title="Pay their agent to report to us as well. They stay theirs and nothing about them changes. Refused, they may name us.">Buy ${escapeHtml(
             this.state.players[u.owner]?.name ?? 'their',
-          )}&rsquo;s agent &middot; <span class="risk">${doublePrice(u)}g</span></button>`,
+          )}&rsquo;s agent &middot; <span class="risk">${doublePrice(u)}g</span></button>${HELP_DOT}`,
       )
       .join('');
     const worn = unit.disguise?.owner;
@@ -3705,14 +3704,14 @@ class App {
           ${canSettle ? '<button class="small" data-act="found">Found City (B)</button>' : ''}
           ${
             unit.owner === this.viewerId && (unit.cargo?.length ?? 0) > 0
-              ? '<button class="small" data-act="allashore" title="Everybody off, onto the free shore next to the ship">All Ashore (W)</button>'
+              ? '<button class="small" data-act="allashore" title="Everybody off, onto the free shore next to the ship">All Ashore (W)</button>${HELP_DOT}'
               : ''
           }
           ${
             unit.owner === this.viewerId && !t.settler && !t.works && !t.spy
               ? `<button class="small${unit.exploring ? ' armed' : ''}" data-act="explore" title="Walk toward the unknown, halting at the first new sighting">${
                   unit.exploring ? 'Stop exploring' : 'Explore'
-                } (E)</button>`
+                } (E)</button>${HELP_DOT}`
               : ''
           }
           ${
@@ -3757,17 +3756,17 @@ class App {
           }
           ${
             canPost
-              ? `<button class="small" data-act="post" title="A hut with a spear leaning on it. A soldier standing here calms the nearest city of yours.">Build Post (G) &middot; ${POSTS.turns} turns</button>`
+              ? `<button class="small" data-act="post" title="A hut with a spear leaning on it. A soldier standing here calms the nearest city of yours.">Build Post (G) &middot; ${POSTS.turns} turns</button>${HELP_DOT}`
               : ''
           }
           ${
             canCaravan
-              ? `<button class="small" data-act="caravan" title="A ring of parked wagons. Anybody else's soldier that comes within sight of it can be asked to join you.">Raise Caravan (Q) &middot; ${CARAVANS.turns} turns</button>`
+              ? `<button class="small" data-act="caravan" title="A ring of parked wagons. Anybody else's soldier that comes within sight of it can be asked to join you.">Raise Caravan (Q) &middot; ${CARAVANS.turns} turns</button>${HELP_DOT}`
               : ''
           }
           ${
             canWreck
-              ? '<button class="small" data-act="pillage" title="Tear up this road. Costs the rest of this turn.">Pillage (P)</button>'
+              ? '<button class="small" data-act="pillage" title="Tear up this road. Costs the rest of this turn.">Pillage (P)</button>${HELP_DOT}'
               : ''
           }
           ${

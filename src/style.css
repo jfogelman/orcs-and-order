@@ -2963,3 +2963,55 @@ kbd {
 .map-fab {
   display: none;
 }
+
+/* ------------------------------------------- section 182: the help dot
+
+   A mouse reads a button's `title` by resting on it. A finger cannot: a tap
+   on a button does the thing, and `overflowTips` refuses to put a pop-up over
+   the panel that tap just changed. So the handful of buttons whose words say
+   what the label cannot -- what the order risks, what it costs, what the
+   thing it builds is for -- were readable one way only.
+
+   The dot is the way in, and it is not a button, so the tap path treats it
+   like any other declared tip. It carries no words of its own: `data-help`
+   means "my text is the title of the thing before me". */
+.help {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 3px;
+  vertical-align: middle;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--parchment, #d8c9a8);
+  font-family: var(--title-font, Georgia, serif);
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1;
+  cursor: help;
+  opacity: 0.72;
+  user-select: none;
+}
+
+.help:hover,
+.help:focus-visible {
+  opacity: 1;
+  border-color: var(--gold);
+}
+
+/* A finger wants more than 16 pixels. The dot keeps its drawn size and grows
+   an invisible margin of target around itself, which is why the padding is on
+   a pseudo-element rather than on the dot. */
+@media (max-width: 640px) {
+  .help {
+    position: relative;
+  }
+
+  .help::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+}

@@ -7,6 +7,7 @@ import { beginPlayerTurn, isOver } from '../../src/sim/turn';
 import { closeModal, isModalOpen } from '../../src/ui/dom';
 import { FACTIONS } from '../../src/model/factions';
 import { installOverflowTips } from '../../src/ui/overflowTips';
+import { HELP_DOT } from '../../src/ui/dom';
 import { TOUCH, allControls, controlsMarkup } from '../../src/ui/controls';
 import type { GameState, Unit } from '../../src/model/types';
 
@@ -258,6 +259,57 @@ describe('section 182: reading a tip without a mouse', () => {
     const el = host.querySelector('button')!;
     el.dispatchEvent(finger('pointerdown', 1, 10, 10));
     expect(shown(), 'no pop-up over the panel the tap just changed').toBeNull();
+  });
+
+  // -------------------------------------------- section 182: the help dot
+
+  it('reads a button\u2019s own words when the dot beside it is tapped', () => {
+    host.innerHTML = `<button title="Costs the rest of this turn">Wreck</button>${HELP_DOT}`;
+    const dot = host.querySelector('.help')!;
+    dot.dispatchEvent(finger('pointerdown', 1, 10, 10));
+    expect(shown()?.textContent).toBe('Costs the rest of this turn');
+  });
+
+  it('holds no words of its own, so the two can never come apart', () => {
+    // The dot is a constant. Change the button's title and the dot says the
+    // new thing, because there was never a second copy of the old one.
+    host.innerHTML = `<button title="First wording">Wreck</button>${HELP_DOT}`;
+    const button = host.querySelector('button')!;
+    const dot = host.querySelector('.help')!;
+    button.setAttribute('title', 'Second wording');
+    dot.dispatchEvent(finger('pointerdown', 1, 10, 10));
+    expect(shown()?.textContent).toBe('Second wording');
+    // The dot's own markup carries a screen-reader label and nothing else of
+    // the sentence -- no fragment of the title it is standing beside.
+    expect(HELP_DOT).not.toContain('wording');
+  });
+
+  it('does not press the button it belongs to', () => {
+    let pressed = 0;
+    host.innerHTML = `<button title="Costs the rest of this turn">Wreck</button>${HELP_DOT}`;
+    host.querySelector('button')!.addEventListener('click', () => pressed++);
+    const dot = host.querySelector('.help')!;
+    dot.dispatchEvent(finger('pointerdown', 1, 10, 10));
+    dot.dispatchEvent(finger('pointerup', 1, 10, 10));
+    expect(pressed, 'the dot is a sibling, not part of the button').toBe(0);
+    expect(shown()).toBeTruthy();
+  });
+
+  it('says nothing when the thing before it has nothing to say', () => {
+    host.innerHTML = `<button>Wreck</button>${HELP_DOT}`;
+    host.querySelector('.help')!.dispatchEvent(finger('pointerdown', 1, 10, 10));
+    expect(shown(), 'no title, no pop-up, rather than an empty box').toBeNull();
+  });
+
+  it('reads itself out when a keyboard lands on it', () => {
+    // It takes a tab stop deliberately, so landing on it has to do
+    // something -- a stop that did nothing would leave a keyboard worse off.
+    host.innerHTML = `<button title="Costs the rest of this turn">Wreck</button>${HELP_DOT}`;
+    const dot = host.querySelector<HTMLElement>('.help')!;
+    dot.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(shown()?.textContent).toBe('Costs the rest of this turn');
+    dot.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(shown()).toBeNull();
   });
 
   it('still hides on a mouse press, which is what it did before', () => {

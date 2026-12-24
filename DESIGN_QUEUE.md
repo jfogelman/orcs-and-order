@@ -18060,49 +18060,46 @@ rules are invisible in every desktop run and nothing else in the suite would
 notice them going. Where the classes are honoured is a width question only a
 browser answers, and that is the measurement above.
 
-### Slice 5: the four that were a key and nothing else
+### Slice 6: the words that sat on a button
 
-**The count in this section was wrong, and wrong by a lot.** "The ~26
-keyboard-only controls" was read off the length of `SHORTCUTS`. Checked
-against the panel instead of counted, almost every one of them already has a
-button: `H` is Mend, `X` is Halt, `U` is Resupply, `Y` is the Cover ability
-button, every Shift+ worker verb is in the panel, and `T` `A` `I` `P` `M`
-`Ctrl+S` `Enter` are top-bar buttons that fold into More. What a finger
-genuinely could not reach was **six**:
+`overflowTips` refuses to show anything when a **button** is tapped, and for
+a good reason: a tap on one already does something, and a pop-up over the
+panel that tap just changed is worse than no pop-up. The cost of that rule is
+the handful of buttons whose `title` says what the label cannot -- what the
+order risks, what it costs, what the thing it builds is for. Readable with a
+mouse, unreadable with a finger.
 
-| key | what it does | reachable another way? |
-| --- | --- | --- |
-| `V` | each side's land, edged in its colour | none |
-| `G` | the grid, on or off | none |
-| `C` | centre the view on the selected unit | none |
-| `0` | back to the middle zoom | none -- pinch does in and out, not reset |
-| `,` `.` | previous / next town of yours | the sidebar list, which on a phone is down |
-| `?` | the shortcut list | yes, through the Orcpedia, and `P` is on More |
+**Checked before building, and the stakes were lower than they looked.**
+Every one of those sentences is already in the Orcpedia: *What an order
+risks*, *The ladder, cheapest first*, *Garrison posts*, *Caravans*,
+*Pillaging*, *Improving the land*, *Clicking, marching and exploring*,
+*Recruiting*. And the spy buttons carry their risk band on the button face,
+because section 136 decided the risk rides on the button the way a road's
+cost does. So this is not hidden rules -- it is a convenience a mouse gets
+and a finger does not. Jeremy, told that, still wanted the dot.
 
-So: four view controls and the town cycle, and the town cycle is the gap
-slice 4 wrote up as known-and-left, arriving from the other direction.
+**Fourteen dots**: the eight spy verbs, All Ashore, Explore, Build Post,
+Caravan, Wreck, and Placate in the city panel.
 
-**All of it went in the minimap sheet, which is now the map sheet.** Jeremy
-took the recommendation. Every one of the four answers *"what am I looking
-at"*, which is the sheet's own question, so they need no new home and no new
-button on a bar that just gave up its title for want of room. The town list
-went in with them, and it is **better than the keys it replaces**: you pick
-the town instead of cycling past the ones you did not want. Tapping one jumps
-the camera, closes the sheet and opens the town.
+**It carries no words of its own.** `data-help` means *"my text is the title
+of the thing before me"*, so the sentence a mouse reads by hovering the
+button and the one a finger reads by tapping the dot are the same sentence
+and cannot come apart -- the same argument section 73 made for one table
+serving the key handler and the Orcpedia both. There is a test that changes
+the button's title and watches the dot say the new thing.
 
-Centring is offered only when something is in hand, and like a tap on the
-small map it closes the sheet behind it -- it took you somewhere, so it gets
-out of the way. The two toggles carry the `armed` class the panel's buttons
-use, so the sheet says which is on rather than leaving you to look.
+**Left out on purpose:** the building chips and garrison buttons in the city
+panel, whose titles are blurbs and which are already links into the Orcpedia
+entry that holds the same blurb; and the top bar, whose titles are short and
+whose buttons fold into More.
 
-The small map is capped at 24vh. At 375 wide it was 286px on its own, which
-left the sheet no room for the half of it that is new; the whole sheet is
-344px with one town in the list.
+A keyboard can tab to the dot, so landing on it reads it out. A tab stop that
+did nothing when you reached it would have left a keyboard worse off than
+before, not better.
 
-Measured at 375x812: four buttons, both toggles flipping the overlay and
-their own marks with it, Middle zoom returning `zoomIndex` 4 to 2, Centre
-disabled with nothing selected and closing the sheet with something,
-Skullgrind in the list and a tap on it opening the town.
+Verified in the browser: hovering the dot shows the button's title verbatim,
+tapping it shows the same words **and does not press the button**, tapping
+again puts it away, and the dot is 16px drawn with a 34px target on a phone.
 
 ### Slice 7: what a real phone showed that the emulator did not
 
@@ -18163,8 +18160,6 @@ found on a phone. The stand-in is a get/set pair now, deleted in a `finally`.
 
 ### What is still not done
 
-- The eight prose `title`s that sit on buttons, which the tap path skips on
-  purpose. (In flight: PR #216.)
 - `?` itself, which is only reachable through the Orcpedia on a phone. Left
   on purpose: it is a list of keys, and the reader has no keys.
 - The city panel is still 1,709px of scrolling on a phone. Putting the right
