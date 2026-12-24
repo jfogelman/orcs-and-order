@@ -2557,3 +2557,260 @@ kbd {
   opacity: 0.62;
   font-style: italic;
 }
+
+/* The folded selection sheet's header: a line of what is left to spend and
+   what is wrong, in place of the stat rows. Both of these exist only where
+   the sheet does -- on a wide screen the panel has a column of its own and
+   nothing to gain by hiding half of itself. */
+.panel-brief,
+.panel-expand {
+  display: none;
+}
+
+.cond {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* The same glyphs the map draws on the tile: a gold ! for a unit out of
+   supply, a red cross for one that cannot fight properly. Repeating the mark
+   rather than the sentence is the whole point -- the sentence is in the tip,
+   and a finger can open a tip since slice 1. */
+.cond-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(20, 16, 12, 0.85);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.cond.warn .cond-mark {
+  color: #e8b23c;
+}
+
+.cond.bad .cond-mark {
+  color: #e0603c;
+}
+
+/* ------------------------------------------------- section 182: the phone
+
+   Jeremy's ruling: **bottom sheets over the map**, one at a time -- not the
+   desktop columns squeezed, because a 390-point screen given a 274px side
+   panel and a 274px minimap is mostly furniture. So below 640px the map keeps
+   the whole viewport and everything else slides up over it.
+
+   640px rather than the 560 and 720 already in this file: those two govern
+   the insides of panels, this one governs the shell, and a window narrow
+   enough to want sheets is wider than one whose city grid has to go
+   single-column. A small laptop window gets the sheets too, which is correct
+   -- the layout should follow the width it has, not a guess at the device.
+
+   The top bar needs almost nothing: `ui/topbarMore.ts` has folded its buttons
+   into a More menu since section 73, and it measures overflow rather than
+   asking how wide the screen is, so it already does the right thing here. */
+@media (max-width: 640px) {
+  #topbar {
+    height: 42px;
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  /* The title is the one thing on the bar nobody needs mid-game, and it is
+     also the widest. The stats stay. */
+  .brand {
+    display: none;
+  }
+
+  /* The research readout is the next-widest and the only one with a home of
+     its own: it is the whole of the Advances screen, a tap away. */
+  .stat.wide {
+    display: none;
+  }
+
+  /* ------------------------------------------- the sheet, folded away
+
+     Jeremy: *"hide most of the info on the selected unit but allow a quick
+     expand to see the full set."* What is hidden is what does not change --
+     attack and defence belong to the unit type, health is a bar on the map,
+     the blurb is the Orcpedia's. What is kept is what is left to spend, what
+     is wrong, what the unit is in the middle of, and every button. */
+  .panel-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .panel-name {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Only while folded. Expanded, the rows say all of this in words, and a
+     summary of what is directly beneath it is just a taller panel. */
+  #game:not(.compact) .panel-brief {
+    display: none;
+  }
+
+  .panel-brief {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .panel-expand {
+    display: inline-block;
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    padding: 3px 9px;
+  }
+
+  /* Chips stay: "marching to (31, 18)", "laying a road, 2 turns left" are the
+     unit's orders, which is the one thing in the body that changes while you
+     are looking at it. Cargo rows stay too -- they carry the Ashore button,
+     and hiding a button was never the idea. */
+  #game.compact #sidebar .panel-body .stat-row:not(.cargo-row),
+  #game.compact #sidebar .panel-body .flavor {
+    display: none;
+  }
+
+  /* With the stats gone the sheet is a header and a row of buttons, so it
+     needs far less of the screen. Expanded, it takes what it took before. */
+  #game.compact #sidebar {
+    max-height: 34vh;
+  }
+
+  /* ------------------------------------------------------------- sheets */
+  #sidebar,
+  #minimap-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    border-radius: 10px 10px 0 0;
+    border: 2px solid var(--edge);
+    border-bottom: none;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55);
+    /* Clear of a home indicator on a notched phone, and of nothing at all on
+       a browser that has never heard of one. */
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    transition: transform 160ms ease-out;
+    z-index: 9;
+  }
+
+  /* A sheet closes by leaving, not by vanishing: the slide is what says it is
+     still there to be brought back. `transform` rather than `display` so it
+     animates, and `visibility` so a closed sheet cannot be tapped through. */
+  #sidebar.empty,
+  #game.minimap-up #sidebar,
+  #minimap-panel {
+    transform: translateY(100%);
+    visibility: hidden;
+  }
+
+  #game.minimap-up #minimap-panel {
+    transform: translateY(0);
+    visibility: visible;
+  }
+
+  #sidebar {
+    max-height: 46vh;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, var(--stone), var(--stone-lo));
+    overscroll-behavior: contain;
+  }
+
+  #sidebar.empty {
+    /* Belt and braces: an empty sheet that somehow stays on screen should at
+       least not eat taps meant for the map underneath it. */
+    pointer-events: none;
+  }
+
+  #minimap-panel {
+    width: auto;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #minimap-panel canvas {
+    width: 100%;
+    height: auto;
+  }
+
+  /* The log is still worth having and is no longer worth 168 pixels. Three
+     lines above the sheet, and the rest by scrolling. */
+  #logbox {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    max-height: 58px;
+    font-size: 11.5px;
+    z-index: 7;
+  }
+
+  /* A sheet sits over the log, so the log gets out from under it rather than
+     being read through it. Only while one is actually up: with nothing
+     selected the log has the foot of the screen to itself. */
+  /* `--sheet-h` is the height of whichever sheet is up, measured and handed
+     over by the app, because a sheet's height is its content's and the vh
+     figures here are only a cap it rarely reaches. The fallback keeps the log
+     where it belongs if the measurement has not happened yet. */
+  #game.sheet-up #logbox,
+  #game.minimap-up #logbox {
+    bottom: calc(var(--sheet-h, 46vh) + 6px);
+  }
+
+  /* The one tap that brings the whole map back, and only on the screens that
+     have no room for a docked minimap.
+
+     **Top right, not bottom right.** A thumb reaches the bottom corner more
+     easily and that is where it was first put -- on top of the selection
+     sheet, which is also anchored there. Chasing the sheet's height with a
+     custom property would have worked and would have meant the button that
+     opens a sheet moves whenever anything is selected. Out of the sheets'
+     half of the screen entirely is steadier. */
+  .map-fab {
+    display: inline-block;
+    position: fixed;
+    right: 10px;
+    top: 50px;
+    z-index: 11;
+    padding: 8px 14px;
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+
+  /* A modal on a phone is the screen, not a card floating in the middle of
+     it: 24px of backdrop on each side of a 375px window is 13% of the width
+     spent on margin. */
+  .modal-backdrop {
+    padding: 6px;
+  }
+
+  .modal {
+    max-width: 100vw;
+    max-height: 94vh;
+  }
+}
+
+/* No room for a sheet to slide out of: the button only exists where the
+   sheets do. */
+.map-fab {
+  display: none;
+}

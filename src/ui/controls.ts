@@ -99,6 +99,11 @@ export const TOUCH: Control[] = [
   },
   { group: 'By touch', keys: 'Drag', does: 'Pan the map' },
   { group: 'By touch', keys: 'Pinch', does: 'Zoom, around the point between your fingers' },
+  {
+    group: 'By touch',
+    keys: 'Map',
+    does: 'The small map, on a screen too narrow to keep it in a corner. It puts itself away once you have jumped somewhere',
+  },
   { group: 'By touch', keys: 'Tap the minimap', does: 'Jump the view there' },
   {
     group: 'By touch',

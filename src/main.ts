@@ -262,6 +262,14 @@ class App {
    * `onLeftClick`. Null the rest of the time, which is almost always.
    */
   private tapAgain: { x: number; y: number; unitId: number } | null = null;
+  /**
+   * Section 182: whether the selection sheet is showing everything.
+   *
+   * A preference rather than a per-selection state, because a player
+   * comparing two units should not have to ask twice. Not saved to disk: it
+   * is a reading of this screen on this visit, not a setting.
+   */
+  private sheetExpanded = false;
   /** Turn on which the battle theme may give way to the world theme again. */
   private calmAgainOnTurn = -1;
   /** How much of the log has already been turned into noise. */
@@ -2721,6 +2729,16 @@ class App {
     el<HTMLButtonElement>('btn-mute').addEventListener('click', () =>
       openAudioMenu(() => this.refreshMuteButton()),
     );
+    // Section 182: on a phone the minimap is a sheet rather than a corner
+    // panel, and this is the one tap that brings it up. The button is hidden
+    // by CSS on anything wide enough to show the minimap where it has always
+    // been, so on a desktop this listener never fires.
+    el<HTMLButtonElement>('btn-minimap').addEventListener('click', () =>
+      this.showMinimapSheet(!el('game').classList.contains('minimap-up')),
+    );
+    // Tapping the small map is "take me there", and taking you there is the
+    // end of the errand: the sheet closes so you can see where you landed.
+    this.minimapCanvas.addEventListener('pointerup', () => this.showMinimapSheet(false));
     // Said from the stored preference at once, not on the first click. The page
     // ships reading "Sound: on", and this only ran when somebody touched something
     // -- so a player who had muted the game reloaded into a button claiming the
@@ -3336,6 +3354,99 @@ class App {
     box.scrollTop = box.scrollHeight;
   }
 
+  /**
+   * Section 182: raise or lower the minimap sheet, and nothing else with it.
+   *
+   * Jeremy's ruling is one sheet at a time. Rather than a controller that
+   * knows about every sheet there might be, the state is a single class on
+   * `#game` and the stylesheet decides what that means -- which keeps the
+   * one-at-a-time rule in the place that can see the whole layout, and keeps
+   * this method to the one fact it knows.
+   */
+  private showMinimapSheet(up: boolean): void {
+    el('game').classList.toggle('minimap-up', up);
+    this.syncSheetRoom();
+  }
+
+  /**
+   * Section 182: tell the stylesheet how tall the sheet that is up actually
+   * is, so the log can sit just above it.
+   *
+   * The sheets have a *cap* -- 46vh, or 34vh folded -- and almost never reach
+   * it: a peon's folded sheet is 174px where the cap is 276. Positioning the
+   * log off the cap left it floating a hundred pixels clear of the thing it
+   * was supposed to be sitting on. The one number CSS cannot work out for
+   * itself is passed in.
+   *
+   * Deliberately **not** used for the Map button, which is an opener: a
+   * button that moves whenever something is selected is harder to find than
+   * one that never moves.
+   */
+  private syncSheetRoom(): void {
+    const game = el('game');
+    const up = game.classList.contains('minimap-up')
+      ? el('minimap-panel')
+      : game.classList.contains('sheet-up')
+        ? el('sidebar')
+        : null;
+    game.style.setProperty('--sheet-h', `${up?.offsetHeight ?? 0}px`);
+  }
+
+  /**
+   * Section 182: what the selection sheet says while it is folded away.
+   *
+   * On a phone the panel was 328 pixels of an 812-pixel screen and most of it
+   * never changed. Attack and defence are a property of the unit **type**, so
+   * they are the same for every peon you will ever select; health is already
+   * a bar over the unit's head; the blurb is the Orcpedia's, a tap away on
+   * the name. What is worth the room is what the unit has left to spend and
+   * what is wrong with it.
+   *
+   * **The marks are the map's marks.** A unit out of supply already wears a
+   * gold `!` and a disarmed one a red cross, drawn on the tile since long
+   * before any of this. The sheet used to answer with five lines of red prose
+   * saying the same thing in words; now it shows the same glyph, and the
+   * words are in the tip behind it -- which a finger can open, because slice
+   * 1 gave the tips a tap path.
+   */
+  private unitBrief(unit: Unit): string {
+    const t = unitType(unit.type);
+    const pill = (kind: string, glyph: string, label: string, tip: string) =>
+      `<span class="cond ${kind}" title="${escapeHtml(tip)}" tabindex="0">` +
+      `<span class="cond-mark">${glyph}</span>${escapeHtml(label)}</span>`;
+
+    const conds: string[] = [];
+    if (!inSupply(this.state, unit)) {
+      conds.push(
+        pill(
+          'warn',
+          '!',
+          'Out of supply',
+          'Too far from your capital, an outpost or a town you have long held \u00b7 fights weakly and cannot heal',
+        ),
+      );
+    }
+    if (unit.disarmed) {
+      conds.push(
+        pill('bad', '\u00d7', 'Disarmed', 'Threw its axe \u00b7 quarter strength until it gets one back'),
+      );
+    }
+    for (const st of statusesOf(unit)) {
+      conds.push(
+        pill(
+          'bad',
+          '\u00d7',
+          STATUS_RULES[st.kind].label,
+          `${STATUS_RULES[st.kind].blurb} \u00b7 ${st.turns} ${st.turns === 1 ? 'turn' : 'turns'} left`,
+        ),
+      );
+    }
+    return (
+      `<span class="brief-moves" title="Movement left this turn">` +
+      `${formatMoves(unit.moves)} / ${t.move}</span>${conds.join('')}`
+    );
+  }
+
   private refreshSidebar(): void {
     // Most unit actions land here rather than in refreshHud, and dealing with a
     // unit is exactly what changes how many are still waiting -- so this is also
@@ -3345,6 +3456,15 @@ class App {
     this.refreshEndTurn();
     const panel = el('selection');
     const unit = this.selected;
+    // Section 182: on a phone the sidebar is a bottom sheet, and a sheet
+    // reading "Nothing selected." is a sheet in the way. The classes say what
+    // is true -- something is selected, a sheet is up -- and the stylesheet
+    // decides what that looks like at each width.
+    el('sidebar').classList.toggle('empty', !unit);
+    el('game').classList.toggle('sheet-up', !!unit);
+    // On `#game` rather than on the sheet itself: the log sits outside the
+    // sheet and has to know how much room the sheet is taking.
+    el('game').classList.toggle('compact', !this.sheetExpanded);
 
     if (unit) {
       const t = unitType(unit.type);
@@ -3366,8 +3486,12 @@ class App {
       );
       panel.innerHTML = `
         <div class="panel-title">
-          <a href="#" class="pedia-link" data-pedia="${escapeHtml(t.id)}"
-             title="Look it up in the Orcpedia">${escapeHtml(t.name)}</a>${unit.rank > 0 ? ` <span class="muted">· ${RANK_NAMES[unit.rank] ?? 'veteran'}</span>` : ''}
+          <span class="panel-name"><a href="#" class="pedia-link" data-pedia="${escapeHtml(t.id)}"
+             title="Look it up in the Orcpedia">${escapeHtml(t.name)}</a>${unit.rank > 0 ? ` <span class="muted">· ${RANK_NAMES[unit.rank] ?? 'veteran'}</span>` : ''}</span>
+          <span class="panel-brief">${this.unitBrief(unit)}</span>
+          <button class="panel-expand" data-act="sheet" title="${
+            this.sheetExpanded ? 'Fold the panel away and see more map' : 'The rest of what is known about it'
+          }">${this.sheetExpanded ? 'Less ▴' : 'More ▾'}</button>
         </div>
         <div class="panel-body">
           <div class="stat-row"><span class="label">Attack / Defence</span><span class="value">${
@@ -3659,6 +3783,10 @@ class App {
             case 'found':
               this.orderFound();
               break;
+            case 'sheet':
+              this.sheetExpanded = !this.sheetExpanded;
+              this.refreshSidebar();
+              break;
             case 'road':
               this.orderRoad();
               break;
@@ -3764,6 +3892,7 @@ class App {
           }
         });
       });
+      this.syncSheetRoom();
       return;
     }
 
@@ -3777,6 +3906,7 @@ class App {
         }
       });
     });
+    this.syncSheetRoom();
   }
 
   private tileReadout(): string {
