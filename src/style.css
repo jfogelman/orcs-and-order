@@ -2944,6 +2944,33 @@ kbd {
     order: -1;
   }
 
+  /* Folded away, each section is its title and nothing else. What the town
+     is making stays open, because that is what the panel is for; the rest
+     is a line each until asked for. The chevron and the pointer live here
+     too -- on a wide screen there is nothing to fold and a title that looked
+     pressable would be lying. */
+  .city-section > .panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .city-section > .panel-title::after {
+    content: '\25BE';
+    font-size: 11px;
+    opacity: 0.55;
+  }
+
+  .city-section.folded > .panel-title::after {
+    content: '\25B8';
+  }
+
+  .city-section.folded > :not(.panel-title) {
+    display: none;
+  }
+
   /* 23 pixels is half a fingertip. These six sit in a row of their own and
      are the most consequential buttons in the panel -- buying a unit outright
      and handing the town's choices to an advisor. */
