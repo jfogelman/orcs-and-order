@@ -371,6 +371,101 @@ function turnsLeft(state: GameState, city: City, perTurn: number): number | null
   return Math.max(1, Math.ceil((cost - city.shields - workBanked(state, city)) / perTurn));
 }
 
+/**
+ * Section 182: the town's sections, foldable on a phone.
+ *
+ * Putting the production column first made you *land* on what you came for;
+ * it did not make the panel shorter, and at 390px it is still some 1,700
+ * pixels of it. Folding does: what the town is making stays open, and the
+ * land, the garrison, the palace and the rest are a line each until asked
+ * for.
+ *
+ * **Wrapped here rather than in the markup above.** A section is a
+ * `.panel-title` and everything after it up to the next one, and three of
+ * them are conditional -- trade routes, the palace, the garrison's empty
+ * case. Building the wrappers from what was rendered means a section added
+ * later folds without anybody remembering to wrap it, which is the same
+ * argument section 73 made for one table over two.
+ */
+const foldedSections = new Set<string>();
+const knownSections = new Set<string>();
+
+/** The one that stays open: what the town is making. */
+const KEPT_OPEN = 'building';
+
+/**
+ * A key that survives the panel re-rendering itself.
+ *
+ * Titles carry live text -- "Building: Goblin (5 turns)", "The State of
+ * Skullgrind" -- so the whole string is no good as a name: it changes when
+ * the town changes its mind or you rename the place. Everything up to the
+ * colon, with the town's own name taken out, does not.
+ */
+function sectionKey(title: string, cityName: string): string {
+  return title.split(':')[0].replace(cityName, '').trim().toLowerCase() || 'section';
+}
+
+function foldSections(root: HTMLElement, cityName: string, keepOpen: string[]): void {
+  // The affordance and the hiding both live in the phone breakpoint, so on a
+  // wider screen a toggle would be a tab stop and a pointer cursor on
+  // something that never changes. Bound only where it does something.
+  //
+  // `matchMedia` is the right question and is not always there to ask --
+  // jsdom has no media engine at all, and eighteen existing tests opened a
+  // town and died on it. The width is the same question answered coarsely.
+  const narrow = window.matchMedia
+    ? window.matchMedia('(max-width: 640px)').matches
+    : window.innerWidth <= 640;
+
+  root.querySelectorAll<HTMLElement>('.city-grid > div').forEach((column) => {
+    let section: HTMLElement | null = null;
+    for (const child of [...column.children]) {
+      if (child.classList.contains('panel-title')) {
+        section = document.createElement('section');
+        section.className = 'city-section';
+        column.insertBefore(section, child);
+      }
+      if (section) section.appendChild(child);
+    }
+  });
+
+  root.querySelectorAll<HTMLElement>('.city-section').forEach((section) => {
+    const title = section.querySelector<HTMLElement>('.panel-title');
+    if (!title) return;
+    const key = sectionKey(title.textContent ?? '', cityName);
+
+    // A section is folded the first time it is seen unless it is the one
+    // worth opening on, and after that it is whatever the player left it.
+    if (!knownSections.has(key)) {
+      knownSections.add(key);
+      if (key !== KEPT_OPEN) foldedSections.add(key);
+    }
+    if (keepOpen.includes(key)) foldedSections.delete(key);
+
+    const paint = () => {
+      const shut = foldedSections.has(key);
+      section.classList.toggle('folded', shut);
+      if (narrow) title.setAttribute('aria-expanded', String(!shut));
+    };
+    paint();
+    if (!narrow) return;
+
+    title.setAttribute('role', 'button');
+    title.tabIndex = 0;
+    const toggle = () => {
+      if (foldedSections.has(key)) foldedSections.delete(key);
+      else foldedSections.add(key);
+      paint();
+    };
+    title.addEventListener('click', toggle);
+    title.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      toggle();
+    });
+  });
+}
+
 export function openCityPanel(
   state: GameState,
   city: City,
@@ -635,6 +730,13 @@ export function openCityPanel(
     body,
     width: 'min(920px, 94vw)',
     onMount: (root) => {
+      // Section 182: before anything else, because every handler below looks
+      // the elements up again and this moves them into wrappers.
+      //
+      // A piece arriving at the palace unfolds the palace: the fade it is
+      // about to play is the whole reason the panel scrolls there, and a
+      // folded section would have swallowed it.
+      foldSections(root, city.name, arriving ? ['the capital'] : []);
       // A piece just given to the capital fades in for under two seconds, and the
       // capital sits below the fold of this panel -- so without this the whole
       // arrival happened where nobody was looking. Instant, not smooth, so the

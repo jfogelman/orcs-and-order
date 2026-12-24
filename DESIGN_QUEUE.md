@@ -18158,14 +18158,55 @@ it when it pins the log. That is exactly the trap in
 `ui-tests-leak-between-tests`, walked into while writing a test for a bug
 found on a phone. The stand-in is a get/set pair now, deleted in a `finally`.
 
+### Slice 8: the town, folded
+
+Slice 7 put the production column first, which made you *land* on what you
+came for and did nothing about the 1,709 pixels underneath it. Folding does.
+
+| at 390px | content | pane |
+| --- | --- | --- |
+| before | 1,709px | 738px |
+| production first (slice 7) | 1,709px | 738px |
+| folded (this) | **413px** | 413px |
+
+The whole town fits one screen with no scrolling at all. What it is making
+stays open, because that is what the panel is for; the land, the garrison,
+the palace, the structures are a line each until asked for.
+
+**The wrappers are built from what was rendered, not written into the
+markup.** A section is a `.panel-title` and everything after it up to the
+next one, and several are conditional -- trade routes, the palace, the
+garrison's empty case. A pass over the mounted panel means a section added
+later folds without anybody remembering to wrap it, which is the argument
+section 73 made for one table over two.
+
+**The fold survives a redraw.** The panel reopens itself after almost every
+click in it, so a fold that forgot would undo the player's work each time.
+Remembered by a key that is the heading up to its colon with the town's name
+taken out, because the headings carry live text -- *"Building: Goblin (5
+turns)"*, *"The State of Skullgrind"* -- and the whole string changes when
+the town changes its mind.
+
+**A heading is a button only where it does something.** On a wide screen the
+stylesheet hides nothing, so no chevron, no pointer, no tab stop and no
+`role` -- the same reasoning as the help dot's tab stop in slice 6, in the
+other direction. Where it is a button it takes Enter and Space.
+
+**A piece arriving at the palace unfolds the palace.** The panel scrolls
+there so a two-second fade is seen, and a folded section would have
+swallowed the thing it scrolled to.
+
+### What it cost: eighteen tests, instantly
+
+`window.matchMedia` is the right question and jsdom has no media engine to
+ask, so the first version took down every existing test that opens a town.
+The width is the same question answered coarsely, and it is what the new
+tests use to ask for a phone.
+
 ### What is still not done
 
 - `?` itself, which is only reachable through the Orcpedia on a phone. Left
   on purpose: it is a list of keys, and the reader has no keys.
-- The city panel is still 1,709px of scrolling on a phone. Putting the right
-  column first means you land on what matters; it does not make the panel
-  shorter. Folding its sections is the next idea, and nobody has asked for it
-  yet.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 
