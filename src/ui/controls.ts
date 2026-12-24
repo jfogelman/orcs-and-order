@@ -107,6 +107,11 @@ export const TOUCH: Control[] = [
   { group: 'By touch', keys: 'Tap the minimap', does: 'Jump the view there' },
   {
     group: 'By touch',
+    keys: 'Tap the dot beside a button',
+    does: 'What the order does, and what it risks \u00b7 the words a mouse gets by resting on the button',
+  },
+  {
+    group: 'By touch',
     keys: 'Tap a face, a stat or the mood bar',
     does: 'Read what it says, where a mouse would hover. Tap it again to put it away',
   },
