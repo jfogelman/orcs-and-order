@@ -18101,12 +18101,71 @@ Verified in the browser: hovering the dot shows the button's title verbatim,
 tapping it shows the same words **and does not press the button**, tapping
 again puts it away, and the dot is 16px drawn with a 34px target on a phone.
 
+### Slice 7: what a real phone showed that the emulator did not
+
+Jeremy played it on his own iPhone and sent a screenshot. Three of the four
+things in it were invisible at 375x812 in a desktop browser, which is the
+lesson of the slice: an emulated viewport is the right instrument for layout
+and a poor one for everything else.
+
+**1. An empty box above the side's name.** `.topbar-menu` sets
+`display: flex`, and the closed menu carries the `hidden` attribute -- an
+author rule against a UA rule, so the author rule wins and the **closed**
+menu is painted: an empty bordered box, 170 by 16, in the top-left corner.
+On a desktop it lands on the title, dark on dark. On a phone the title is
+hidden and the box is alone. One line:
+`.topbar-menu[hidden] { display: none; }`.
+
+**2. The log, cut through the middle of its first line.** The box pins itself
+to the newest entry, so the moment there is more news than room the oldest
+visible line is sliced in half -- which reads as a broken panel rather than a
+scrolled one. The phone's log also only had 58px, two and a half lines.
+Now 84px, and a `scrolled` class the app sets when there really is something
+above, so the stylesheet can fade that edge *only then*. A permanent fade on
+the first line would be a decoration pretending to be information.
+
+**3. End Turn, off the right-hand edge.** The one button that must never fold
+was at x=376 on a 390px screen. Two causes: the side's name took 166px, and
+"End Turn" is 79px of words. The name now ellipses with a **96px floor** --
+allowed to shrink freely it collapsed to "Th...", which is not a side's name,
+and the bar would rather fold a button than leave a player unable to tell who
+they are. End Turn is an arrow, with the words left in the DOM at no size so
+a screen reader still reads them.
+
+**Except when it is armed.** The button then says *"3 waiting -- End
+anyway"*, and that sentence is the whole point of the warning press. A glyph
+cannot say it, so the words come back. Measured after: the bar folds the mute
+button into More, the name keeps 133px, and End Turn ends at 382 of 390.
+
+**4. The city panel, which was the last thing on this section's list.** The
+width was never the problem. At 390px it is **1,709 pixels of content in a
+738-pixel pane**, and *Building: Goblin (5 turns)* -- the thing you opened
+the town to see -- was 1,207 of them down, below the land, the garrison, the
+palace and the standing structures. On a desktop those are two columns side
+by side and the order means nothing; stacked, order is everything.
+
+The columns already exist and already stack at 760px, so it is one line:
+`order: -1` on the second. Opening a town now opens on what it is making.
+Six buttons in that column were 23px tall -- half a fingertip, on the two
+most consequential controls in the panel, buying a unit outright and handing
+the town's choices to an advisor -- and are 32 now.
+
+### What this cost, and the lesson repeated
+
+Writing the test for the log, I faked `scrollTop` as a read-only property and
+every later test in the file failed somewhere else, because the app assigns
+it when it pins the log. That is exactly the trap in
+`ui-tests-leak-between-tests`, walked into while writing a test for a bug
+found on a phone. The stand-in is a get/set pair now, deleted in a `finally`.
+
 ### What is still not done
 
-- A city panel that is a full-screen modal on a phone rather than a card: it
-  fits, but it was not designed for the width.
 - `?` itself, which is only reachable through the Orcpedia on a phone. Left
   on purpose: it is a list of keys, and the reader has no keys.
+- The city panel is still 1,709px of scrolling on a phone. Putting the right
+  column first means you land on what matters; it does not make the panel
+  shorter. Folding its sections is the next idea, and nobody has asked for it
+  yet.
 
 ## 183. The column section 180 asked for and did not have — DONE, and it answered 180
 

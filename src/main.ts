@@ -2580,12 +2580,29 @@ class App {
     div.textContent = message;
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
+    this.markLogScrolled();
+  }
+
+  /**
+   * Say whether the log has anything above what it is showing.
+   *
+   * The box pins itself to the newest line, so as soon as there is more news
+   * than room the oldest visible line is cut through the middle -- which
+   * reads as a broken panel rather than a scrolled one. The class lets the
+   * stylesheet fade that edge, and only while it is true.
+   */
+  private markLogScrolled(): void {
+    const box = el('logbox');
+    box.classList.toggle('scrolled', box.scrollTop > 1);
   }
 
   // ----------------------------------------------------------------- input
 
   private bindEvents(): void {
     window.addEventListener('resize', () => this.resize());
+    // Scrolling the log by hand is the other way the top edge stops being the
+    // top of the news.
+    el('logbox').addEventListener('scroll', () => this.markLogScrolled());
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // Browsers block all playback until the user has interacted with the page,
