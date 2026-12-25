@@ -80,6 +80,31 @@ export const NAVAL_TRACE = {
   rendezvousWaits: 0,
   /** Times the wait ran out and the boat went in alone anyway. */
   rendezvousGaveUp: 0,
+  /**
+   * Section 221, the second instrument: **why a landing party is 1.65 and not
+   * three.**
+   *
+   * Section 118's hypothesis was three soldiers beside a walled town and three
+   * sections were built on it, but the first counter to ask -- landings
+   * against soldiers landed -- came back at 1.65. Two candidates, and the
+   * columns above cannot separate them: boats setting out part-loaded, or
+   * boats arriving full at a beach with nowhere to put anybody.
+   *
+   * These settle it. `departures` is voyages, counted once each however many
+   * times a blocked carrier re-decides where to go, which is what makes it a
+   * denominator `invasionPicks` could never be. `departSoldiers / departures`
+   * is how full a boat sails and tests the first candidate; `berths` and
+   * `stuck` test the second.
+   */
+  invasionDepartures: 0,
+  /** Soldiers aboard at the moment a voyage was set. */
+  invasionDepartSoldiers: 0,
+  /** Of those voyages, ones that set out on the clock rather than full up. */
+  invasionDepartTimeout: 0,
+  /** Free tiles to step onto, summed over arrivals: what the beach could take. */
+  invasionBerths: 0,
+  /** Passengers still aboard after unloading, because there was nowhere to go. */
+  invasionStuck: 0,
 };
 
 /**
@@ -624,11 +649,15 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     );
     const hasSettler = cargo.some((u) => unitType(u.type).settler);
     const waited = ship.voyageWait ?? 0;
+    // An invasion goes full, or after a long wait -- and never before the other
+    // carriers loading beside it are full too, so they land together. The two
+    // reasons are named apart because section 221 has to report which one sent
+    // each boat: a boat that sailed on the clock sailed part-loaded.
+    const full = roomAboard(ship) === 0 && !fleetLoading(state, ship);
+    const onTheClock = waited >= NAVAL.invasionWait;
     const ready = hasSettler
       ? roomAboard(ship) === 0 || !coming || waited >= NAVAL.waitTurns || cargo.some((u) => !unitType(u.type).settler)
-      : // An invasion goes full, or after a long wait -- and never before the
-        // other carriers loading beside it are full too, so they land together.
-        (roomAboard(ship) === 0 && !fleetLoading(state, ship)) || waited >= NAVAL.invasionWait;
+      : full || onTheClock;
     if (!ship.voyage && !ready) {
       ship.voyageWait = (ship.voyageWait ?? 0) + 1;
       return;
@@ -653,6 +682,17 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       }
       ship.voyage = { x: landing[0], y: landing[1], tx: target.x, ty: target.y };
       delete ship.voyageWait;
+
+      // One departure a voyage, however many times the route fails and this
+      // block runs again: `sailedWith` is set here and cleared only when the
+      // hold empties, so a carrier that discards a blocked voyage and picks
+      // another town is still the same boatload setting out.
+      if (!settler && ship.sailedWith === undefined) {
+        ship.sailedWith = cargo.length;
+        NAVAL_TRACE.invasionDepartures++;
+        NAVAL_TRACE.invasionDepartSoldiers += cargo.length;
+        if (!full && onTheClock) NAVAL_TRACE.invasionDepartTimeout++;
+      }
 
       // Section 221: a sibling already going somewhere. Counted on every arm,
       // because whether that ever happens is itself the question -- a fleet
@@ -727,21 +767,31 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     // aboard, and that is the case this counter has to be able to miss.
     const spiesAboard = (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
     const aboard = (ship.cargo ?? []).length;
+    // What the beach can take, asked before anybody steps off: `landingTiles`
+    // is the free land next to the boat, so after the first passenger lands it
+    // is a different number.
+    const berths = landingTiles(state, ship).length;
     unloadAll(state, ship, v.tx, v.ty);
     SPY_TRACE.crossLanded += spiesAboard - (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
     const landed = aboard - (ship.cargo ?? []).length;
     if (!hasSettler && landed > 0) {
       NAVAL_TRACE.invasionLandings++;
       NAVAL_TRACE.invasionLanded += landed;
+      NAVAL_TRACE.invasionBerths += berths;
+      NAVAL_TRACE.invasionStuck += aboard - landed;
       if (beside) NAVAL_TRACE.invasionLandedBeside++;
     }
-    if (!ship.cargo?.length) delete ship.voyage;
+    if (!ship.cargo?.length) {
+      delete ship.voyage;
+      delete ship.sailedWith;
+    }
     return;
   }
 
   delete ship.voyage;
   delete ship.voyageWait;
   delete ship.rendezvousWait;
+  delete ship.sailedWith;
 
   // Fetch whoever is asking, nearest first.
   const asking = state.units

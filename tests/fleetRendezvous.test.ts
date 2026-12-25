@@ -111,6 +111,11 @@ beforeEach(() => {
   NAVAL_TRACE.invasionLandedBeside = 0;
   NAVAL_TRACE.rendezvousWaits = 0;
   NAVAL_TRACE.rendezvousGaveUp = 0;
+  NAVAL_TRACE.invasionDepartures = 0;
+  NAVAL_TRACE.invasionDepartSoldiers = 0;
+  NAVAL_TRACE.invasionDepartTimeout = 0;
+  NAVAL_TRACE.invasionBerths = 0;
+  NAVAL_TRACE.invasionStuck = 0;
 });
 
 describe('whether an invasion is ever a fleet', () => {
@@ -312,5 +317,101 @@ describe('waiting at the beach', () => {
     expect(NAVAL_TRACE.invasionLandings).toBe(1);
     expect(NAVAL_TRACE.invasionLandedBeside).toBe(0);
     expect(NAVAL_TRACE.rendezvousWaits, 'nobody to wait for').toBe(0);
+  });
+});
+
+describe('why a boatload is what it is', () => {
+  it('counts a full boat setting out as three seats, no clock', () => {
+    board();
+    const ship = loaded(2, 9);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.invasionDepartures).toBe(1);
+    expect(NAVAL_TRACE.invasionDepartSoldiers).toBe(3);
+    expect(NAVAL_TRACE.invasionDepartTimeout, 'it was full, not late').toBe(0);
+    expect(ship.sailedWith).toBe(3);
+  });
+
+  it('counts a part-loaded boat that sailed on the clock', () => {
+    board();
+    const ship = carrier(2, 9);
+    load(ship, 1);
+    // `invasionWait` turns of waiting for a second soldier who never came. The
+    // readiness test lets it go, and this is the case that makes a landing
+    // party smaller than a boat.
+    ship.voyageWait = NAVAL.invasionWait;
+
+    actShip(state, ship, helpers);
+
+    expect(ship.voyage, 'it sailed').toBeTruthy();
+    expect(NAVAL_TRACE.invasionDepartures).toBe(1);
+    expect(NAVAL_TRACE.invasionDepartSoldiers, 'one of three seats').toBe(1);
+    expect(NAVAL_TRACE.invasionDepartTimeout).toBe(1);
+  });
+
+  it('holds a part-loaded boat that still has time', () => {
+    board();
+    const ship = carrier(2, 9);
+    load(ship, 1);
+
+    actShip(state, ship, helpers);
+
+    expect(ship.voyage).toBeFalsy();
+    expect(NAVAL_TRACE.invasionDepartures, 'nothing has set out').toBe(0);
+  });
+
+  it('counts one departure however often the route fails', () => {
+    board();
+    const ship = loaded(2, 9);
+
+    actShip(state, ship, helpers);
+    // What `actCarrier` itself does to a voyage it cannot path to. Without
+    // `sailedWith` the next call would count a second boatload setting out,
+    // which is exactly how `invasionPicks` came to be twice the landings and
+    // useless as a denominator.
+    delete ship.voyage;
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.invasionDepartures).toBe(1);
+    expect(NAVAL_TRACE.invasionDepartSoldiers).toBe(3);
+  });
+
+  it('reports the beach it found and who it could not put down', () => {
+    const { north } = board();
+    const ship = loaded(7, 1);
+    // Planted rather than sailed, so `sailedWith` is set by hand to what a
+    // real departure would have left on it.
+    ship.voyage = { x: 7, y: 1, tx: north.x, ty: north.y };
+    ship.sailedWith = 3;
+    // Two of the three tiles beside the beach are taken, so a full boat can
+    // only land one and the other two ride on. This is the other candidate for
+    // a party of 1.65, and the counters have to be able to tell it apart.
+    spawnUnit(state, 1, 'goblin', 8, 0);
+    spawnUnit(state, 1, 'goblin', 8, 2);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.invasionBerths, 'one tile to step onto').toBe(1);
+    expect(NAVAL_TRACE.invasionLanded).toBe(1);
+    expect(NAVAL_TRACE.invasionStuck, 'two still aboard').toBe(2);
+    expect(ship.cargo?.length).toBe(2);
+    expect(ship.voyage, 'the voyage is not over: the other two land next turn').toBeTruthy();
+    expect(ship.sailedWith, 'and it is still the same boatload').toBe(3);
+  });
+
+  it('forgets the boatload once the hold is empty', () => {
+    const { north } = board();
+    const ship = loaded(7, 1);
+    ship.voyage = { x: 7, y: 1, tx: north.x, ty: north.y };
+    ship.sailedWith = 3;
+
+    actShip(state, ship, helpers);
+
+    expect(ship.cargo?.length ?? 0).toBe(0);
+    expect(ship.voyage).toBeUndefined();
+    expect(NAVAL_TRACE.invasionStuck).toBe(0);
+    expect(NAVAL_TRACE.invasionBerths, 'three free tiles beside the beach').toBe(3);
+    expect(ship.sailedWith).toBeUndefined();
   });
 });

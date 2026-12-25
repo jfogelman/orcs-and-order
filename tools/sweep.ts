@@ -589,6 +589,20 @@ export interface Outcome {
   rendezvousWaits: number;
   rendezvousGaveUp: number;
   /**
+   * Section 221, the second instrument: why a landing party is 1.65.
+   *
+   * `departSoldiers / departures` is how full a boat sails, out of three
+   * seats; `departTimeout / departures` is the share that sailed on the clock
+   * rather than full. `berths` is what the beach could take and `stuck` is who
+   * was left aboard for want of a tile. Between them they say whether the
+   * boats leave half empty or arrive with nowhere to go.
+   */
+  invasionDepartures: number;
+  invasionDepartSoldiers: number;
+  invasionDepartTimeout: number;
+  invasionBerths: number;
+  invasionStuck: number;
+  /**
    * Spy units alive at the end, per side.
    *
    * The one column that can say an agent *died* of being found. Section 201
@@ -737,6 +751,11 @@ const spyCounts = () => ({
   invasionLandedBeside: NAVAL_TRACE.invasionLandedBeside,
   rendezvousWaits: NAVAL_TRACE.rendezvousWaits,
   rendezvousGaveUp: NAVAL_TRACE.rendezvousGaveUp,
+  invasionDepartures: NAVAL_TRACE.invasionDepartures,
+  invasionDepartSoldiers: NAVAL_TRACE.invasionDepartSoldiers,
+  invasionDepartTimeout: NAVAL_TRACE.invasionDepartTimeout,
+  invasionBerths: NAVAL_TRACE.invasionBerths,
+  invasionStuck: NAVAL_TRACE.invasionStuck,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1321,6 +1340,11 @@ export interface Summary {
   invasionLandedBeside: number;
   rendezvousWaits: number;
   rendezvousGaveUp: number;
+  invasionDepartures: number;
+  invasionDepartSoldiers: number;
+  invasionDepartTimeout: number;
+  invasionBerths: number;
+  invasionStuck: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1498,6 +1522,11 @@ export function summarise(results: ArmResult[]): Summary[] {
     invasionLandedBeside: mean(r.outcomes.map((o) => o.invasionLandedBeside)),
     rendezvousWaits: mean(r.outcomes.map((o) => o.rendezvousWaits)),
     rendezvousGaveUp: mean(r.outcomes.map((o) => o.rendezvousGaveUp)),
+    invasionDepartures: mean(r.outcomes.map((o) => o.invasionDepartures)),
+    invasionDepartSoldiers: mean(r.outcomes.map((o) => o.invasionDepartSoldiers)),
+    invasionDepartTimeout: mean(r.outcomes.map((o) => o.invasionDepartTimeout)),
+    invasionBerths: mean(r.outcomes.map((o) => o.invasionBerths)),
+    invasionStuck: mean(r.outcomes.map((o) => o.invasionStuck)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1715,6 +1744,34 @@ export function report(results: ArmResult[]): string {
         pad(r.rendezvousGaveUp.toFixed(1), 8),
     );
 
+  // ---- section 221: why a boatload is what it is ------------------------
+  //
+  // Read `seats` first. Three is a full raft; anything well under it means the
+  // boats leave half empty, and `clock%` says whether the eight-turn wait is
+  // what sent them. If `seats` is near three and `party` in the table above is
+  // not, the beach is the bottleneck instead: `berths` is what it could take
+  // and `stuck` is who was left aboard for want of a tile.
+  //
+  // `trips` is landings a voyage. Above one, a boatload is going ashore in
+  // instalments and `party` is measuring instalments rather than parties.
+  const loadHead =
+    `${'boatload'.padEnd(18)}${'set'.padEnd(10)}${pad('voyages', 9)}${pad('seats', 8)}` +
+    `${pad('clock%', 8)}${pad('trips', 8)}${pad('berths', 8)}${pad('stuck', 8)}`;
+  const per = (part: number, whole: number, dp = 2) => (whole > 0 ? (part / whole).toFixed(dp) : '-');
+  const loadBody = rows
+    .filter((r) => r.invasionDepartures > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.invasionDepartures.toFixed(1), 9) +
+        pad(per(r.invasionDepartSoldiers, r.invasionDepartures), 8) +
+        pad(share(r.invasionDepartTimeout, r.invasionDepartures), 8) +
+        pad(per(r.invasionLandings, r.invasionDepartures), 8) +
+        pad(per(r.invasionBerths, r.invasionLandings), 8) +
+        pad(per(r.invasionStuck, r.invasionLandings), 8),
+    );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1781,6 +1838,7 @@ export function report(results: ArmResult[]): string {
     // Nothing sailed on a continent run, and an empty table is a question.
     ...(seaBody.length > 0 ? [seaHead, '-'.repeat(seaHead.length), ...seaBody, ''] : []),
     ...(fleetBody.length > 0 ? [fleetHead, '-'.repeat(fleetHead.length), ...fleetBody, ''] : []),
+    ...(loadBody.length > 0 ? [loadHead, '-'.repeat(loadHead.length), ...loadBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -1885,6 +1943,11 @@ export function rawRows(results: ArmResult[]): string {
     ['invasionLandedBeside', (o) => o.invasionLandedBeside],
     ['rendezvousWaits', (o) => o.rendezvousWaits],
     ['rendezvousGaveUp', (o) => o.rendezvousGaveUp],
+    ['invasionDepartures', (o) => o.invasionDepartures],
+    ['invasionDepartSoldiers', (o) => o.invasionDepartSoldiers],
+    ['invasionDepartTimeout', (o) => o.invasionDepartTimeout],
+    ['invasionBerths', (o) => o.invasionBerths],
+    ['invasionStuck', (o) => o.invasionStuck],
   ];
   const cols = [
     'arm',
