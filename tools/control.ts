@@ -157,6 +157,10 @@ export const control = () => {
   NAVAL.softTarget = 0;
   // Section 220 slice 2: shipped on, so the control is on.
   NAVAL.onlyAtWar = true;
+  // Section 221: carriers have always picked their targets one boat at a
+  // time and landed the moment they arrived. Both off in the control.
+  NAVAL.sharedTarget = false;
+  NAVAL.rendezvous = 0;
   RAIDER_TIERS.enabled = true;
   // Section 120 measured the chieftain's summons on and shipped them on, so a
   // control that left them off would be measuring a game nobody plays.

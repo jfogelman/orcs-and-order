@@ -24146,3 +24146,89 @@ defect fix at all.
 
 Which town the other side's boats sail at is not a rule the player can read or
 act on. Same exemption as 206, 210 and 212.
+
+## 221. The archipelago war, piece two: carriers that arrive together
+
+The last of the three pieces section 118 named, and the other two are spent.
+The destination was built in 220 and measured null across 216 games: the lever
+redirected one voyage in eight and moved no wins, with a flat dose-response.
+The beachhead was built and measured in 114 and was *harmful* -- holding
+troops on the sand halved the towns taken, because they waited for a second
+boatload that mostly never came.
+
+So the remaining idea is the beachhead's, moved one step earlier. Waiting on
+the beach is an army standing still in somebody else's country. Waiting at sea
+is a boat going nowhere, which costs nothing, and it arrives **with** the
+second boatload rather than hoping for it.
+
+### The existence question, which comes before either lever
+
+A fleet rule is worth exactly nothing to a navy that never has two loaded
+carriers at once, and in a hundred and eighteen sections nothing has ever
+asked whether it does. Section 203 shipped a lever that reached one agent in
+twenty; section 210 shipped one that reached and bought nothing; section 220
+shipped one that reached 13% of picks and bought nothing. The reach is now
+part of the build rather than something discovered after the run.
+
+Five counters, all of them read on **every** arm including the control:
+
+| counter | what it answers |
+| --- | --- |
+| `waveWithSibling` | a carrier set out while another loaded one was already going somewhere |
+| `waveSplit` | of those, the two were going to **different towns** |
+| `invasionLandings` / `invasionLanded` | soldiers per landing -- the figure 118's hypothesis rests on |
+| `invasionLandedBeside` | the landing had a loaded boat within two tiles of the same beach |
+| `waveJoined`, `rendezvousWaits` | the dose of each lever |
+
+They arrive in the report as a `fleet` sub-table, read top-down. If
+`withMate` is near zero the honest write-up is that the piece has no reach and
+no arm is worth paying for.
+
+### Slice 1: one target for the wave
+
+`invasionTarget` is a function of where the **ship** is. Two carriers loading
+on the same shore pick separately, so boats a few rows apart can disagree and
+sail at two different towns -- each landing three soldiers somewhere nobody
+else is attacking, which is 118's failure arrived at twice over.
+
+`NAVAL.sharedTarget` makes a carrier adopt a nearby sibling's whole voyage,
+beach included rather than only the town: one tile is what a rendezvous has to
+be able to wait at. It adopts only if `routeTo` finds a way there, because a
+sibling eight tiles off may be the other side of a headland, and never from a
+carrier of settlers, which is going somewhere to build rather than to fight.
+
+`FLEET_RANGE` is 8. **Off by default.**
+
+### Slice 2: holding at the beach
+
+`NAVAL.rendezvous` is the number of turns a loaded carrier holds at its landing
+for a sibling bound for the same one. The wait is bounded; when it runs out the
+boat goes in alone, which is the old game, and `rendezvousGaveUp` counts it.
+
+The subtle part is what "still on its way" means. **One water tile holds one
+boat**, so a second carrier can never stand where the first is -- alongside is
+as close as it will ever get. Two consequences, both of them rules:
+
+- A mate within one tile of the beach counts as **arrived**, or the first boat
+  waits out the whole allowance every single time, for a mate already there.
+- A boat alongside an occupied beach counts as **arrived itself**, provided it
+  can put people ashore on the island it came for. Without that, a fleet
+  converging on one landing has its second boat steer at a tile it can never
+  enter, fail to arrive, and eventually throw its voyage away.
+
+The second of those is a defect the game has had since carriers existed,
+visible only once two boats are sent to one beach -- which, with both levers
+off, has never happened on purpose.
+
+**Off by default** (`rendezvous: 0`).
+
+### Both levers measured neutral off
+
+Fourteen tests; ten of them fail against the old code. `git status fixtures/`
+is clean with the levers off, so the counting block and the reset are proven
+to change no replay.
+
+### No Orcpedia entry
+
+How the other side's boats coordinate is not a rule the player can read or act
+on. Same exemption as 206, 210, 212 and 220.

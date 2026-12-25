@@ -7,7 +7,7 @@ import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { hostile } from '../sim/diplomacy';
 import { playerCities } from '../sim/gamestate';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
-import { canBoard, isCoastal, roomAboard, unloadAll } from '../sim/ships';
+import { canBoard, isCoastal, landingTiles, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
 import { HARD_TARGET, townHardness } from './hardness';
 
@@ -51,6 +51,35 @@ export const NAVAL_TRACE = {
    * `onlyAtWar` on, by construction, and the canary that says so.
    */
   invasionSkipped: 0,
+  /**
+   * Section 221: invasion voyages begun while another loaded carrier of ours
+   * was already bound somewhere nearby. **The existence read** -- a rendezvous
+   * cannot help a navy that never has two full boats at once, and nothing has
+   * ever asked whether it does.
+   */
+  waveWithSibling: 0,
+  /**
+   * Of those, times the sibling was bound for a *different* town. Two boats
+   * leaving the same shore the same week for two different wars, three
+   * soldiers each. The defect this section is about.
+   */
+  waveSplit: 0,
+  /** Of those, times the sibling's voyage was adopted instead. The dose of `sharedTarget`. */
+  waveJoined: 0,
+  /** Times an invasion carrier put anybody ashore. */
+  invasionLandings: 0,
+  /** Soldiers landed across those landings; the ratio is the size of a landing party. */
+  invasionLanded: 0,
+  /**
+   * Of those landings, ones made with another of our loaded carriers within
+   * two tiles of the same beach -- a landing that was part of a fleet rather
+   * than a lone boatload. Counted on every arm.
+   */
+  invasionLandedBeside: 0,
+  /** Turns a carrier held at its beach waiting for a sibling. The dose of `rendezvous`. */
+  rendezvousWaits: 0,
+  /** Times the wait ran out and the boat went in alone anyway. */
+  rendezvousGaveUp: 0,
 };
 
 /**
@@ -140,6 +169,32 @@ export const NAVAL = {
    * Kept, with its rule, for the day carriers run in pairs; see section 114.
    */
   beachhead: 1,
+  /**
+   * Section 221: whether a carrier setting out joins a sibling's invasion
+   * instead of starting its own.
+   *
+   * Two carriers loading on the same shore have always picked their targets
+   * separately, and `invasionTarget` is a function of where the *ship* is, so
+   * two boats a few tiles apart can disagree and sail at two different towns.
+   * Each then lands three soldiers somewhere nobody else is attacking, which
+   * is the failure section 118 named, arrived at twice over.
+   *
+   * **Off until measured.** `waveSplit` is the read that says whether it
+   * happens at all.
+   */
+  sharedTarget: false,
+  /**
+   * Section 221: turns a loaded carrier holds at its beach for a sibling bound
+   * for the same one, so the party goes ashore together. 0 is off.
+   *
+   * This is the precondition `beachhead` never had. Holding the beach was
+   * measured in section 114 and *halved* the towns taken, because troops sat
+   * on the sand waiting for a second boatload that mostly never came. Waiting
+   * at sea costs nothing and arrives with the second boatload rather than
+   * hoping for it -- but only if there is a second boat, which is what
+   * `waveWithSibling` is counted to find out.
+   */
+  rendezvous: 0,
   /** Turns a beachhead waits for the rest before going in anyway. */
   beachWait: 10,
   /**
@@ -510,6 +565,55 @@ function fleetLoading(state: GameState, ship: Unit): boolean {
   );
 }
 
+/** How far apart two boats can be and still be one invasion. */
+const FLEET_RANGE = 8;
+
+/**
+ * Another loaded carrier of ours, already bound for a town, close enough to be
+ * part of the same invasion. Section 221.
+ *
+ * Deliberately only ones that already have a `voyage`: a carrier still taking
+ * soldiers on has no target to share yet, and `fleetLoading` is what holds the
+ * boat for *that* case. This is the next question -- not "is anyone else still
+ * loading" but "is anyone else already going somewhere".
+ */
+function invasionSibling(state: GameState, ship: Unit): Unit | undefined {
+  return carriers(state, ship.owner).find(
+    (c) =>
+      c.id !== ship.id &&
+      !!c.voyage &&
+      (c.cargo?.length ?? 0) > 0 &&
+      !c.cargo?.some((u) => unitType(u.type).settler) &&
+      distance(c.x, c.y, ship.x, ship.y) <= FLEET_RANGE,
+  );
+}
+
+/**
+ * A loaded carrier of ours bound for this same beach and still on its way. The
+ * boat a rendezvous is waiting for.
+ *
+ * "Still on its way" is more than one tile out, not "not on the tile": one
+ * water tile holds one boat, so a second carrier can never stand where the
+ * first is. Alongside is as close as it gets, and alongside counts as here --
+ * otherwise the first boat waits out the whole allowance for a mate that has
+ * already arrived.
+ */
+function mateInbound(state: GameState, ship: Unit, x: number, y: number): Unit | undefined {
+  return carriers(state, ship.owner).find(
+    (c) =>
+      c.id !== ship.id &&
+      (c.cargo?.length ?? 0) > 0 &&
+      c.voyage?.x === x &&
+      c.voyage?.y === y &&
+      distance(c.x, c.y, x, y) > 1,
+  );
+}
+
+/** Whether this ship could put anybody ashore on that landmass from where it is. */
+function canLandOnMass(state: GameState, ship: Unit, mass: number): boolean {
+  return landingTiles(state, ship).some(([x, y]) => landmassAt(state, x, y) === mass);
+}
+
 function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
   const cargo = ship.cargo ?? [];
 
@@ -549,15 +653,72 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       }
       ship.voyage = { x: landing[0], y: landing[1], tx: target.x, ty: target.y };
       delete ship.voyageWait;
+
+      // Section 221: a sibling already going somewhere. Counted on every arm,
+      // because whether that ever happens is itself the question -- a fleet
+      // rule is worth nothing to a navy that never has two full boats at once.
+      if (!settler) {
+        const mate = invasionSibling(state, ship);
+        if (mate?.voyage) {
+          NAVAL_TRACE.waveWithSibling++;
+          const apart = mate.voyage.tx !== target.x || mate.voyage.ty !== target.y;
+          if (apart) NAVAL_TRACE.waveSplit++;
+          // Adopt the whole voyage, beach included, so the two boats converge
+          // on one tile and `rendezvous` has something to wait for. Only if we
+          // can actually get there: a sibling eight tiles off may still be on
+          // the other side of a headland.
+          if (NAVAL.sharedTarget && apart && routeTo(state, ship, mate.voyage.x, mate.voyage.y) !== null) {
+            ship.voyage = { ...mate.voyage };
+            NAVAL_TRACE.waveJoined++;
+          }
+        }
+      }
     }
 
     const v = ship.voyage;
-    const there = ship.x === v.x && ship.y === v.y;
+    const mass = landmassAt(state, v.tx, v.ty);
+    // Section 221: the beach is one water tile and one water tile holds one
+    // boat, so a fleet converging on a single landing would have its second
+    // boat blocked out of the destination for good. Alongside the beach counts
+    // as arrived -- but only if people can actually step ashore from here onto
+    // the island we came for, which is the thing the beach tile was chosen to
+    // guarantee and a neighbouring tile is not.
+    const alongside =
+      NAVAL.rendezvous > 0 &&
+      distance(ship.x, ship.y, v.x, v.y) === 1 &&
+      carriers(state, ship.owner).some((c) => c.id !== ship.id && c.x === v.x && c.y === v.y) &&
+      canLandOnMass(state, ship, mass);
+    const there = (ship.x === v.x && ship.y === v.y) || alongside;
     if (!there) {
       const step = moveToward(state, ship, v.x, v.y);
       if (step.kind === 'blocked' && !routeTo(state, ship, v.x, v.y)) delete ship.voyage;
       if (!(ship.x === v.x && ship.y === v.y)) return;
     }
+
+    // Section 221: hold at the beach for the rest of the fleet, so six soldiers
+    // step ashore in one turn rather than three now and three into whatever the
+    // first three stirred up. The wait is bounded; when it runs out the boat
+    // goes in alone, which is the old behaviour and is counted as such.
+    if (NAVAL.rendezvous > 0 && !hasSettler) {
+      const held = ship.rendezvousWait ?? 0;
+      if (mateInbound(state, ship, v.x, v.y)) {
+        if (held < NAVAL.rendezvous) {
+          ship.rendezvousWait = held + 1;
+          NAVAL_TRACE.rendezvousWaits++;
+          return;
+        }
+        NAVAL_TRACE.rendezvousGaveUp++;
+      }
+    }
+    delete ship.rendezvousWait;
+
+    // Whether this landing had company. A **lower bound**: a sibling that has
+    // already unloaded this turn has neither cargo nor voyage left and cannot
+    // be told from a boat that was never here, so a fleet landing counts twice
+    // only when the second boat is processed first.
+    const beside = carriers(state, ship.owner).some(
+      (c) => c.id !== ship.id && (c.cargo?.length ?? 0) > 0 && distance(c.x, c.y, v.x, v.y) <= 2,
+    );
     // Section 209: who actually got ashore, which is the number 199 forgot to
     // ask for. Counted here and not in `ships.ts`, which cannot import
     // `spying.ts` without closing the cycle `combat.ts` already opens, and
@@ -565,14 +726,22 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     // total rather than a manifest -- a passenger with nowhere to step stays
     // aboard, and that is the case this counter has to be able to miss.
     const spiesAboard = (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
+    const aboard = (ship.cargo ?? []).length;
     unloadAll(state, ship, v.tx, v.ty);
     SPY_TRACE.crossLanded += spiesAboard - (ship.cargo ?? []).filter((u) => unitType(u.type).spy).length;
+    const landed = aboard - (ship.cargo ?? []).length;
+    if (!hasSettler && landed > 0) {
+      NAVAL_TRACE.invasionLandings++;
+      NAVAL_TRACE.invasionLanded += landed;
+      if (beside) NAVAL_TRACE.invasionLandedBeside++;
+    }
     if (!ship.cargo?.length) delete ship.voyage;
     return;
   }
 
   delete ship.voyage;
   delete ship.voyageWait;
+  delete ship.rendezvousWait;
 
   // Fetch whoever is asking, nearest first.
   const asking = state.units
