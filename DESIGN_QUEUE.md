@@ -24142,6 +24142,57 @@ measurement rests on held-out. Before paying for 216 games, the choice is a
 seed base that signs peace, accepting one working set, or not measuring a
 defect fix at all.
 
+### Slice 1 measured: 216 games, and nothing
+
+`SWEEP_SOFT=2`, 18 seeds a base, 216 games in 86.4 minutes. Weight 2 was
+chosen over weight 1 because weight 1 can only stretch a voyage by 1.6x and
+the smoke redirected one pick in eight; weight 2 is the first setting that
+can plausibly reach.
+
+**The lever reached.** It redirected 13.3% of picks on the tuned set and
+12.9% on held-out -- a dose that agrees across both seed bases, which is the
+first thing worth checking and the only thing here that passed.
+
+| arm | set | caps | fights | con/dom/poi/dra/por/obj/hiv/cir/par |
+| --- | --- | --- | --- | --- |
+| archipelago | tuned | 16.1 | 373 | 0/1/1/0/5/13/17/0/8 |
+| soft targets 2 | tuned | 16.1 | 366 | 0/1/0/0/4/14/18/0/8 |
+| archipelago | held-out | 13.3 | 355 | 0/3/3/0/11/9/19/0/2 |
+| soft targets 2 | held-out | 12.4 | 342 | 0/4/0/0/12/8/21/0/1 |
+
+The pre-registered read was conquest endings, confirmed only if captures or
+towns lost moved with them. **Conquest is 0 in all four arms** -- not down
+from 2, zero, so the headline column has nothing in it to move. Captures are
+unchanged on tuned and 0.9 lower on held-out; fights are slightly lower in
+both; towns lost drift a town or two in both directions and agree on nothing.
+No faction's wins move in the same direction on both seed bases.
+
+**The dose-response is flat, which is what settles it.** Tercile the 108
+soft-target games by their own `invasionSofter` count and pair each against
+its own replay:
+
+| tercile | games | redirected picks a game | d captures | d fights |
+| --- | --- | --- | --- | --- |
+| low | 36 | 0.3 | -0.39 | -4.5 |
+| mid | 36 | 1.9 | -0.75 | -16.5 |
+| high | 36 | 12.0 | -0.17 | -8.9 |
+
+The games where the lever fired forty times harder than the middle tercile
+moved *less*. There is no gradient to find. **34 of the 108 replays came back
+byte-identical to their control** -- a third of archipelago games never give
+a carrier a second town worth comparing.
+
+So: a lever that provably reached, at a weight stronger than the land AI's
+own, and changed nothing about who wins or how. `NAVAL.softTarget` stays at
+0 and the scorer stays in the tree as a measured null, like 207 and 210.
+
+What this does **not** settle: the hypothesis in 118 was that landings fail
+because three soldiers arrive at a held town. Weight 2 tests only *which*
+town the boat picks. It cannot test the size of the landing party, and
+fights falling slightly in every column is a hint the AI is sailing further
+for no more profit. The piece still worth building is the one 118 named
+second -- carriers arriving together -- not a better choice of destination.
+
 ### No Orcpedia entry
 
 Which town the other side's boats sail at is not a rule the player can read or
