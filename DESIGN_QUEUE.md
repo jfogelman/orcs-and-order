@@ -24232,3 +24232,44 @@ to change no replay.
 
 How the other side's boats coordinate is not a rule the player can read or act
 on. Same exemption as 206, 210, 212 and 220.
+
+### The smoke, and the number nobody had measured
+
+Twelve games, 7.2 minutes (a run this short pays all of the warm-up).
+
+| fleet | set | withMate | split | split% | joined | landings | party | beside | held | alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| archipelago | tuned | 2.7 | 0.7 | 25.0% | 0.0 | 23.0 | **1.67** | 18.8% | 0.0 | 0.0 |
+| archipelago | held-out | 1.7 | 0.7 | 40.0% | 0.0 | 9.7 | **1.62** | 24.1% | 0.0 | 0.0 |
+| fleet 4 | tuned | 4.7 | 0.3 | 7.1% | 0.3 | 25.3 | 1.45 | 42.1% | 9.7 | 1.3 |
+| fleet 4 | held-out | 2.3 | 1.0 | 42.9% | 1.0 | 13.3 | 1.57 | 40.0% | 12.0 | 2.0 |
+
+**A landing party is 1.65 soldiers, not three.** Section 118's hypothesis was
+that an invasion fails because *three* soldiers arrive beside a defended town.
+Over 98 landings on the control arm the figure is 162 soldiers -- one or two a
+landing. Everything built since 118 has been aimed at coordinating boatloads of
+three, and there is no boatload of three to coordinate.
+
+Two candidates, and **this smoke cannot separate them**: carriers timing out
+part-loaded at `invasionWait`, or `unloadAll` finding only one or two free land
+tiles and leaving the rest aboard to land again next turn. The counter that
+would decide is cargo at the moment of arrival against soldiers landed, and
+neither exists. `invasionPicks` cannot stand in for it: a pick is a *decision*,
+and a carrier whose route is blocked discards its voyage and decides again, so
+195 picks against 98 landings says nothing about how full the boats were.
+
+The levers themselves:
+
+- **The rendezvous reaches.** It holds boats for 9.7-12.0 turns a game and
+  roughly doubles the share of landings made in company -- 18.8% and 24.1% on
+  the control, 42.1% and 40.0% with it on. Both seed sets agree.
+- **The shared target has almost nothing to reach.** Two boats were bound for
+  different towns 0.7 times a game on both sets, so `sharedTarget` has a
+  ceiling under one voyage a game before it does anything at all. `joined`
+  bears that out at 0.3 and 1.0.
+
+Caps at three games a set are noise and are not quoted here.
+
+So the order changed: the rendezvous is worth an arm and the shared target is
+not, and both are behind a question about whether a boatload of 1.65 is the
+thing actually worth fixing.
