@@ -573,7 +573,28 @@ export const DOMINANCE = {
    * warning coming true: a mechanic denominated in X favours whoever is better
    * at X, and section 20 measured that the Kingdom holds cities better.
    */
+  /**
+   * Section 225: and the reasoning above is three months out of date.
+   *
+   * It argues for three quarters on the ground that conquest ends the game on
+   * its own -- "thirty-five of fifty-four" -- so dominance only has to catch a
+   * stall. Section 110 shipped the Portal and the Object three weeks after this
+   * number was set, the Hive's ending followed, and conquest now ends **1.2%**
+   * of decided continent games. Dominance ends 20.4%. It is not the backstop
+   * the comment describes; it is the second most common way a game ends, and
+   * the 108-game table above measured a game that no longer exists.
+   *
+   * The figure itself may still be right. Nothing has re-derived it, which is
+   * the whole of the complaint.
+   */
   share: 0.75,
+  /**
+   * Whether holding most of the world ends the game at all.
+   *
+   * The *off* column of the table above, as a lever rather than as a number to
+   * push past 1. Ships on, because off is not the game.
+   */
+  enabled: true,
   /** Consecutive turns it must be held. */
   turns: 10,
 
@@ -618,7 +639,7 @@ export function dominanceShare(seats: number): number {
 }
 
 function checkDominance(state: GameState): void {
-  if (isOver(state)) return;
+  if (isOver(state) || !DOMINANCE.enabled) return;
   const total = state.cities.length;
   const need = dominanceShare(contenders(state).filter((p) => p.alive).length);
   for (const p of contenders(state)) {

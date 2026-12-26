@@ -15,6 +15,7 @@
 import { AI_TUNING, PERSONALITIES, PRODUCTION_TRACE, ROAD_TRACE } from '../src/ai/ai';
 import { WANT_TRACE } from '../src/ai/wants';
 import { CALM, POSTING } from '../src/sim/city';
+import { DOMINANCE } from '../src/sim/turn';
 import { TRADE } from '../src/sim/trade';
 import { PILLAGE } from '../src/sim/roads';
 import { POSTS } from '../src/sim/posts';
@@ -173,6 +174,13 @@ export const control = () => {
   // Off; a boat arrives and unloads in the same turn, which is the game as
   // played.
   NAVAL.escortHold = 0;
+  // Section 225: pinned, because this file's whole purpose is that a probe and
+  // a sweep play the same game, and dominance was still reading straight off
+  // the module. `share` is the number section 225 says nobody has re-derived
+  // since the built endings shipped.
+  DOMINANCE.enabled = true;
+  DOMINANCE.share = 0.75;
+  DOMINANCE.turns = 10;
   RAIDER_TIERS.enabled = true;
   // Section 120 measured the chieftain's summons on and shipped them on, so a
   // control that left them off would be measuring a game nobody plays.

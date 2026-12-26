@@ -4,6 +4,7 @@ import { describe, it } from 'vitest';
 import type { Arm } from './sweep';
 import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
 import { NAVAL } from '../src/ai/naval';
+import { DOMINANCE } from '../src/sim/turn';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1513,6 +1514,37 @@ const buildArms = (): Arm[] => {
    * near zero the warship is never near its own boat and no length of wait can
    * change it.
    */
+  /**
+   * Section 225: re-deriving the dominance share.
+   *
+   * `DOMINANCE.share` is 0.75 because conquest was measured ending thirty-five
+   * games of fifty-four on its own, so dominance only had to catch a stall.
+   * That was 2026-08-27. The Portal and the Object shipped three weeks later,
+   * the Hive's ending followed, and conquest now ends 1.2% of decided
+   * continent games while dominance ends 20.4%. The number has never been
+   * re-derived against the game it is now in.
+   *
+   * The same three arms its own comment names -- three fifths, three quarters,
+   * off -- with the shipped figure as the control, so the ladder is read the
+   * way section 23's was. **The reads are all columns the harness already
+   * has**, checked before the run rather than after: wins a side from the
+   * `pair` block, mean `turns` and the `dom` ending count from the headline,
+   * and decisiveness from `unfin`. Nothing new to thread.
+   *
+   * Three arms, so this is 324 games rather than 216.
+   */
+  if (process.env.SWEEP_DOM) {
+    return [
+      research('as shipped', () => {}),
+      research('share 0.6', () => {
+        DOMINANCE.share = 0.6;
+      }),
+      research('dominance off', () => {
+        DOMINANCE.enabled = false;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_HOLD) {
     const turns = Number(process.env.SWEEP_HOLD) || 2;
     return [

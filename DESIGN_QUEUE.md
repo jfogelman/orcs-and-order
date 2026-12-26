@@ -25392,3 +25392,38 @@ game stopped asking.
    common outcome in the game, and section 125 priced it by arrival turn rather
    than against this. Worth knowing whether one faction's ending dominating is
    intended before anything else is tuned.
+
+### Re-deriving the dominance share: the instrument
+
+Jeremy's pick of the three questions above, and the cheapest: the only shipped
+number here whose justification is provably stale.
+
+Three arms, the same three the `DOMINANCE` comment itself names:
+
+| arm | what it is |
+| --- | --- |
+| `as shipped` | `share` 0.75, the control |
+| `share 0.6` | section 23's original figure |
+| `dominance off` | the ending does not fire at all |
+
+**`DOMINANCE.enabled` is new** and exists so the third arm is a lever rather
+than a fake -- the old way to turn this off would have been to push `share`
+past 1, which also changes `dominanceShare`'s scaling by seat count and so is
+not the same experiment. It ships on. Two tests: the board that wins a
+dominance victory above must do nothing with it off, and the default is on.
+
+**`DOMINANCE` is now pinned in `tools/control.ts`**, with `share` and `turns`.
+It was reading straight off the module, which is exactly the hazard that file
+exists to close -- a probe and a sweep have to play the same game.
+
+**The reads are all columns the harness already has, and that was checked
+before the run rather than after** (section 180 asked for banked gold and the
+harness had none): wins a side from the `pair` block, mean `turns` and the
+`dom` count from the headline, and decisiveness from `unfin`. Nothing to
+thread.
+
+Three arms is **324 games, about 97 minutes** by the harness's own estimate --
+not 216. The ladder is read the way section 23's was, with the shipped figure
+as the control, and the question is no longer "is three quarters better than
+three fifths" but "what is the right backstop in a game where conquest ends
+1.2% of the time and this ending ends 20.4%".

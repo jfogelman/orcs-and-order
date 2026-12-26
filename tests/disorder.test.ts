@@ -238,6 +238,25 @@ describe('a dominance victory', () => {
     expect(state.winner).toBe(0);
   });
 
+  it('does not fire at all with the ending switched off', () => {
+    // Section 225 added the lever so the *off* column of the table in
+    // `DOMINANCE`'s own comment can be measured, rather than faked by pushing
+    // the share past 1. The same board that wins above must do nothing here.
+    DOMINANCE.enabled = false;
+    try {
+      const state = board(12, 4, DOMINANCE.notBefore + 1);
+      run(state, DOMINANCE.turns + 2);
+      expect(state.winner, 'nobody wins by holding the world').toBeNull();
+      expect(state.players[0].dominantSince, 'and no count was ever started').toBeUndefined();
+    } finally {
+      DOMINANCE.enabled = true;
+    }
+  });
+
+  it('is on by default, because off is not the game', () => {
+    expect(DOMINANCE.enabled).toBe(true);
+  });
+
   it('is not won on a share held only briefly', () => {
     const state = board(12, 4, DOMINANCE.notBefore + 1);
     run(state, 2);
