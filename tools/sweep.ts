@@ -618,10 +618,9 @@ export interface Outcome {
   holdStarts: number;
   holdTurns: number;
   holdGaveUp: number;
-  holdSoftened: number;
+  holdShells: number;
+  holdShelled: number;
   holdCleared: number;
-  holdAimed: number;
-  holdAimHit: number;
   /**
    * Spy units alive at the end, per side.
    *
@@ -792,10 +791,9 @@ const spyCounts = () => ({
   holdStarts: NAVAL_TRACE.holdStarts,
   holdTurns: NAVAL_TRACE.holdTurns,
   holdGaveUp: NAVAL_TRACE.holdGaveUp,
-  holdSoftened: NAVAL_TRACE.holdSoftened,
+  holdShells: NAVAL_TRACE.holdShells,
+  holdShelled: NAVAL_TRACE.holdShelled,
   holdCleared: NAVAL_TRACE.holdCleared,
-  holdAimed: NAVAL_TRACE.holdAimed,
-  holdAimHit: NAVAL_TRACE.holdAimHit,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1401,10 +1399,9 @@ export interface Summary {
   holdStarts: number;
   holdTurns: number;
   holdGaveUp: number;
-  holdSoftened: number;
+  holdShells: number;
+  holdShelled: number;
   holdCleared: number;
-  holdAimed: number;
-  holdAimHit: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1603,10 +1600,9 @@ export function summarise(results: ArmResult[]): Summary[] {
     holdStarts: mean(r.outcomes.map((o) => o.holdStarts)),
     holdTurns: mean(r.outcomes.map((o) => o.holdTurns)),
     holdGaveUp: mean(r.outcomes.map((o) => o.holdGaveUp)),
-    holdSoftened: mean(r.outcomes.map((o) => o.holdSoftened)),
+    holdShells: mean(r.outcomes.map((o) => o.holdShells)),
+    holdShelled: mean(r.outcomes.map((o) => o.holdShelled)),
     holdCleared: mean(r.outcomes.map((o) => o.holdCleared)),
-    holdAimed: mean(r.outcomes.map((o) => o.holdAimed)),
-    holdAimHit: mean(r.outcomes.map((o) => o.holdAimHit)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1937,19 +1933,29 @@ export function report(results: ArmResult[]): string {
   //   chances -- the situation arose
   //   held    -- of those, landings that actually waited
   //   turns   -- turns spent waiting, across all of them
-  //   soft    -- holds that ended with the garrison dead or hurt
-  //   clear   -- holds ended early because the garrison was gone
-  //   gaveUp  -- holds that ran the clock out and landed into it anyway
-  //   aimed   -- warship turns spent sailing to a firing position for one
-  //   hit     -- of those, the ones that ended in a shot at that garrison
+  //   shells  -- shells of ours that landed on a town being held off
+  //   shelled -- holds during which at least one of them did
+  //   cleared -- holds that ended with nobody standing in the town
+  //   gaveUp  -- holds that ran the clock out with the garrison still there
   //
-  // `soft` against `held` is the whole question. A run where `held` is healthy
-  // and `soft` is near zero has bought the garrison two free turns and the
-  // landing nothing, which is worse than not waiting.
+  // **`shelled` is the only column here that claims a cause**, and it is set
+  // by the strike itself, so it means our shot, on that tile, during that
+  // wait. `cleared` is deliberately not called softened: a garrison can leave.
+  // The two are printed side by side so the share of the clearing we can
+  // actually claim is readable rather than assumed.
+  //
+  // The first version of this table had a `soft` column that fired on "nobody
+  // standing there now, or hurt". It read 3.0 of 5.7 held on one base while
+  // the on-target shots that would have had to cause it were flat on the
+  // other, which is how it was found out. `shelled` is its replacement.
+  //
+  // `shelled` against `held` is the question. A run where boats wait and no
+  // shell ever lands has bought the garrison two free turns and the landing
+  // nothing, which is worse than not waiting.
   const holdHead =
     `${'hold'.padEnd(18)}${'set'.padEnd(10)}${pad('chances', 9)}${pad('held', 9)}` +
-    `${pad('turns', 9)}${pad('soft', 9)}${pad('clear', 9)}${pad('gaveUp', 9)}` +
-    `${pad('aimed', 9)}${pad('hit', 9)}`;
+    `${pad('turns', 9)}${pad('shells', 9)}${pad('shelled', 9)}${pad('cleared', 9)}` +
+    `${pad('gaveUp', 9)}`;
   const holdBody = rows
     .filter((r) => r.holdChances > 0 || r.holdTurns > 0)
     .map(
@@ -1959,11 +1965,10 @@ export function report(results: ArmResult[]): string {
         pad(r.holdChances.toFixed(1), 9) +
         pad(r.holdStarts.toFixed(1), 9) +
         pad(r.holdTurns.toFixed(1), 9) +
-        pad(r.holdSoftened.toFixed(1), 9) +
+        pad(r.holdShells.toFixed(1), 9) +
+        pad(r.holdShelled.toFixed(1), 9) +
         pad(r.holdCleared.toFixed(1), 9) +
-        pad(r.holdGaveUp.toFixed(1), 9) +
-        pad(r.holdAimed.toFixed(1), 9) +
-        pad(r.holdAimHit.toFixed(1), 9),
+        pad(r.holdGaveUp.toFixed(1), 9),
     );
 
   // ---- and then each side, one block apiece ------------------------------
@@ -2161,10 +2166,9 @@ export function rawRows(results: ArmResult[]): string {
     ['holdStarts', (o) => o.holdStarts],
     ['holdTurns', (o) => o.holdTurns],
     ['holdGaveUp', (o) => o.holdGaveUp],
-    ['holdSoftened', (o) => o.holdSoftened],
+    ['holdShells', (o) => o.holdShells],
+    ['holdShelled', (o) => o.holdShelled],
     ['holdCleared', (o) => o.holdCleared],
-    ['holdAimed', (o) => o.holdAimed],
-    ['holdAimHit', (o) => o.holdAimHit],
   ];
   const cols = [
     'arm',

@@ -25230,3 +25230,34 @@ Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
 doubling and wants an explanation if this goes further: a delayed landing may
 be re-planning its voyage. **Conquest endings are 0 in all four arms**, as they
 have been in all sixteen archipelago arms measured since section 220.
+
+### Fixed: `shelled` replaces `soft`, and `escortAim` comes out
+
+Two changes, both off the smoke, neither of them a number.
+
+**`soft` was my own bad counter and it is gone.** It fired on "nobody standing
+in the town now, or hurt", which a garrison stepping out satisfies for free. It
+read 3.0 of 5.7 holds on the tuned base while the on-target shots that would
+have had to cause it were **flat** on the held-out base, which is how it was
+caught. Its replacement, `holdShelled`, is incremented from `shell` itself: a
+shot of ours, on that tile, while that boat waited, marked on the carrier as
+`holdHits` and read when the hold ends. Nothing else can set it.
+
+The table now prints `shelled` and `cleared` side by side, and `cleared` is
+deliberately *not* called softened -- a garrison can leave, and the pair says
+how much of the clearing we can actually claim. `shells` counts the strikes
+themselves, so a hold that took three is not read as three holds.
+
+This is section 196's lesson arriving from the other end: that one was a share
+of the wrong denominator, this was a share of the wrong numerator.
+
+**`escortAim` comes out**, with `aimForHeldLanding` and its two counters. It
+has now measured dead twice for two different reasons, and the second survived
+making the target stand still: a warship inside escort range usually already
+has a shot, so the branch above it fires and returns first, and there are only
+five or six two-turn windows a game to compete for. `aimed` 1.7 and 1.0 a game,
+`hit` 0.0 and 0.3.
+
+One lever left, `escortHold`, and `SWEEP_HOLD=2` is now the only form.
+Fourteen tests in `carrierHold`, five of the new ones failing against the
+previous code; no fixture drift, build clean.

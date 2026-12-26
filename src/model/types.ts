@@ -522,6 +522,16 @@ export interface Unit {
    */
   holdWait?: number;
   /**
+   * AI only: shells of ours that have landed on the town this carrier is
+   * holding off, during this hold. Cleared with `holdWait`.
+   *
+   * Set by the strike itself rather than inferred at the landing from whether
+   * anybody is still standing in the town, because that inference cannot tell
+   * our shell from a garrison that walked out. Section 224; absent on every
+   * older save.
+   */
+  holdHits?: number;
+  /**
    * The wilds only: the turn a Warband Chieftain may next call somebody. Absent
    * on everything else, and on every save from before section 115.
    */

@@ -1,12 +1,12 @@
 import { DIRS8, distance, idx } from '../engine/grid';
 import { TERRAIN } from '../model/terrain';
-import { maxHp, unitType } from '../model/units';
+import { unitType } from '../model/units';
 import type { City, GameState, ProductionItem, TerrainId, Unit } from '../model/types';
 import type { UnitTypeDef } from '../model/units';
 import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { hostile } from '../sim/diplomacy';
 import { cityAt, playerCities, unitAt } from '../sim/gamestate';
-import { abilityTargets, ammoLeft, unitReach, useAbility } from '../sim/abilities';
+import { abilityTargets, ammoLeft, useAbility } from '../sim/abilities';
 import { resupply, resupplyBlocked } from '../sim/combat';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, landingTiles, roomAboard, unloadAll } from '../sim/ships';
@@ -185,20 +185,31 @@ export const NAVAL_TRACE = {
   holdStarts: 0,
   /** Turns spent holding, across all of them. */
   holdTurns: 0,
-  /** Holds that ran out the clock and landed into an unshelled garrison. */
+  /** Holds that ran out the clock and landed anyway. */
   holdGaveUp: 0,
+  /** Shells of ours that landed on a town a boat of ours was holding off. */
+  holdShells: 0,
   /**
-   * Holds that ended with the garrison dead or hurt -- the thing the wait is
-   * for, and the column that says whether any of it worked. Read against
-   * `holdStarts`, not against `holdTurns`.
+   * Holds during which at least one of those landed -- the wait doing the one
+   * thing it is for. Read against `holdStarts`.
+   *
+   * **This replaced a counter that could not tell shelling from a garrison
+   * that walked away.** The first version fired on "nobody standing there now,
+   * or hurt", which a unit stepping out of the town satisfies for free, and it
+   * read 3.0 of 5.7 on one base while the on-target shots that would have had
+   * to cause it were flat on the other. This one is incremented from `shell`
+   * itself, so it means our shot, on that tile, during that wait, and nothing
+   * else can set it.
    */
-  holdSoftened: 0,
-  /** Holds ended early because the garrison was gone before the clock ran out. */
+  holdShelled: 0,
+  /**
+   * Holds that ended with nobody standing in the town.
+   *
+   * Kept beside `holdShelled` rather than merged into it, and deliberately
+   * *not* called softened: a garrison can leave. Read together the pair says
+   * how much of the clearing we can claim.
+   */
   holdCleared: 0,
-  /** Warship turns spent sailing to a firing position for a held landing. */
-  holdAimed: 0,
-  /** Of those, the ones that ended in a shot at the held town's garrison. */
-  holdAimHit: 0,
   /**
    * Dry warship turns that reached the restock branch at all.
    *
@@ -272,18 +283,6 @@ export const NAVAL = {
    * nothing ever gave the warship a stationary thing to aim at.
    */
   escortHold: 0,
-  /**
-   * Whether a warship will **move** to a firing position for a landing that is
-   * being held, as against only taking a shot it already has.
-   *
-   * This is section 223's aim branch, brought back for the one case its
-   * post-mortem does not cover. That branch died because it chased a voyage
-   * that was over before the ship arrived; a held landing is stationary for
-   * `escortHold` turns, which is the condition the structural objection needs
-   * and never had. Split from `escortHold` because they are two claims, and
-   * means nothing with the hold off.
-   */
-  escortAim: 0,
   /** How far a warship will go to sink something or to keep a carrier company. */
   huntRange: 8,
   /**
@@ -1050,29 +1049,25 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       const escort = garrison ? escortReady(state, ship, v.x, v.y) : undefined;
       const held = ship.holdWait ?? 0;
       if (held === 0 && garrison && escort) NAVAL_TRACE.holdChances++;
-      if (NAVAL.escortHold > 0 && garrison && escort) {
-        if (held < NAVAL.escortHold) {
-          if (held === 0) NAVAL_TRACE.holdStarts++;
-          ship.holdWait = held + 1;
-          NAVAL_TRACE.holdTurns++;
-          return;
-        }
-        // The clock ran out with somebody still standing there. Counted,
-        // because a hold that always ends this way has bought the garrison two
-        // turns and the landing nothing.
-        NAVAL_TRACE.holdGaveUp++;
-      } else if (held > 0) {
-        // Held, and the reason to hold is gone. Either the garrison is dead or
-        // hurt enough to have moved, or the escort is out of shot -- the first
-        // is what the wait is for and the second is why it is bounded.
-        if (!garrison) NAVAL_TRACE.holdCleared++;
+      if (NAVAL.escortHold > 0 && garrison && escort && held < NAVAL.escortHold) {
+        if (held === 0) NAVAL_TRACE.holdStarts++;
+        ship.holdWait = held + 1;
+        NAVAL_TRACE.holdTurns++;
+        return;
       }
+      // The wait is over, one way or another, and this is the whole account of
+      // it. `shelled` is the only column that claims a cause: it is set by
+      // `shell`, from a shot of ours on this tile while this boat waited.
+      // `cleared` is not a claim -- a garrison can leave -- and `gaveUp` says
+      // the clock ran out, which can be true at the same time as either.
       if (held > 0) {
-        NAVAL_TRACE.holdSoftened +=
-          garrison === undefined || garrison.hp < maxHp(garrison) ? 1 : 0;
+        if ((ship.holdHits ?? 0) > 0) NAVAL_TRACE.holdShelled++;
+        if (!garrison) NAVAL_TRACE.holdCleared++;
+        if (garrison && escort) NAVAL_TRACE.holdGaveUp++;
       }
     }
     delete ship.holdWait;
+    delete ship.holdHits;
 
     // Whether this landing had company. A **lower bound**: a sibling that has
     // already unloaded this turn has neither cargo nor voyage left and cannot
@@ -1167,19 +1162,13 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
  * not found is not a target the rules would allow anyway, and an empty town is
  * one the landing can walk into without any help from the fleet.
  */
-function landingsAhead(
-  state: GameState,
-  playerId: number,
-  heldOnly = false,
-): Array<[number, number]> {
+function landingsAhead(state: GameState, playerId: number): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   for (const carrier of carriers(state, playerId)) {
     const cargo = carrier.cargo ?? [];
     if (cargo.length === 0 || !carrier.voyage) continue;
     // A settler landing has nothing to soften; it is going to empty ground.
     if (cargo.some((u) => unitType(u.type).settler)) continue;
-    // Section 224: a boat standing still at its beach, waiting for this.
-    if (heldOnly && (carrier.holdWait ?? 0) === 0) continue;
     const { tx, ty } = carrier.voyage;
     if (!garrisonSeen(state, playerId, tx, ty)) continue;
     out.push([tx, ty]);
@@ -1228,65 +1217,28 @@ function shellTarget(state: GameState, ship: Unit, aims: Array<[number, number]>
 
 /** Take the shot. */
 function shell(state: GameState, ship: Unit, shot: Shot): boolean {
+  const { x, y } = shot.target;
   const out = useAbility(state, ship, 'ranged', shot.target);
   if (!out.ok) return false;
   NAVAL_TRACE.shellShots++;
   NAVAL_TRACE.shellDamage += out.amount ?? 0;
   if (out.killed) NAVAL_TRACE.shellKills++;
   if (shot.onTarget) NAVAL_TRACE.shellAtTarget++;
-  return true;
-}
-
-/**
- * Go and stand somewhere a **held** landing's town can be shelled from.
- *
- * Section 223 had this for any landing and three smokes killed it: the ship
- * chased a voyage that was over before it arrived, and across six games it
- * softened a garrison not once. Section 224 brings it back for the one case
- * that post-mortem does not cover -- a carrier standing still at its beach,
- * waiting for exactly this.
- *
- * **And without the move-reserve rule, deliberately.** That rule was the third
- * smoke's fix and it refused every crossing, because a ring reachable with a
- * move to spare is mostly a ring you are already shooting from. It was the
- * right answer while the target was running out: arriving spent meant arriving
- * late. Against a boat that is holding, arriving spent on one turn and firing
- * on the next is not a failure, it is the plan -- the shot-already-in-hand
- * branch above takes it as soon as the ship is in position.
- *
- * The nearest water tile at exactly reach, over the ring rather than a step
- * toward the town: a warship that simply closes ends up alongside, where the
- * one thing it cannot do is shell anything.
- */
-function aimForHeldLanding(state: GameState, ship: Unit, aims: Array<[number, number]>): boolean {
-  if (aims.length === 0 || ammoLeft(ship) <= 0) return false;
-  const near = unitType(ship.type).range;
-  const far = unitReach(ship);
-  if (far <= 1) return false;
-
-  let best: [number, number] | null = null;
-  let bestAway = Infinity;
-  for (const [tx, ty] of aims) {
-    for (let y = Math.max(0, ty - far); y <= Math.min(state.height - 1, ty + far); y++) {
-      for (let x = Math.max(0, tx - far); x <= Math.min(state.width - 1, tx + far); x++) {
-        const d = distance(x, y, tx, ty);
-        if (d < near || d > far) continue;
-        if (!isWater(state, x, y)) continue;
-        const here = x === ship.x && y === ship.y;
-        if (!here && unitAt(state, x, y)) continue;
-        const away = distance(ship.x, ship.y, x, y);
-        if (away >= bestAway) continue;
-        best = [x, y];
-        bestAway = away;
-      }
-    }
+  // Section 224: tell the boat that is waiting for this that it happened.
+  //
+  // Marked here, from the shot itself, rather than inferred at the landing
+  // from whether anybody is still standing there. That inference was the first
+  // version of `holdShelled` and it could not tell our shell from a garrison
+  // walking out of the town; this cannot be set by anything but a shell of
+  // ours landing on that tile while that boat waits. The target's tile is read
+  // **before** the strike, because killing it moves nothing but does make
+  // `shot.target` a corpse the lookup would miss.
+  for (const carrier of carriers(state, ship.owner)) {
+    if ((carrier.holdWait ?? 0) === 0 || !carrier.voyage) continue;
+    if (carrier.voyage.tx !== x || carrier.voyage.ty !== y) continue;
+    carrier.holdHits = (carrier.holdHits ?? 0) + 1;
+    NAVAL_TRACE.holdShells++;
   }
-  // Already on the best firing tile and still here means there was nothing to
-  // shoot from it -- the garrison moved, or the fog closed.
-  if (!best || bestAway === 0) return false;
-  if (routeTo(state, ship, best[0], best[1]) === null) return false;
-  moveToward(state, ship, best[0], best[1]);
-  NAVAL_TRACE.holdAimed++;
   return true;
 }
 
@@ -1368,21 +1320,6 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     const spot = reachable(state, ship, beside);
     if (spot) {
       moveToward(state, ship, spot[0], spot[1]);
-      return;
-    }
-  }
-
-  // Section 224: go and get a shot at a town one of our boats is holding off.
-  // Above the escort branch because this *is* escorting, and the boat it is
-  // escorting is not going anywhere -- it is waiting for this. Below the hunt,
-  // so a carrier full of enemy soldiers is still the better prize.
-  if (NAVAL.escortHold > 0 && NAVAL.escortAim > 0) {
-    const waiting = landingsAhead(state, ship.owner, true);
-    if (aimForHeldLanding(state, ship, waiting)) {
-      // It may have arrived with a move still in hand, in which case the shot
-      // is taken now rather than next turn.
-      const now = shellTarget(state, ship, waiting);
-      if (now && now.onTarget && shell(state, ship, now)) NAVAL_TRACE.holdAimHit++;
       return;
     }
   }

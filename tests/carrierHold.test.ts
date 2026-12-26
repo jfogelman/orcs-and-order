@@ -8,10 +8,19 @@
 // landing site was both known and standing still, and a warship was being asked
 // to intercept a target that was always one turn from gone.
 //
-// Two levers. `escortHold` makes the boat wait, but only where waiting can buy
+// One lever. `escortHold` makes the boat wait, but only where waiting can buy
 // something: a garrison it can see, and a warship of ours in range with shot in
-// it. `escortAim` brings back the branch section 223 removed, for the one case
-// that post-mortem does not cover.
+// it.
+//
+// There was a second, `escortAim`, which brought back the branch section 223
+// removed, for the one case that post-mortem did not cover -- a boat standing
+// still. It failed a second time (`aimed` 1.7 and 1.0 a game, `hit` 0.0 and
+// 0.3) because a warship inside escort range usually already has a shot and the
+// branch above it returns first, and it is gone with its lever.
+//
+// `holdShelled` is set by the strike itself rather than inferred at the landing
+// from whether anybody is still standing in the town. The first version did
+// infer it, and could not tell our shell from a garrison that walked out.
 //
 // `holdChances` is counted on **every** arm, because the question that decides
 // this is one the control can answer: does a landing ever arrive at a defended
@@ -21,7 +30,6 @@ import { createGame, spawnUnit } from '../src/sim/gamestate';
 import { foundCity } from '../src/sim/city';
 import { NAVAL, NAVAL_TRACE, actShip } from '../src/ai/naval';
 import { maxHp, unitType } from '../src/model/units';
-import { distance } from '../src/engine/grid';
 import type { City, GameState, Unit } from '../src/model/types';
 import type { NavalHelpers as Helpers } from '../src/ai/naval';
 
@@ -89,7 +97,6 @@ function atTheBeach(town: City, settlers = false): Unit {
 
 beforeEach(() => {
   NAVAL.escortHold = 0;
-  NAVAL.escortAim = 0;
   NAVAL.bombard = 1;
   NAVAL.sharedTarget = false;
   NAVAL.rendezvous = 0;
@@ -99,11 +106,14 @@ beforeEach(() => {
     'holdStarts',
     'holdTurns',
     'holdGaveUp',
-    'holdSoftened',
+    'holdShells',
+    'holdShelled',
     'holdCleared',
-    'holdAimed',
-    'holdAimHit',
     'invasionLandings',
+    // Section 223's counters too: they are module state and a shot taken in
+    // one test is otherwise still on the books in the next.
+    'shellShots',
+    'shellAtTarget',
   ] as const) {
     NAVAL_TRACE[k] = 0;
   }
@@ -214,7 +224,7 @@ describe('holding at the beach', () => {
 
     expect(NAVAL_TRACE.holdTurns, 'it waited its two').toBe(2);
     expect(NAVAL_TRACE.holdGaveUp).toBe(1);
-    expect(NAVAL_TRACE.holdSoftened, 'and nothing had hit the garrison').toBe(0);
+    expect(NAVAL_TRACE.holdShelled, 'and no shell of ours had landed on it').toBe(0);
     expect(boat.cargo ?? [], 'they went ashore regardless').toHaveLength(3 - BERTHS);
     expect(boat.holdWait, 'and the counter is cleared with the voyage').toBeUndefined();
   });
@@ -234,27 +244,12 @@ describe('holding at the beach', () => {
     actShip(state, boat, helpers);
 
     expect(NAVAL_TRACE.holdCleared, 'the reason to wait went away').toBe(1);
-    expect(NAVAL_TRACE.holdSoftened).toBe(1);
     expect(NAVAL_TRACE.holdGaveUp, 'and the clock never ran out').toBe(0);
     expect(boat.cargo ?? []).toHaveLength(3 - BERTHS);
-  });
-
-  it('counts a garrison merely hurt as softened, which is what it is', () => {
-    NAVAL.escortHold = 1;
-    const town = board();
-    const defender = garrison(town);
-    warship(6, 4);
-    const boat = atTheBeach(town);
-
-    actShip(state, boat, helpers);
-    defender.hp = Math.max(1, maxHp(defender) - 2);
-    actShip(state, boat, helpers);
-
-    expect(NAVAL_TRACE.holdSoftened).toBe(1);
-    // Still standing, so the clock did run out -- both are true at once and
-    // the table has to be able to say so.
-    expect(NAVAL_TRACE.holdGaveUp).toBe(1);
-    expect(boat.cargo ?? []).toHaveLength(3 - BERTHS);
+    // And it is **not** counted as shelled. This is the whole point of the
+    // second version of that column: the garrison went away, and nothing says
+    // we are the reason.
+    expect(NAVAL_TRACE.holdShelled, 'nobody claims this one').toBe(0);
   });
 
   it('never holds a boatload of settlers, who are going to empty ground', () => {
@@ -271,80 +266,72 @@ describe('holding at the beach', () => {
   });
 });
 
-describe('the escort goes and gets a firing position', () => {
-  it('sails to exactly reach of a town a boat of ours is holding off', () => {
-    NAVAL.escortHold = 2;
-    NAVAL.escortAim = 1;
-    const town = board();
-    garrison(town);
-    const boat = atTheBeach(town);
-    // Put the warship a long way out: this is the crossing section 223's
-    // move-reserve rule refused, and against a boat that is holding it is
-    // exactly the right thing to start.
-    const ship = warship(2, 10);
-    actShip(state, boat, helpers);
-    expect(boat.holdWait, 'the boat is waiting for this').toBe(1);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.holdAimed, 'it set off').toBe(1);
-    expect(distance(ship.x, ship.y, town.x, town.y), 'and closed').toBeLessThan(
-      distance(2, 10, town.x, town.y),
-    );
-  });
-
-  it('stays put for a landing that is only under way, not holding', () => {
-    // The whole content of section 224's second lever. A voyage still crossing
-    // is the case three smokes killed: the boat lands before the ship arrives.
-    NAVAL.escortHold = 2;
-    NAVAL.escortAim = 1;
-    const town = board();
-    garrison(town);
-    const boat = atTheBeach(town);
-    delete boat.holdWait;
-    const ship = warship(2, 10);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.holdAimed).toBe(0);
-    // It is not idle -- it falls through to escorting, which is the branch
-    // below and the old behaviour. What it does not do is go to the ring.
-    expect(distance(ship.x, ship.y, town.x, town.y)).toBeGreaterThan(2);
-  });
-
-  it('does not go anywhere with the aiming lever off', () => {
-    NAVAL.escortHold = 2;
-    const town = board();
-    garrison(town);
-    const boat = atTheBeach(town);
-    const ship = warship(2, 10);
-    actShip(state, boat, helpers);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.holdAimed).toBe(0);
-  });
-
-  it('fires on arrival when it had a move left, and says the shot was on target', () => {
-    NAVAL.escortHold = 2;
-    NAVAL.escortAim = 1;
+describe('crediting the wait only for what a shell of ours actually did', () => {
+  it('counts the shell, the hold, and lands once the garrison is dead', () => {
+    // The warship is already at reach, which is where section 223's three
+    // smokes said every on-target shot comes from. The point here is the
+    // bookkeeping: the hold is credited by the strike, not by the outcome.
+    NAVAL.escortHold = 3;
     const town = board();
     const defender = garrison(town);
     const boat = atTheBeach(town);
-    // Two steps from the ring at x = 7, so it arrives with a move in hand.
-    const ship = warship(5, 6);
+    const ship = warship(7, 4);
+
     actShip(state, boat, helpers);
+    expect(boat.holdWait, 'the boat is waiting').toBe(1);
 
     actShip(state, ship, helpers);
 
-    expect(NAVAL_TRACE.holdAimed).toBe(1);
-    expect(distance(ship.x, ship.y, town.x, town.y), 'exactly at reach').toBe(2);
-    expect(NAVAL_TRACE.holdAimHit).toBe(1);
-    expect(defender.hp, 'and the garrison is the worse for it').toBeLessThan(maxHp(defender));
+    expect(NAVAL_TRACE.holdShells, 'our shell, on that tile, during that wait').toBe(1);
+    expect(boat.holdHits).toBe(1);
+    expect(defender.hp).toBeLessThan(maxHp(defender));
+    // Not credited to the hold until the hold ends, because the column counts
+    // holds and not shells. `holdShells` is the one that counts shells.
+    expect(NAVAL_TRACE.holdShelled).toBe(0);
+
+    ship.ammo = 0;
+    actShip(state, boat, helpers);
+    expect(NAVAL_TRACE.holdShelled, 'and now the wait is accounted for').toBe(1);
+  });
+
+  it('does not credit a shell fired at somebody else', () => {
+    // The defect the old column had, from the other end: a garrison that is
+    // hurt for reasons of its own is not this rule working.
+    NAVAL.escortHold = 2;
+    const town = board();
+    garrison(town);
+    const bystander = spawnUnit(state, 1, 'footman', 9, 8);
+    bystander.hp = 1;
+    const boat = atTheBeach(town);
+    const ship = warship(7, 8);
+
+    actShip(state, boat, helpers);
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellShots, 'it did fire').toBe(1);
+    expect(NAVAL_TRACE.holdShells, 'just not at the town anybody is waiting on').toBe(0);
+    expect(boat.holdHits).toBeUndefined();
+  });
+
+  it('clears the shell count with the hold, so the next voyage starts at nil', () => {
+    NAVAL.escortHold = 1;
+    const town = board();
+    garrison(town);
+    const boat = atTheBeach(town);
+    const ship = warship(7, 4);
+
+    actShip(state, boat, helpers);
+    actShip(state, ship, helpers);
+    expect(boat.holdHits).toBe(1);
+
+    actShip(state, boat, helpers);
+
+    expect(boat.holdWait).toBeUndefined();
+    expect(boat.holdHits).toBeUndefined();
   });
 });
 
-describe('with both levers off the navy is exactly what it was', () => {
+describe('with the lever off the navy is exactly what it was', () => {
   it('arrives and unloads in the same turn', () => {
     const town = board();
     garrison(town);
@@ -355,7 +342,7 @@ describe('with both levers off the navy is exactly what it was', () => {
 
     expect(NAVAL_TRACE.holdStarts).toBe(0);
     expect(NAVAL_TRACE.holdTurns).toBe(0);
-    expect(NAVAL_TRACE.holdAimed).toBe(0);
+    expect(NAVAL_TRACE.holdShells).toBe(0);
     expect(boat.cargo ?? []).toHaveLength(3 - BERTHS);
     expect(boat.voyage, 'and the voyage carries on for the one left aboard').toBeTruthy();
   });
