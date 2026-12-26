@@ -25163,3 +25163,70 @@ code, plus four on the report table. No fixture drift, build clean.
 **Nothing here is measured.** Both levers are off, the mechanism has never been
 run, and the existence read -- `chances` on the control -- is the first thing
 to look at, before any number in this section is defended.
+
+### The smoke: the hold works, the aim branch still does not, and the escort is usually absent
+
+12 games, 5.1 min, `SWEEP_HOLD=2a SWEEP_PER_BASE=1`.
+
+| hold | set | chances | held | turns | soft | clear | gaveUp | aimed | hit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | **8.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | **1.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| hold 2, aimed | tuned | 5.7 | 5.7 | 8.7 | **3.0** | 2.7 | 2.0 | 1.7 | 0.0 |
+| hold 2, aimed | held-out | 2.3 | 2.3 | 4.3 | **0.7** | 0.7 | 1.0 | 1.0 | 0.3 |
+
+**The existence read is thin, and that is the binding constraint.** 8.7 and
+**1.7** chances a game against 37.3 and 22.7 landings -- so roughly **23% and
+7%** of landings arrive at a defended town with a warship of ours in range and
+loaded. The rule cannot apply to the other three-quarters, and on the held-out
+base it barely applies at all. Whatever else this section does, it is a rule
+about a minority of landings, and the reason is that the escort is simply not
+there.
+
+**Every chance became a hold.** `held` equals `chances` exactly on both bases --
+no starvation, unlike section 223's aim branch, which was eaten by the branches
+above it. When the situation arises the boat waits, every time.
+
+**And about half the holds ended with the garrison dead or hurt**: 3.0 of 5.7
+on the tuned base, 0.7 of 2.3 on the held-out one, with `clear` saying most of
+those ended with it **gone** rather than merely hit. That is the first time in
+this arc that a mechanism has delivered the thing it was built for.
+
+**But `soft` cannot tell shelling from a garrison that walked away**, and this
+is a defect in my own counter, not a finding. It fires on "no garrison there
+now, or hurt", which a unit stepping out of the town satisfies for free. The
+corroboration is partial: on-target shots went 1.7 -> **3.7** on the tuned base,
+which is the right size to explain `soft` of 3.0, and **1.7 -> 1.7, flat** on
+the held-out base, where `soft` of 0.7 is therefore unexplained. One base's
+result is consistent with the mechanism and the other's is not attributable at
+all.
+
+**The restored aim branch is still not working, and my reason for restoring it
+is not supported.** `aimed` 1.7 and 1.0 a game, `hit` **0.0 and 0.3**. The
+argument was that a stationary target removes the structural objection, and it
+does -- but the branch is squeezed by the same thing as before: a warship
+inside escort range usually *already* has a shot, so the branch above it fires
+and returns first, and there are only five or six two-turn windows a game to
+compete for. The hold's effect, such as it is, arrives through the
+shot-already-in-hand branch. The aim branch should come out again.
+
+#### Next, cheapest first
+
+- **Fix `soft` so it is attributable.** Record the garrison's hp when the hold
+  starts and compare at landing, or count only holds in which a shell actually
+  landed on that tile. Without that, the one positive column in this section
+  is not evidence. This is section 196's lesson -- a share of the wrong
+  denominator -- arriving as a share of the wrong numerator.
+- **Drop `escortAim` again.** Two sections have now measured it dead for two
+  different reasons, and the second reason survives making the target stand
+  still.
+- **Then, and only then, decide about 216 games.** The existence read says the
+  ceiling on this rule is a quarter of landings on one base and a fifteenth on
+  the other, which is worth knowing before paying for it.
+
+Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
+22.3/18.0, fights 467/509 -> 499/513, party 1.56/1.54 -> 1.81/1.50, roads
+90/74 -> 113/74. `invasionPicks` 26.0 -> 49.0 on the tuned base is a near
+doubling and wants an explanation if this goes further: a delayed landing may
+be re-planning its voyage. **Conquest endings are 0 in all four arms**, as they
+have been in all sixteen archipelago arms measured since section 220.
