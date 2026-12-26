@@ -24488,3 +24488,82 @@ landmass the tile is on. The two instruments agree.
 Slice 1 at `SWEEP_BEACH=3` on the full 216, which is the arm this smoke
 recommends. `beachWindow` is not worth an arm: the window is plainly not the
 binding limit when a three-tile beach is already inside it.
+
+### Measured: 216 games, 78.4 min, 2026-12-26. The lever works and buys nothing.
+
+`SWEEP_BEACH=3`, two arms, both seed sets, 54 games each.
+
+**Every mechanism column reproduced the smoke at eighteen times the games.**
+
+| | control (tuned / held-out) | room 3 |
+| --- | --- | --- |
+| room at the chosen beach | 2.07 / 2.09 | **2.61 / 2.80** |
+| gap still on offer | 1.13 / 1.22 | 0.59 / 0.61 |
+| berths a landing | 2.07 / 2.05 | **2.40 / 2.47** |
+| left aboard | 0.47 / 0.48 | **0.33 / 0.33** |
+| trips a voyage | 1.26 / 1.30 | **1.16 / 1.14** |
+| landing party | 1.62 / 1.60 | **1.87 / 1.91** |
+| soldiers boarded | 2.47 / 2.54 | 2.52 / 2.56 |
+
+This is as clean as a lever gets. It reaches, it reaches on both seed bases, it
+moves only what it should -- `seats` is untouched, because choosing a beach has
+nothing to do with filling a boat -- and the whole predicted chain follows:
+more room, more berths, fewer stranded, fewer instalments, a landing party up
+**16-19%**.
+
+**And the towns taken did not move.**
+
+| | control | room 3 | paired delta | t | up / down / tie |
+| --- | --- | --- | --- | --- | --- |
+| caps, tuned | 16.1 | 16.9 | +0.80 | +1.12 | 19 / 18 / 17 |
+| caps, held-out | 13.3 | 13.5 | +0.15 | +0.26 | 19 / 17 / 18 |
+
+Paired against each game's own replay. Nineteen games up and eighteen down is a
+coin. Fifteen of the 108 pairs are byte-identical, the floor having been met
+before it was consulted.
+
+**The dose-response is not merely flat, it contradicts itself.** Terciled by
+how much each game's beaches actually improved:
+
+| dose | tuned caps | held-out caps |
+| --- | --- | --- |
+| low | +1.78 (dose -0.05) | -0.06 (dose +0.17) |
+| mid | +1.22 (dose +0.44) | -1.11 (dose +0.76) |
+| high | **-0.61** (dose +1.07) | **+1.61** (dose +1.37) |
+
+The two seed sets disagree in direction at every tercile, and on the tuned
+base the games whose beaches improved *most* did *worst*. That is chaos, not a
+signal, and it is exactly what the tercile is for.
+
+No faction's wins move together either. The Kingdom falls 14->12 and 12->8,
+the only drop in the same direction on both bases, but its cities (7.35->7.41,
+7.43->7.44) and population (71.2->70.8, 68.1->68.0) do not move with it, and
+26 of 108 against 20 of 108 is p ~ 0.32. It is not a finding.
+
+#### The thing three sections have now measured without naming
+
+Conquest endings are **0 in all four arms**, as they were in all four of 220's.
+Over 432 archipelago games across the two runs, a war has never once ended one.
+Towns change hands sixteen times a game and factions *are* eliminated, but the
+games are decided by Portal, Object and Hive endings while that happens.
+
+So 220 priced a better choice of target at nothing, 221 priced arriving
+together at nothing, and 222 has now priced a better beach at nothing -- three
+levers, two of which provably reached, against an outcome none of them touches.
+The common factor is not the levers. **The archipelago war does not decide
+archipelago games**, and a fourth lever aimed at the invasion should not be
+built on the theory that the third was simply not strong enough.
+
+#### Where that leaves `beachRoom`
+
+Shipping at **0**. Nothing argues for the default, and `caps` is the column it
+would have to move.
+
+Keeping it in the tree, which is a different question, and the argument for it
+is not balance: a carrier sailing for a beach where **nobody can get off at
+all** is a visible absurdity, the tests pin that case, and the fix costs a
+handful of pathfinds only when switched on. That is a judgement call for
+Jeremy, not something this run decides.
+
+`beachWindow` never needed an arm and did not get one: the three-tile beach is
+already inside the six.
