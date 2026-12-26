@@ -24986,3 +24986,60 @@ three of the four candidates are cheap:
 
 Nothing here is worth 216 games yet. The honest next step is the move-reserve
 fix and the same 12-game smoke again, read on `fired` and `onTgt` alone.
+
+### The third smoke: the move-reserve rule kills the aim branch outright
+
+Same 12 games, same arms, same seeds, 4.8 min. The control row is byte for byte
+what it was in both earlier runs, which is the check that nothing outside the
+treated arm moved.
+
+| aim | set | want | try | tooFar | aimed | fired | onTgt | dry | goHome |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | 36.7 | 28.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | 22.0 | 21.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| shell, aimed | tuned | 61.0 | 44.7 | **44.7** | **0.0** | 0.0 | 0.0 | 48.0 | 24.3 |
+| shell, aimed | held-out | 28.0 | 16.0 | **15.7** | **0.3** | 0.3 | 0.3 | 40.3 | 17.0 |
+
+**`tooFar` equals `try`.** Not approximately -- 44.7 against 44.7 on the tuned
+base, 15.7 against 16.0 on the other. Every turn that reaches the aim branch is
+now refused. The firing ring is essentially never inside the budget with a move
+left over, so the branch has stopped existing.
+
+**And the reason is structural, not a threshold to loosen.** The positions a
+warship can reach a distance-2 ring from with a move to spare are mostly
+positions that are *already* within two tiles of the town -- where the
+shot-already-in-hand branch above fires and returns first. The aim branch lives
+in the gap between "can already shoot" and "cannot get there and shoot", and
+with a warboat's three moves against a ring at two that gap is empty. Raising
+the reserve cannot open it; only a bigger hull or a longer gun would.
+
+**The prediction this fix was built on is not supported.** The argument was
+that refusing to cross would keep the warship beside the carrier and raise
+on-target shots through the branch above. On-target shots went 5.0 -> **1.7**
+on the tuned base and 0.0 -> **1.3** on the held-out one. One up, one sharply
+down, at three games a cell: no evidence either way, and certainly not the
+improvement claimed. Total shots fell 54.0 -> 43.7 and 20.0 -> 18.3, so the
+magazine does last longer; `want` more than doubled (25.7 -> 61.0) for the same
+reason.
+
+#### Three ways out, and the one I would take
+
+- **Drop the aim branch.** Ship `bombard` alone: a warship shells what is
+  already within reach, 43.7 shots a game at 2.4 damage and about one kill.
+  `bombardAim` becomes a lever that measured dead twice for two different
+  reasons and comes out. This is the honest reading of three smokes and it is
+  what I would do.
+- **Give the warship a standing station.** The branch fails because it
+  recomputes from nothing every turn and cannot commit across turns. A
+  remembered ring tile on the unit -- the warship's own `voyage`, in effect --
+  would let it spend two turns getting there and still arrive able to fire.
+  That is new state on the unit and a new way for a ship to be wrong, for a
+  mechanism that has produced one on-target shot a game at best.
+- **Let the carrier wait a turn.** The real sequencing problem is that the
+  landing happens before the shelling can. A carrier that held off the beach
+  while its escort got into position would deliver section 118's sentence
+  properly -- and it is a change to the carrier, which is the half of the
+  naval AI that currently works.
+
+Headline, three games a cell and therefore not evidence: fights 404/437 ->
+467/518, caps 18.0/13.3 -> 18.0/17.3, conquest endings 0 in every arm.
