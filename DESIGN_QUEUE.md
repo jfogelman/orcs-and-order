@@ -24918,3 +24918,71 @@ assertions. No fixture drift, so the control path is untouched.
 
 No Orcpedia entry. These are instrument, not rule: nothing a player can see or
 do has changed, and the pedia is for the game, not for the harness.
+
+### The second smoke: the chance is abundant, and the aim branch is travel
+
+Same 12 games, same two bases, `SWEEP_SHELL=aim SWEEP_PER_BASE=1`, 4.8 min.
+The `shell` table came back **byte for byte identical** to the first smoke,
+which is the check that five counters changed no behaviour.
+
+| aim | set | want | try | aimed | fired | onTgt | dry | goHome |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | 36.7 | 28.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | 22.0 | 21.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| shell, aimed | tuned | 25.7 | 12.7 | 5.0 | **0.7** | **0.0** | 56.7 | 23.3 |
+| shell, aimed | held-out | 14.3 | 10.3 | 6.0 | **1.3** | **0.0** | 27.7 | 5.7 |
+
+**The window candidate is dead at the first column.** The control wants to aim
+on **36.7 and 22.0** turns a game -- a landing ahead, a visible garrison in the
+town it is sailing for, and shot in the magazine -- and reaches the branch on
+28.3 and 21.0 of them. The chance arises constantly. Nothing about this lever
+measures null for want of an occasion, which makes three existence reads in a
+row on this section where the previous arc had none.
+
+**Starvation is real but it is not the story.** On the treated arm `want` falls
+to 25.7 and 14.3, because a magazine spent on passers-by stops being a want at
+all, and `try` loses a further half of that to the shot-already-in-hand branch
+returning first. That branch is doing what it was told to do. The loss is
+visible now, and it is affordable.
+
+**The aiming turn is a turn of travel, and the voyage is over before it ends.**
+`aimed` 5.0 and 6.0, `fired` **0.7 and 1.3** -- so 86% and 78% of the turns
+spent lining up end with the warship still at sea and unable to shoot. A
+warboat moves 3, the firing ring is usually further off than that, and a ranged
+strike needs a move it no longer has. Then the carrier lands, the voyage
+clears, and the shot it finally takes is counted against nothing.
+
+**`onTgt` is zero on both bases.** Not low -- zero. Every one of the tuned
+base's 5.0 on-target shots a game comes from the *other* branch: a warship that
+happened already to be at reach of a town a boatload was sailing for. The aim
+branch, across six games, softened a garrison before a landing **not once**.
+Section 118's sentence is being delivered entirely by accident.
+
+**And going home is the same shape.** 56.7 dry turns a game against 23.3 that
+reach the restock branch on the tuned base, 27.7 against 5.7 on the held-out
+one -- so 33 and 22 empty turns a game are spent hunting or escorting instead.
+Of those that do reach it, 4.7 and 1.3 end in a full magazine; the rest are
+still sailing home.
+
+#### What this says to do, and what it says not to
+
+Not a number. The branch order and the move economy are what is wrong, and
+three of the four candidates are cheap:
+
+- **Keep a move in reserve.** Commit to the ring only when `routeTo` says it
+  can be reached with a move to spare, and otherwise do something else. This
+  is the single column that would move most: `fired` is 14% and 22% of
+  `aimed`.
+- **Fire on the turn after arriving.** `takeAimAtSea` returns false once the
+  ship is already on the best firing tile, and the shot-in-hand branch above
+  is supposed to catch it next turn. `onTgt` of zero says the voyage is
+  usually finished by then, so this is the window candidate after all -- not
+  at "is there ever a chance", but at "can it still get there in time".
+- **Aim above the hunt.** Reverses the §223 ruling that a carrier full of
+  enemy soldiers is the better prize. Measurable, but it trades a known good
+  for an unknown one and should wait for the first two.
+- **Leave the restock branch where it is.** An empty warship that is hunting is
+  still a warship; `goHome` being starved is the design, not a defect.
+
+Nothing here is worth 216 games yet. The honest next step is the move-reserve
+fix and the same 12-game smoke again, read on `fired` and `onTgt` alone.
