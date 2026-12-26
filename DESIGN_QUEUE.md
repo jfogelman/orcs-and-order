@@ -25418,12 +25418,42 @@ exists to close -- a probe and a sweep have to play the same game.
 
 **The reads are all columns the harness already has, and that was checked
 before the run rather than after** (section 180 asked for banked gold and the
-harness had none): wins a side from the `pair` block, mean `turns` and the
-`dom` count from the headline, and decisiveness from `unfin`. Nothing to
-thread.
+harness had none): wins a side from the per-side blocks -- `Orcs`, `Humans`,
+`Hivekin` and the rest, which is where section 183 moved them, *not* the `pair`
+block as the first draft of this said -- mean `turns` and the `dom` count from
+the headline, and decisiveness from `unfin`. Nothing to thread.
 
 Three arms is **324 games, about 97 minutes** by the harness's own estimate --
 not 216. The ladder is read the way section 23's was, with the shipped figure
 as the control, and the question is no longer "is three quarters better than
 three fifths" but "what is the right backstop in a game where conquest ends
 1.2% of the time and this ending ends 20.4%".
+
+### The plumbing smoke: three arms, three games
+
+18 games, 5.7 min, `SWEEP_DOM=1 SWEEP_PER_BASE=1`. **A plumbing run, read as
+plumbing.** Three games a cell says nothing about balance and is not quoted
+here as if it did.
+
+| arm | set | turns | dom endings | other endings |
+| --- | --- | --- | --- | --- |
+| as shipped | tuned | 226 | 2 | 1 hive |
+| as shipped | held-out | 252 | 0 | 1 portal, 1 hive |
+| share 0.6 | tuned | 155 | **3 of 3** | -- |
+| share 0.6 | held-out | 174 | **3 of 3** | -- |
+| dominance off | tuned | 262 | 0 | 1 points, 1 hive, 1 party |
+| dominance off | held-out | 252 | 0 | 1 portal, 1 hive |
+
+**The three arms diverged**, which is the one thing this run had to establish:
+the identity guard compares settings and not outcomes, so two arms playing one
+game is a failure it cannot catch. `share 0.6` ends every game on dominance and
+seventy turns earlier; `dominance off` has none by construction.
+
+**And `as shipped / held-out` is byte for byte `dominance off / held-out`.**
+That is not a stuck arm, it is the right answer: no dominance ending fired in
+those three games anyway, so removing the ending changes nothing and the games
+replay identically. It is a free check that the sweep is still bit-reproducible
+across a lever that did not bite.
+
+Nothing threw, which is the whole reason for spending six minutes before
+ninety-seven.
