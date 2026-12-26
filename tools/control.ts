@@ -169,6 +169,11 @@ export const control = () => {
   // control says 1, because the control is the game as played and not the game
   // as it was. The sweep's counterfactual arm is the one that turns it off.
   NAVAL.bombard = 1;
+  // Section 224: a carrier that holds at the beach while its escort shells,
+  // and the warship that moves to a firing position for it. Both off; a boat
+  // arrives and unloads in the same turn, which is the game as played.
+  NAVAL.escortHold = 0;
+  NAVAL.escortAim = 0;
   RAIDER_TIERS.enabled = true;
   // Section 120 measured the chieftain's summons on and shipped them on, so a
   // control that left them off would be measuring a game nobody plays.

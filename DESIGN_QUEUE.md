@@ -25085,3 +25085,81 @@ AI.
 for wins -- all three smokes carried both levers, at three games a cell. The
 mechanism is measured and the consequence is not. A 216-game run of the
 inverted pair is the next thing, if Jeremy wants it.
+
+## 224. The carrier that waits for its escort
+
+Section 223 shipped warships that shell the shore and three smokes agreed on
+what they never did with it: section 118's actual sentence, *soften a town's
+garrison the turn before a landing*. The post-mortem blamed the warship's move
+economy -- a warboat moves 3, a ranged strike needs a move, the firing ring is
+usually further off than that. That was half of it.
+
+**The other half is that a carrier arrives at its beach and unloads in the same
+turn.** There has never been a turn in which the landing site was both known
+and standing still. The warship was being asked to intercept a target that was
+always one turn from gone, and the third smoke's finding -- that the positions
+you can reach a firing ring from with a move to spare are mostly positions you
+are already shooting from -- is only decisive while the clock is running out.
+
+### The rule
+
+A loaded carrier at its landing holds, instead of unloading, while **both** of
+these are true:
+
+- there is a garrison in the target town that we can **see**, and
+- a warship of ours is within escort range with shot still in it.
+
+Bounded by `escortHold`, and when the clock runs out the boat goes in anyway.
+A landing is delayed, never cancelled -- exactly as section 221's rendezvous
+hold is bounded. If the garrison dies or moves before the clock runs out, the
+boat lands that turn: the reason to wait is gone.
+
+Settlers never hold. They are going to empty ground.
+
+Both conditions are read and counted **on every arm**, before the lever. That
+is the existence question this section lives or dies by: does a landing ever
+arrive at a defended town with its own warship near enough to help? A control
+near zero would mean an empire's warship is simply never near its own boat, and
+no length of wait could change it.
+
+### Jeremy's three rulings
+
+- **The trigger is a warship in range with shot in it**, not merely a defended
+  town. A boat that waits for an escort it has not got has handed the garrison
+  two free turns and bought the landing nothing.
+- **The aim branch comes back, for a held landing only.** Section 223 removed
+  it two commits ago; this is not a reversal of that. It died chasing a voyage
+  that was over before it arrived, and a boat that is holding is standing
+  still for `escortHold` turns -- the one condition the structural objection
+  needs and never had. Behind its own lever, `escortAim`.
+- **Two turns, as a lever.** Enough for a warship three or four tiles out to
+  reach the ring and fire.
+
+**And the move-reserve rule is deliberately *not* applied to the restored
+branch.** That rule was the third smoke's fix and it refused every crossing,
+correctly, while arriving spent meant arriving late. Against a boat that is
+holding, arriving spent on one turn and firing on the next is not a failure, it
+is the plan: the shot-already-in-hand branch takes it as soon as the ship is in
+position.
+
+### Levers, columns, arms
+
+`NAVAL.escortHold` (turns, 0) and `NAVAL.escortAim` (0/1, means nothing with
+the hold off). Both off in `control.ts`, so the shipped game is unchanged and
+there is no fixture drift.
+
+Eight columns in a new `hold` block: `chances`, `held`, `turns`, `soft`,
+`clear`, `gaveUp`, `aimed`, `hit`. **`soft` against `held` is the question** --
+a run where boats wait and no garrison is ever touched is worse than not
+waiting at all, and the table has to say so at a glance.
+
+`SWEEP_HOLD=2` holds two turns; `SWEEP_HOLD=2a` also turns the aim branch on.
+
+### Tests, and what is not measured
+
+Sixteen in `tests/carrierHold.test.ts`, eight of which fail against the old
+code, plus four on the report table. No fixture drift, build clean.
+
+**Nothing here is measured.** Both levers are off, the mechanism has never been
+run, and the existence read -- `chances` on the control -- is the first thing
+to look at, before any number in this section is defended.

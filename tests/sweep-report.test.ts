@@ -101,6 +101,14 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     shellDry: 0,
     shellRestocks: 0,
     shellDryTry: 0,
+    holdChances: 0,
+    holdStarts: 0,
+    holdTurns: 0,
+    holdGaveUp: 0,
+    holdSoftened: 0,
+    holdCleared: 0,
+    holdAimed: 0,
+    holdAimHit: 0,
     agents: flat(1),
     agentsLost: flat(0),
     spyFindTurns: 200,
@@ -716,3 +724,60 @@ describe('the shell table, section 223', () => {
   });
 });
 
+describe('the hold table, section 224', () => {
+  /** A game with four chances to wait, three taken, two of them worth it. */
+  const waiting = (over: Partial<Outcome>): Outcome =>
+    outcome({
+      sides: ['orc', 'human'],
+      holdChances: 4,
+      holdStarts: 3,
+      holdTurns: 5,
+      holdSoftened: 2,
+      holdCleared: 1,
+      holdGaveUp: 1,
+      holdAimed: 6,
+      holdAimHit: 2,
+      ...over,
+    });
+
+  function holdBlock(text: string): string[] | null {
+    const block = text.split('\n\n').find((b) => b.startsWith('hold'));
+    return block ? block.split('\n').filter((l) => l.trim() !== '' && !/^-+$/.test(l)) : null;
+  }
+
+  it('prints nothing at all for a run where no landing ever had the chance', () => {
+    const text = report([arm('a', [outcome({ sides: ['orc', 'human'] })])]);
+    expect(holdBlock(text)).toBeNull();
+  });
+
+  it('prints on the control, where the chance arose and nobody waited', () => {
+    // The existence read. A control row of chances with no held turns is the
+    // whole reason the column is counted on every arm.
+    const text = report([
+      arm('a', [waiting({ holdStarts: 0, holdTurns: 0, holdSoftened: 0, holdCleared: 0, holdGaveUp: 0, holdAimed: 0, holdAimHit: 0 })]),
+    ]);
+    const row = holdBlock(text)![1].trim().split(/\s+/);
+    expect(row[2], 'the situation arose four times').toBe('4.0');
+    expect(row[3], 'and nobody waited').toBe('0.0');
+  });
+
+  it('gives every counter a column, and lines the row up under it', () => {
+    const text = report([arm('a', [waiting({})])]);
+    const [head, row] = holdBlock(text)!;
+    expect(head.trim().split(/\s+/)).toEqual([
+      'hold', 'set', 'chances', 'held', 'turns', 'soft', 'clear', 'gaveUp', 'aimed', 'hit',
+    ]);
+    expect(row.trim().split(/\s+/)).toHaveLength(head.trim().split(/\s+/).length);
+  });
+
+  it('separates a wait that bought something from one that bought two free turns', () => {
+    // `soft` against `held` is the question the table exists to answer. A run
+    // where boats wait and nothing is ever softened is worse than not waiting,
+    // and has to be readable as such at a glance.
+    const text = report([arm('a', [waiting({ holdStarts: 9, holdSoftened: 0, holdGaveUp: 9 })])]);
+    const row = holdBlock(text)![1].trim().split(/\s+/);
+    expect(row[3], 'nine landings waited').toBe('9.0');
+    expect(row[5], 'and not one garrison was touched').toBe('0.0');
+    expect(row[7], 'every one of them ran the clock out').toBe('9.0');
+  });
+});
