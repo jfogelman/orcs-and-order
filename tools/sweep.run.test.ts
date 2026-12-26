@@ -1476,6 +1476,36 @@ const buildArms = (): Arm[] => {
     ];
   }
 
+  /**
+   * Section 223: the warships shell the shore.
+   *
+   * **The arms are the other way round from every earlier run of this pair.**
+   * Shelling ships on, so the shipped game is the second arm and the first is
+   * the counterfactual that turns it off. Three smokes read as `archipelago`
+   * against `shell, aimed`; this reads as `no shelling` against `archipelago`,
+   * and every sign is therefore reversed against those write-ups.
+   *
+   * `SWEEP_SHELL=aim` is gone with the lever it set. A warship that moved to
+   * line up on a landing measured dead three times, the last of them for a
+   * structural reason -- see `bombard` in `naval.ts`.
+   *
+   * As with the beach, the existence read comes free off either arm:
+   * `chances` in the `shell` table counts the shots a warship had, taken or
+   * not, so the arm with shelling off still says whether one is ever within
+   * two tiles of anything worth hitting.
+   */
+  if (process.env.SWEEP_SHELL) {
+    return [
+      research('no shelling', () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.bombard = 0;
+      }),
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_FLEET) {
     const which = process.env.SWEEP_FLEET;
     const wait = Number(process.env.SWEEP_WAIT ?? 4);

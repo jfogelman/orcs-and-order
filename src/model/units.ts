@@ -143,6 +143,19 @@ export interface CreatureDef {
    */
   ignoresWalls?: boolean;
   /**
+   * Counts as siege **for the walls only**: the buildings marked
+   * `negatedBySiege` do not help the defender, exactly as against a catapult.
+   *
+   * Deliberately *not* `siegeBonus`, which the warships this was written for
+   * must not have. That field does two other things besides the walls -- it
+   * doubles the blow struck against a city, and it is what the AI's build
+   * chooser looks for when it wants an answer to somebody turtling. A warship
+   * is neither of those: it cannot reach an inland town at all, and nothing
+   * about a broadside says it hits a town's people harder than it hits
+   * anybody else. This takes the wall off the defence and adds nothing.
+   */
+  breaksWalls?: boolean;
+  /**
    * What this creature's blows are made of. Physical unless stated.
    *
    * Only matters against something that resists a kind. Setting it changes
@@ -1063,6 +1076,14 @@ export const CREATURES: CreatureDef[] = [
   },
   {
     id: 'warboat',
+    // Section 223: the blurb below has promised this since section 114 and
+    // nothing in the code delivered it. A warship now strikes from exactly
+    // two tiles -- which is what shelling a shore is -- carries a magazine so
+    // that a coast cannot be ground down for nothing, and does not have to
+    // argue with a seawall.
+    range: 2,
+    ammo: 5,
+    breaksWalls: true,
     name: 'The Big Angry Boat',
     plural: 'Big Angry Boats',
     faction: 'orc',
@@ -1108,6 +1129,10 @@ export const CREATURES: CreatureDef[] = [
   },
   {
     id: 'frigate',
+    // Section 223: it shells the shore.
+    range: 2,
+    ammo: 5,
+    breaksWalls: true,
     name: 'The Strongly Worded Frigate',
     plural: 'Strongly Worded Frigates',
     faction: 'human',
@@ -1412,6 +1437,10 @@ export const CREATURES: CreatureDef[] = [
   },
   {
     id: 'riptidecaste',
+    // Section 223: it shells the shore.
+    range: 2,
+    ammo: 5,
+    breaksWalls: true,
     name: 'Riptide-caste',
     plural: 'Riptide-caste',
     faction: 'hivekin',
@@ -2104,6 +2133,10 @@ export const CREATURES: CreatureDef[] = [
     // anybody noticed. The bible still said `drowned` until section 150's
     // audit caught it; the art has been `ub-drowned` since the rename.
     id: 'ub-drowned',
+    // Section 223: it shells the shore.
+    range: 2,
+    ammo: 5,
+    breaksWalls: true,
     name: 'The Undertow',
     plural: 'Undertows',
     faction: 'unbound',
@@ -2301,6 +2334,10 @@ export const CREATURES: CreatureDef[] = [
   },
   {
     id: 'corsair',
+    // Section 223: it shells the shore.
+    range: 2,
+    ammo: 5,
+    breaksWalls: true,
     name: 'Corsair',
     plural: 'Corsairs',
     faction: 'wandering',
@@ -2414,6 +2451,8 @@ export interface UnitTypeDef {
   ammo: number;
   reloadsBy: 'labour' | 'sacrifice';
   siegeBonus: number;
+  /** Walls that can be knocked down are no help against it. See CreatureDef. */
+  breaksWalls: boolean;
   /**
    * True when the group is big enough to lose a movement point to internal
    * disagreement, until the owner researches their coordination advance.
@@ -2503,6 +2542,7 @@ function makeVariant(c: CreatureDef, count: number): UnitTypeDef {
     ammo: c.ammo ?? 0,
     reloadsBy: c.reloadsBy ?? 'labour',
     siegeBonus: c.siegeBonus ?? 1,
+    breaksWalls: c.breaksWalls === true,
     crowded: count >= CROWD_THRESHOLD,
     regenMultiplier: c.regenMultiplier ?? 1,
     explodes: c.explodes ?? 0,

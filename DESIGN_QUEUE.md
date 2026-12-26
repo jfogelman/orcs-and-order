@@ -24567,3 +24567,521 @@ Jeremy, not something this run decides.
 
 `beachWindow` never needed an arm and did not get one: the three-tile beach is
 already inside the six.
+
+
+## 223. The archipelago war, piece four: warships that shell the shore
+
+Jeremy, 2026-12-26, after 222 merged: *"do the bombardment next."*
+
+The last of the three pieces section 118 named, and **the only one of them that
+is a rule a player can use.** Sections 220, 221 and 222 were all AI
+coordination behind levers; this one is a button.
+
+### The game has been promising this for a hundred sections
+
+The Big Angry Boat's card says *"Throws things at the shore."* The Strongly
+Worded Frigate's says *"shells the shore while the letter is being drafted."*
+Section 114's design says warships *"attack the shore without landing"* and its
+AI notes say they *"shell the shore"*.
+
+None of it was true. A warship closed to one tile and swung, exactly as a
+footman does. `bombard` appeared nowhere in `src/`, and **the Orcpedia had no
+entry for the sea at all** -- not for bombardment, not for carrying an army,
+not for the rule that nothing standing on land can fight a ship. Every one of
+those lived only in a comment in `sim/ships.ts`.
+
+### What it is: the ranged strike, given to the hulls that advertised it
+
+Nothing new was invented. The artillery's ranged attack has existed since
+section 38 and does precisely what a bombardment should: strikes from **exactly**
+reach, for `RANGED_ROUNDS` rounds, **takes nothing back**, costs the whole turn,
+and cannot take the tile -- killing the last defender leaves it empty for
+somebody else to walk into. A ship, which can walk nowhere, is the ideal holder
+of a rule whose drawback is that it cannot occupy what it clears.
+
+So the five warships gained `range: 2`. The button, the key, the target list,
+the "no missiles left" refusal, the unit card's range line and the AI's
+`takeAim` are all code that already existed.
+
+**Jeremy's rulings:**
+
+- **Warships become ranged**, rather than a separate `bombard` ability. The
+  single-letter key space is nearly full and a second system doing the same
+  thing would be two systems to keep in step.
+- **The walls do not keep it out.** Without this, bombardment is weakest
+  against exactly the towns an invasion wants softened, and the feature would
+  measure as nothing for a reason that has nothing to do with the idea.
+- **A magazine of five**, filled in port.
+- **The garrison only.** No damage to the town's buildings or its people, so
+  there is one thing to measure.
+
+### `breaksWalls`, and why it is not `siegeBonus`
+
+Jeremy's wall ruling named `siegeBonus`, and `siegeBonus` is the wrong field.
+It answers three questions, not one:
+
+1. the buildings marked `negatedBySiege` stop counting -- what was wanted;
+2. the blow struck against a *city* is multiplied -- not wanted, and nothing
+   about a broadside says it hurts a town's people more than anybody else's;
+3. it is what the AI's build chooser (step 3b) looks for when an enemy is
+   turtling behind walls -- actively wrong, since a warship cannot reach an
+   inland town at all, and a continent game would start answering a wall with
+   a boat.
+
+So the flag is `breaksWalls`, declared beside `ignoresWalls`, which already
+documents this exact distinction: *takes something off the defence and adds
+nothing to the attack*. A test asserts every warship has `siegeBonus` 1, and
+another asserts no creature anywhere else carries the new flag.
+
+### Nobody reloads a ship at sea
+
+This is the one edge the existing system did not already answer, and it is the
+whole price of the magazine. Giving warships `ammo` silently opened the
+`reload` path: an archer standing on the beach could pass shot out to a
+frigate, and a warship would never have to go home. `abilityTargets` now
+refuses a ship as a reload target -- the same rule read from the other end as
+the one that already stopped a ship coming ashore to reload anybody else.
+
+`resupply` needed nothing: it has always worked from *beside* a city rather
+than inside one, because a thrower that had to stand on the tile would be
+turned away by its own garrison. A warship lying alongside its own port is
+already covered by that sentence.
+
+### The card said the quiet part, and it was wrong
+
+The Orcpedia reads its notes off the data, which is how this was caught: the
+moment warships had a magazine, the **Axethrower's** card offered to load one.
+*"can be loaded into a the big angry boat standing next to it"* -- a rule that
+is false and a grammar that is worse. `feedsWhat` already excluded ships as
+*feeders* and not as *guns*. Fixed, and the existing section 125 test caught
+both halves of this before any of it shipped, which is what that test is for.
+
+### The Orcpedia's "At Sea" pane
+
+Four topics, the numbers read off the player's own hulls rather than typed in
+again: ships keep to the water; carrying an army; shelling the shore; a
+magazine at sea. **This is wider than bombardment on purpose.** A pane whose
+only topic was the new rule would be explaining a broadside to somebody who had
+never been told what a carrier holds, and the gap has been there since section
+114.
+
+### The AI does not shell anything yet, deliberately
+
+`runAiTurn` skips every hull in the land loop (`if (type.sails) continue;`) and
+hands ships to `actShip`, which has four branches: hit what is adjacent, hunt a
+ship, keep a loaded carrier company, wander. None of them knows what `takeAim`
+is. **Slice 1 changes nothing about how the AI plays**, which is the point: the
+rule is a player's to use, and the measurable version of section 118's sentence
+-- *bombard a town's garrison the turn before a landing* -- is slice 2.
+
+Evidence that the control path is untouched: the fixture games replayed **byte
+for byte**, with no drift at all. The only change the AI sees is `worth()`, where
+reach (x1.15) and a magazine (x5/6) nearly cancel -- a warship is priced at
+0.958 of what it was.
+
+### Not measured
+
+Nothing here has a number on it yet, and there is no arm to run until slice 2
+exists. The honest prior, after 220, 221 and 222: **conquest endings are 0
+across 432 archipelago games**, so a fourth lever aimed at the invasion is
+unlikely to move the headline either. That is an argument about what to expect
+from the sweep, not an argument against building the rule -- this one is in the
+game whether or not the AI ever fires it.
+
+### The Orcpedia entry
+
+Shipped: the At Sea pane, and three new card notes read off the data -- the
+range line (already generic), the walls line, and the ship's magazine line.
+
+### Slice 2: the AI learns to use it
+
+Three pieces, in the order a warship's turn considers them.
+
+1. **Take a shot already in hand.** `shellTarget` asks `abilityTargets`, which
+   is the same answer the interface draws for a player, so the AI cannot take
+   a shot a player could not -- fog, peace, an empty magazine and the
+   exactly-at-reach rule are all already inside it. Ordered: the garrison of a
+   town one of our boatloads is sailing for, then anybody else in a town, then
+   whoever is nearest dead. A strike that costs nothing has no reason to prefer
+   a safe target, and finishing something off beats spreading damage.
+2. **Go and get one.** `takeAimAtSea` searches the ring of water tiles at
+   exactly reach of the target town and sails for the nearest. Deliberately a
+   search over the ring rather than a step toward the town: a warship that
+   simply closes ends up **alongside**, where the one thing it cannot do is
+   shell anything. It fires on arrival if it got there with a move to spare,
+   which mirrors the land AI's aim-then-shoot.
+3. **An empty magazine goes home.** `restockAtSea`, placed second from last,
+   above `wander` and below the hunt and the escort. A warship without missiles
+   is not out of the fight -- it is back to what it was before this section --
+   so going home is what it does instead of wandering, never instead of
+   fighting.
+
+### Where it sits in the turn, and why
+
+`actWarship` was: ram what is alongside, hunt a hull, escort a carrier, wander.
+Now:
+
+| | branch | section |
+|---|---|---|
+| 1 | ram what is alongside | 114 |
+| 2 | **shell something at reach** | 223 |
+| 3 | hunt a hull | 114 |
+| 4 | **go and line up on a landing** | 223 |
+| 5 | escort a loaded carrier | 114 |
+| 6 | **go home and fill up** | 223 |
+| 7 | wander | 114 |
+
+Shelling goes **above** the hunt because steaming off after a hull we may not
+catch is worth less than damage that lands now for nothing, and **below** the
+ram because that is a fight the caution gate has already judged won -- and a
+warship cannot shell what it is touching in any case. Lining up goes **above**
+the escort because it *is* escorting, usefully, and **below** the hunt, so a
+carrier full of enemy soldiers is still the better prize.
+
+### Two levers, not one
+
+`bombard` takes a shot that is already there. `bombardAim` also moves to get
+one. Split on section 222's lesson about one lever carrying two claims: firing
+when a target happens to be at reach is free, while sailing across the map for
+one gives up the hunt and the escort to do it, and **that** is the half that
+could plausibly make the navy worse. `bombardAim` means nothing with `bombard`
+off, which is documented on the lever.
+
+### The existence read is on the control, again
+
+`shellChances` counts warship turns on which a legal shot was available, and it
+is counted **above the lever gate, on every arm**. The question that decides
+whether any of this can reach is one the control answers for nothing: is a
+warship ever within two tiles of something worth hitting? If that column is
+near zero on the archipelago control, neither arm can move anything, and the
+honest next move is to find out why rather than to turn the lever up. That is
+section 222's method and section 204's lesson -- measure coverage before
+blaming the mechanism.
+
+It has one known blind spot, written on the counter: a turn that ends in the
+ram branch returns before the count, so a turn on which both a ram and a shot
+were possible is not counted as a chance. `shellChances` is therefore a lower
+bound on opportunity and an exact count of *unused* opportunity, which is the
+quantity the lever is about.
+
+### Columns
+
+A `shell` sub-table, printed only when a run had warship turns in it, so a
+continent sweep does not grow an empty block of naval columns:
+
+`turns · chances · shots · onTgt · dmg/shot · kills · aimed · dry · restock`
+
+`onTgt` is section 118's actual sentence -- shots at the garrison of a town one
+of our own boatloads is sailing for, as against a warship shelling whoever
+happened to be standing about. **A run where `shots` is healthy and `onTgt` is
+nearly zero has built a coastal nuisance and not an invasion**, and that is a
+distinction the win column could never make.
+
+Four tests render the table itself against hand-built outcomes, which neither
+the beach table nor the gold columns ever had. The header and the row are
+asserted to have the same number of fields, against section 207's defect: a
+column headed for one field carrying another, with 2.5 a game reading as 36.
+
+### Arms
+
+`SWEEP_SHELL=1` for the free half, `SWEEP_SHELL=aim` for both. Neither is worth
+paying for until the control's `chances` column says a warship ever has a shot.
+
+### No Orcpedia entry for this slice
+
+The rule and its entry shipped in slice 1. Everything here is how the other
+side decides to use a button the player already has, which is the exemption
+206, 210 and 220 took.
+
+### Not measured
+
+17 tests on the AI half, 8 of which fail against slice 1's code; 203 passing
+across the twelve affected files; **the fixture games replay byte for byte with
+both levers off**, which is the check that the control is the game as played.
+Nothing has a number on it.
+
+The prior stands and is worth repeating before anybody pays for a run:
+conquest endings are **0 across 432 archipelago games**, and three sections
+have now priced an invasion improvement at nothing. The thing this run can
+still settle cheaply is the one the control answers -- whether a warship is
+ever in position to shell at all.
+
+### The smoke: it reaches easily, and spends itself on the wrong people
+
+`SWEEP_SHELL=aim SWEEP_PER_BASE=1`, 12 games, 5.2 min, 2026-12-26.
+
+| shell | set | turns | chances | shots | onTgt | dmg/shot | kills | aimed | dry | restock |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | 268.0 | **47.3** | 0.0 | 0.0 | - | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | 206.0 | **27.3** | 0.0 | 0.0 | - | 0.0 | 0.0 | 0.0 | 0.0 |
+| shell, aimed | tuned | 294.3 | 53.3 | **54.0** | 5.0 | 2.40 | 1.3 | 5.0 | **56.7** | 4.7 |
+| shell, aimed | held-out | 183.0 | 18.7 | **20.0** | **0.0** | 1.97 | 0.7 | 6.0 | **27.7** | 1.3 |
+
+**1. The existence question is answered yes, and emphatically.** On the control
+a warship has a legal shot on **47.3 and 27.3 turns a game** and takes none of
+them. That is roughly one turn in six, and it is the first lever in this arc
+whose opportunity is abundant before the lever is touched -- the opposite of
+203, 204 and 210, where reach was the thing that failed. Whatever this
+measures, it will not measure null for want of a chance.
+
+**2. And it is a coastal nuisance, not an invasion.** `onTgt` is **5 of 54
+shots** on the tuned base and **0 of 20** on the held-out one. Section 118's
+actual sentence -- soften the garrison the turn before a landing -- is
+happening at 9% and 0%. The column was put in the table to be able to say
+exactly this, and it is saying it on the first run.
+
+**3. The magazine is the binding constraint, and it is being spent on
+bystanders.** A warship begins its turn empty on **56.7 and 27.7 turns a
+game** -- on the tuned base, *more often than it has a shot*. Restocks are
+4.7 and 1.3. So the ship fires itself dry on whoever is standing about, and
+then spends something like a fifth of its turns as a weaker version of the
+warship it was before this section. `dry` is itself a lower bound: a turn that
+ends in the ram branch returns before the count.
+
+### Two candidate causes, and the counter that tells them apart
+
+`aimed` is only 5.0 and 6.0 a game, and on the held-out base six aiming moves
+produced **zero** on-target shots. Two explanations fit:
+
+- **The window is too short.** `landingsAhead` needs a loaded carrier with a
+  live `voyage` *and* a visible garrison in the town it is sailing for. A
+  voyage lasts a few turns; the warship spends them sailing. By the time it
+  reaches the ring the boat has landed, the voyage is cleared, and the shot it
+  finally takes is not on target. "The turn before a landing" may require the
+  warship to be there **already**, which is a different rule.
+- **The branch is starved.** Lining up sits below the hunt, and restocking sits
+  below the hunt and the escort, so a warship with any prey or any convoy in
+  range never goes home and never goes to the ring.
+
+Nothing in this run separates them. The honest instrument is a pair of counters
+on the aim branch -- attempts, and attempts that ended in an on-target shot --
+plus a count of dry turns that reached the restock branch at all. **That is
+cheaper than another sweep and it is what 204 and 222 both say to do before
+touching a number.**
+
+### What the headline did, and why it is not evidence
+
+`caps` 18.0/13.3 -> 19.7/19.7, fights 404/437 -> 479/525, landings 24.7/9.7 ->
+35.3/22.0, party 1.66/1.62 -> 1.74/1.68. Everything up on both bases, which is
+the direction the mechanism predicts -- and it is **three games a cell**. A
+five-game swing is inside chance at 108; at three it is not a number at all.
+Conquest endings are 0 in all four arms, as they have been in all twelve
+archipelago arms measured since section 220.
+
+### The funnel: five counters that say where an aiming turn went
+
+Built before any number was touched, and before paying for a second run. Four
+new counters on `NAVAL_TRACE`, two of which are incremented **above** the
+lever, so the control arm answers the existence question without a warship ever
+behaving differently -- the same discipline section 222 used for the beach.
+
+They read as a funnel, each no larger than the one before it:
+
+| column | what it counts |
+| --- | --- |
+| `want` | warship turns with a landing to aim at *and* shot in the magazine |
+| `try` | of those, the turns that got past ramming, shooting and hunting |
+| `aimed` | of those, the turns the ring search found somewhere to go |
+| `fired` | of those, the ones with a move left to shoot on arrival |
+| `onTgt` | of those, the ones that hit the garrison they sailed for |
+
+And beside them the same read for going home: `dry`, turns begun with an empty
+magazine, against `goHome`, the dry turns that reached the restock branch at
+all. A warship kept out of the restock branch by the hunt is a different
+complaint from one that goes home and finds no port.
+
+The gaps are the diagnosis:
+
+- **`want - try` is starvation.** The branches above the aim branch took the
+  turn. Some of that is the design working -- a shot already in hand returns
+  before the aim branch, because damage that lands now beats sailing somewhere
+  for damage later -- and the funnel makes that visible rather than invisible.
+- **`try - aimed` is the ring search declining.** Already standing on the best
+  firing tile, or no path through the water to one.
+- **`aimed - fired` is a third cause the first smoke could not see at all.** A
+  ranged strike needs a move, and `takeAimAtSea` spends moves sailing. A
+  warship whose firing ring is more than one turn away arrives and does
+  nothing, and the shot it eventually takes is counted on a later turn against
+  a voyage that may already be over. This was always in the code; nothing
+  measured it.
+- **`want` itself near zero would mean the window is too short**, which is the
+  first smoke's other candidate: a voyage decided and finished before a warship
+  could sail to the ring. That reading needs no treatment arm -- the control's
+  own `want` is the answer.
+
+Printed as a block of its own rather than five more columns on `shell`, which
+is at ten already. Twelve tests: seven on the counters in `shellTheShore`
+(including one that drives a warship to a ring more than a turn away and
+asserts it arrives unable to fire), five on the table in `sweep-report`. Eight
+of the twelve fail against the old code; the other four are negative
+assertions. No fixture drift, so the control path is untouched.
+
+No Orcpedia entry. These are instrument, not rule: nothing a player can see or
+do has changed, and the pedia is for the game, not for the harness.
+
+### The second smoke: the chance is abundant, and the aim branch is travel
+
+Same 12 games, same two bases, `SWEEP_SHELL=aim SWEEP_PER_BASE=1`, 4.8 min.
+The `shell` table came back **byte for byte identical** to the first smoke,
+which is the check that five counters changed no behaviour.
+
+| aim | set | want | try | aimed | fired | onTgt | dry | goHome |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | 36.7 | 28.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | 22.0 | 21.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| shell, aimed | tuned | 25.7 | 12.7 | 5.0 | **0.7** | **0.0** | 56.7 | 23.3 |
+| shell, aimed | held-out | 14.3 | 10.3 | 6.0 | **1.3** | **0.0** | 27.7 | 5.7 |
+
+**The window candidate is dead at the first column.** The control wants to aim
+on **36.7 and 22.0** turns a game -- a landing ahead, a visible garrison in the
+town it is sailing for, and shot in the magazine -- and reaches the branch on
+28.3 and 21.0 of them. The chance arises constantly. Nothing about this lever
+measures null for want of an occasion, which makes three existence reads in a
+row on this section where the previous arc had none.
+
+**Starvation is real but it is not the story.** On the treated arm `want` falls
+to 25.7 and 14.3, because a magazine spent on passers-by stops being a want at
+all, and `try` loses a further half of that to the shot-already-in-hand branch
+returning first. That branch is doing what it was told to do. The loss is
+visible now, and it is affordable.
+
+**The aiming turn is a turn of travel, and the voyage is over before it ends.**
+`aimed` 5.0 and 6.0, `fired` **0.7 and 1.3** -- so 86% and 78% of the turns
+spent lining up end with the warship still at sea and unable to shoot. A
+warboat moves 3, the firing ring is usually further off than that, and a ranged
+strike needs a move it no longer has. Then the carrier lands, the voyage
+clears, and the shot it finally takes is counted against nothing.
+
+**`onTgt` is zero on both bases.** Not low -- zero. Every one of the tuned
+base's 5.0 on-target shots a game comes from the *other* branch: a warship that
+happened already to be at reach of a town a boatload was sailing for. The aim
+branch, across six games, softened a garrison before a landing **not once**.
+Section 118's sentence is being delivered entirely by accident.
+
+**And going home is the same shape.** 56.7 dry turns a game against 23.3 that
+reach the restock branch on the tuned base, 27.7 against 5.7 on the held-out
+one -- so 33 and 22 empty turns a game are spent hunting or escorting instead.
+Of those that do reach it, 4.7 and 1.3 end in a full magazine; the rest are
+still sailing home.
+
+#### What this says to do, and what it says not to
+
+Not a number. The branch order and the move economy are what is wrong, and
+three of the four candidates are cheap:
+
+- **Keep a move in reserve.** Commit to the ring only when `routeTo` says it
+  can be reached with a move to spare, and otherwise do something else. This
+  is the single column that would move most: `fired` is 14% and 22% of
+  `aimed`.
+- **Fire on the turn after arriving.** `takeAimAtSea` returns false once the
+  ship is already on the best firing tile, and the shot-in-hand branch above
+  is supposed to catch it next turn. `onTgt` of zero says the voyage is
+  usually finished by then, so this is the window candidate after all -- not
+  at "is there ever a chance", but at "can it still get there in time".
+- **Aim above the hunt.** Reverses the §223 ruling that a carrier full of
+  enemy soldiers is the better prize. Measurable, but it trades a known good
+  for an unknown one and should wait for the first two.
+- **Leave the restock branch where it is.** An empty warship that is hunting is
+  still a warship; `goHome` being starved is the design, not a defect.
+
+Nothing here is worth 216 games yet. The honest next step is the move-reserve
+fix and the same 12-game smoke again, read on `fired` and `onTgt` alone.
+
+### The third smoke: the move-reserve rule kills the aim branch outright
+
+Same 12 games, same arms, same seeds, 4.8 min. The control row is byte for byte
+what it was in both earlier runs, which is the check that nothing outside the
+treated arm moved.
+
+| aim | set | want | try | tooFar | aimed | fired | onTgt | dry | goHome |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | 36.7 | 28.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | 22.0 | 21.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| shell, aimed | tuned | 61.0 | 44.7 | **44.7** | **0.0** | 0.0 | 0.0 | 48.0 | 24.3 |
+| shell, aimed | held-out | 28.0 | 16.0 | **15.7** | **0.3** | 0.3 | 0.3 | 40.3 | 17.0 |
+
+**`tooFar` equals `try`.** Not approximately -- 44.7 against 44.7 on the tuned
+base, 15.7 against 16.0 on the other. Every turn that reaches the aim branch is
+now refused. The firing ring is essentially never inside the budget with a move
+left over, so the branch has stopped existing.
+
+**And the reason is structural, not a threshold to loosen.** The positions a
+warship can reach a distance-2 ring from with a move to spare are mostly
+positions that are *already* within two tiles of the town -- where the
+shot-already-in-hand branch above fires and returns first. The aim branch lives
+in the gap between "can already shoot" and "cannot get there and shoot", and
+with a warboat's three moves against a ring at two that gap is empty. Raising
+the reserve cannot open it; only a bigger hull or a longer gun would.
+
+**The prediction this fix was built on is not supported.** The argument was
+that refusing to cross would keep the warship beside the carrier and raise
+on-target shots through the branch above. On-target shots went 5.0 -> **1.7**
+on the tuned base and 0.0 -> **1.3** on the held-out one. One up, one sharply
+down, at three games a cell: no evidence either way, and certainly not the
+improvement claimed. Total shots fell 54.0 -> 43.7 and 20.0 -> 18.3, so the
+magazine does last longer; `want` more than doubled (25.7 -> 61.0) for the same
+reason.
+
+#### Three ways out, and the one I would take
+
+- **Drop the aim branch.** Ship `bombard` alone: a warship shells what is
+  already within reach, 43.7 shots a game at 2.4 damage and about one kill.
+  `bombardAim` becomes a lever that measured dead twice for two different
+  reasons and comes out. This is the honest reading of three smokes and it is
+  what I would do.
+- **Give the warship a standing station.** The branch fails because it
+  recomputes from nothing every turn and cannot commit across turns. A
+  remembered ring tile on the unit -- the warship's own `voyage`, in effect --
+  would let it spend two turns getting there and still arrive able to fire.
+  That is new state on the unit and a new way for a ship to be wrong, for a
+  mechanism that has produced one on-target shot a game at best.
+- **Let the carrier wait a turn.** The real sequencing problem is that the
+  landing happens before the shelling can. A carrier that held off the beach
+  while its escort got into position would deliver section 118's sentence
+  properly -- and it is a change to the carrier, which is the half of the
+  naval AI that currently works.
+
+Headline, three games a cell and therefore not evidence: fights 404/437 ->
+467/518, caps 18.0/13.3 -> 18.0/17.3, conquest endings 0 in every arm.
+
+### Shipped: `bombard` alone, on by default
+
+Jeremy's call, on the third smoke. The aim branch is **gone**, not pinned at
+zero: `bombardAim`, `takeAimAtSea`, and the five counters that measured it come
+out, and so does the `aim` table in the sweep report. A branch nothing can
+reach is not a lever, it is rot, and the numbers are kept here instead.
+
+What ships:
+
+- A warship takes a shot it already has, before the hunt. 43.7 and 18.3 shots
+  a game on the measured bases, 2.4 damage apiece, about one kill.
+- It still **prefers** the garrison of a town one of our own loaded carriers is
+  sailing for. That is all that survives of section 118's sentence, it costs
+  nothing, and it is where every on-target shot in three smokes came from.
+- An empty magazine goes home, below the ram, the hunt and the escort. An empty
+  warship is still an escort.
+
+`NAVAL.bombard` defaults to **1** and stays a lever, so `tools/control.ts` now
+sets it to 1 -- the control is the game as played, not the game as it was. The
+sweep pair is therefore **inverted**: `no shelling` against `archipelago`,
+where all three smokes read `archipelago` against `shell, aimed`. Every sign in
+those write-ups is reversed against the next run of this pair.
+
+`dry`, `goHome` and `restock` move onto the `shell` table, where they read
+together: turns begun empty, those of them that reached the restock branch, and
+those that ended alongside a port full.
+
+**Two fixtures moved** -- `about-to-end-on-points` and `deadline-in-thirty` --
+and the drift is attributed, not assumed: with `bombard` back at 0 the suite
+regenerates to the committed bytes exactly, so the one candidate is the one
+cause.
+
+**No Orcpedia entry, and none is owed.** The rule was slice 1's and the At Sea
+pane already documents it. Nothing a player can do has changed here; what
+changed is that the other side does it too, and the pedia does not describe the
+AI.
+
+**What is not measured.** `bombard` alone has never been run against a control
+for wins -- all three smokes carried both levers, at three games a cell. The
+mechanism is measured and the consequence is not. A 216-game run of the
+inverted pair is the next thing, if Jeremy wants it.

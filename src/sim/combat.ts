@@ -504,7 +504,13 @@ export function defenseStrength(
 
   // Siege units bring the walls down; that is what they are for. Anything a
   // siege engine cannot simply knock over still counts.
-  const siegeAttacker = attacker !== undefined && unitType(attacker.type).siegeBonus > 1;
+  //
+  // Section 223: and so does a warship's broadside. `breaksWalls` is the same
+  // answer to this question without the rest of what `siegeBonus` means -- see
+  // CreatureDef, where the distinction is spelled out.
+  const siegeAttacker =
+    attacker !== undefined &&
+    (unitType(attacker.type).siegeBonus > 1 || unitType(attacker.type).breaksWalls);
   // Section 122: and a Bilge Wraith simply comes through them. Every wall in
   // the city, siege-proof or not -- it is not knocking anything down, it is
   // ignoring the question. Note it takes nothing off the defender's own

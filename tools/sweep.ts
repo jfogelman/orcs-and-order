@@ -605,6 +605,15 @@ export interface Outcome {
   beachPicks: number;
   beachRoomChosen: number;
   beachRoomBest: number;
+  shellTurns: number;
+  shellChances: number;
+  shellShots: number;
+  shellDamage: number;
+  shellKills: number;
+  shellAtTarget: number;
+  shellDry: number;
+  shellRestocks: number;
+  shellDryTry: number;
   /**
    * Spy units alive at the end, per side.
    *
@@ -762,6 +771,15 @@ const spyCounts = () => ({
   beachPicks: NAVAL_TRACE.beachPicks,
   beachRoomChosen: NAVAL_TRACE.beachRoomChosen,
   beachRoomBest: NAVAL_TRACE.beachRoomBest,
+  shellTurns: NAVAL_TRACE.shellTurns,
+  shellChances: NAVAL_TRACE.shellChances,
+  shellShots: NAVAL_TRACE.shellShots,
+  shellDamage: NAVAL_TRACE.shellDamage,
+  shellKills: NAVAL_TRACE.shellKills,
+  shellAtTarget: NAVAL_TRACE.shellAtTarget,
+  shellDry: NAVAL_TRACE.shellDry,
+  shellRestocks: NAVAL_TRACE.shellRestocks,
+  shellDryTry: NAVAL_TRACE.shellDryTry,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1354,6 +1372,15 @@ export interface Summary {
   beachPicks: number;
   beachRoomChosen: number;
   beachRoomBest: number;
+  shellTurns: number;
+  shellChances: number;
+  shellShots: number;
+  shellDamage: number;
+  shellKills: number;
+  shellAtTarget: number;
+  shellDry: number;
+  shellRestocks: number;
+  shellDryTry: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1539,6 +1566,15 @@ export function summarise(results: ArmResult[]): Summary[] {
     beachPicks: mean(r.outcomes.map((o) => o.beachPicks)),
     beachRoomChosen: mean(r.outcomes.map((o) => o.beachRoomChosen)),
     beachRoomBest: mean(r.outcomes.map((o) => o.beachRoomBest)),
+    shellTurns: mean(r.outcomes.map((o) => o.shellTurns)),
+    shellChances: mean(r.outcomes.map((o) => o.shellChances)),
+    shellShots: mean(r.outcomes.map((o) => o.shellShots)),
+    shellDamage: mean(r.outcomes.map((o) => o.shellDamage)),
+    shellKills: mean(r.outcomes.map((o) => o.shellKills)),
+    shellAtTarget: mean(r.outcomes.map((o) => o.shellAtTarget)),
+    shellDry: mean(r.outcomes.map((o) => o.shellDry)),
+    shellRestocks: mean(r.outcomes.map((o) => o.shellRestocks)),
+    shellDryTry: mean(r.outcomes.map((o) => o.shellDryTry)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1813,6 +1849,52 @@ export function report(results: ArmResult[]): string {
         pad(per(r.beachRoomBest - r.beachRoomChosen, r.beachPicks), 9),
     );
 
+  // Section 223: what the warships did with the shore.
+  //
+  // `chances` is the existence read and is counted **on every arm**: a shot
+  // the AI declined to take is still a shot it had, so the control says
+  // whether a warship is ever within two tiles of anything worth hitting. If
+  // that column is near zero the lever cannot reach, whatever else moves.
+  //
+  // `onTgt` is section 118's actual sentence -- shots at the garrison of a
+  // town one of our own boatloads is sailing for, as against a warship
+  // shelling whoever happened to be standing about. A run where `shots` is
+  // healthy and `onTgt` is nearly zero has built a coastal nuisance and not
+  // an invasion.
+  //
+  // The last three are the magazine's own story, and they only read together:
+  // `dry` is turns begun empty, `goHome` the ones of those that got as far as
+  // the restock branch rather than being taken by the ram or the hunt above
+  // it, and `restock` the ones that ended alongside a port with a full
+  // magazine. An empty warship is still a warship -- ramming needs no
+  // ammunition -- so a large gap between `dry` and `goHome` is the design and
+  // not a defect.
+  //
+  // There was an `aim` block here, six columns of a funnel for a warship that
+  // sailed to a firing position. Three smokes killed that branch and section
+  // 223's write-up keeps the numbers; the columns are gone with the code, on
+  // the principle that a census of a branch nobody takes is rot.
+  const shellHead =
+    `${'shell'.padEnd(18)}${'set'.padEnd(10)}${pad('turns', 9)}${pad('chances', 9)}` +
+    `${pad('shots', 9)}${pad('onTgt', 9)}${pad('dmg/shot', 9)}${pad('kills', 9)}` +
+    `${pad('dry', 9)}${pad('goHome', 9)}${pad('restock', 9)}`;
+  const shellBody = rows
+    .filter((r) => r.shellTurns > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.shellTurns.toFixed(1), 9) +
+        pad(r.shellChances.toFixed(1), 9) +
+        pad(r.shellShots.toFixed(1), 9) +
+        pad(r.shellAtTarget.toFixed(1), 9) +
+        pad(per(r.shellDamage, r.shellShots), 9) +
+        pad(r.shellKills.toFixed(1), 9) +
+        pad(r.shellDry.toFixed(1), 9) +
+        pad(r.shellDryTry.toFixed(1), 9) +
+        pad(r.shellRestocks.toFixed(1), 9),
+    );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1881,6 +1963,7 @@ export function report(results: ArmResult[]): string {
     ...(fleetBody.length > 0 ? [fleetHead, '-'.repeat(fleetHead.length), ...fleetBody, ''] : []),
     ...(loadBody.length > 0 ? [loadHead, '-'.repeat(loadHead.length), ...loadBody, ''] : []),
     ...(beachBody.length > 0 ? [beachHead, '-'.repeat(beachHead.length), ...beachBody, ''] : []),
+    ...(shellBody.length > 0 ? [shellHead, '-'.repeat(shellHead.length), ...shellBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -1993,6 +2076,15 @@ export function rawRows(results: ArmResult[]): string {
     ['beachPicks', (o) => o.beachPicks],
     ['beachRoomChosen', (o) => o.beachRoomChosen],
     ['beachRoomBest', (o) => o.beachRoomBest],
+    ['shellTurns', (o) => o.shellTurns],
+    ['shellChances', (o) => o.shellChances],
+    ['shellShots', (o) => o.shellShots],
+    ['shellDamage', (o) => o.shellDamage],
+    ['shellKills', (o) => o.shellKills],
+    ['shellAtTarget', (o) => o.shellAtTarget],
+    ['shellDry', (o) => o.shellDry],
+    ['shellRestocks', (o) => o.shellRestocks],
+    ['shellDryTry', (o) => o.shellDryTry],
   ];
   const cols = [
     'arm',
