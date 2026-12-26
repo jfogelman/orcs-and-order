@@ -25261,3 +25261,61 @@ five or six two-turn windows a game to compete for. `aimed` 1.7 and 1.0 a game,
 One lever left, `escortHold`, and `SWEEP_HOLD=2` is now the only form.
 Fourteen tests in `carrierHold`, five of the new ones failing against the
 previous code; no fixture drift, build clean.
+
+### The re-smoke: honest now, and a third the size
+
+12 games, 5.5 min, `SWEEP_HOLD=2`. The control rows are byte for byte the
+earlier run's, which is the check that taking a lever out moved nothing else.
+
+| hold | set | chances | held | turns | shells | shelled | cleared | gaveUp |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | **8.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | **1.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| hold 2 | tuned | 3.7 | 3.7 | 5.7 | 1.7 | **1.0** | 1.7 | 1.0 |
+| hold 2 | held-out | 1.0 | 1.0 | 2.0 | 1.0 | **0.7** | 0.3 | 0.3 |
+
+**The old column was overstating the tuned base threefold.** `soft` said 3.0 of
+5.7 holds; `shelled` says **1.0**. The difference is `cleared` at 1.7 -- towns
+that emptied without a shell of ours landing on them, which the first counter
+read as the wait working. That is the whole reason it was replaced, and the
+size of the correction is the argument for having replaced it.
+
+**The chain, end to end, and it loses an order of magnitude at each link:**
+
+- **23% and 7%** of landings arrive at a defended town with a loaded warship of
+  ours in range -- 8.7 and 1.7 chances against 37.3 and 22.7 landings.
+- Of the holds that follow, **27% and 70%** see a shell of ours land: 1.0 of
+  3.7, 0.7 of 1.0. Even with the boat standing still and an armed warship
+  inside escort range, two thirds of the time on the tuned base nothing
+  arrives -- because the warship has to be at *exactly* reach of the town, and
+  with the aim branch gone it is there only by luck. That is section 223's
+  squeeze, now measured all the way through.
+- So the rule delivers section 118's sentence on about **3% of landings** on
+  both bases: 1.0 of 32.0 and 0.7 of 20.7.
+
+And a quarter of holds pay for nothing: `gaveUp` 1.0 of 3.7, two turns of
+tempo handed to the defender with no shell to show for it.
+
+#### Recommendation: leave both levers off and stop here
+
+The mechanism is real, it is honestly measured, and it is **3% of landings**.
+That is not a thing to pay 216 games to price, and it is not a thing to ship on
+either: the hold costs tempo on every landing it touches and buys something on
+roughly one in four of them.
+
+What would raise the reach is a warship that reliably *gets* to a firing
+position, and that is the thing two sections have now failed to build -- once
+against a moving voyage, once against a stationary one. The remaining idea is a
+standing station held across turns rather than recomputed, and nothing measured
+so far says it would clear 3%.
+
+**The archipelago arc's record, stated plainly.** Sections 220, 221, 222, 223
+and 224 each built a mechanism that provably reaches and none that moved wins.
+Conquest endings are 0 in all four arms here, as in all twenty archipelago arms
+measured since 220. The arc's own premise -- that the AI cannot invade across
+water -- is now better described as: *it can, and winning is not how this game
+is won.* That is a finding about the endings, not about the navy, and the next
+honest question is about `ALT_VICTORY` rather than about boats.
+
+Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
+21.3/18.0, fights 467/509 -> 535/508, party 1.56/1.54 -> 1.86/1.63.
