@@ -611,14 +611,8 @@ export interface Outcome {
   shellDamage: number;
   shellKills: number;
   shellAtTarget: number;
-  shellAimed: number;
   shellDry: number;
   shellRestocks: number;
-  shellAimWant: number;
-  shellAimTry: number;
-  shellAimFar: number;
-  shellAimShot: number;
-  shellAimHit: number;
   shellDryTry: number;
   /**
    * Spy units alive at the end, per side.
@@ -783,14 +777,8 @@ const spyCounts = () => ({
   shellDamage: NAVAL_TRACE.shellDamage,
   shellKills: NAVAL_TRACE.shellKills,
   shellAtTarget: NAVAL_TRACE.shellAtTarget,
-  shellAimed: NAVAL_TRACE.shellAimed,
   shellDry: NAVAL_TRACE.shellDry,
   shellRestocks: NAVAL_TRACE.shellRestocks,
-  shellAimWant: NAVAL_TRACE.shellAimWant,
-  shellAimTry: NAVAL_TRACE.shellAimTry,
-  shellAimFar: NAVAL_TRACE.shellAimFar,
-  shellAimShot: NAVAL_TRACE.shellAimShot,
-  shellAimHit: NAVAL_TRACE.shellAimHit,
   shellDryTry: NAVAL_TRACE.shellDryTry,
 });
 
@@ -1390,14 +1378,8 @@ export interface Summary {
   shellDamage: number;
   shellKills: number;
   shellAtTarget: number;
-  shellAimed: number;
   shellDry: number;
   shellRestocks: number;
-  shellAimWant: number;
-  shellAimTry: number;
-  shellAimFar: number;
-  shellAimShot: number;
-  shellAimHit: number;
   shellDryTry: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
@@ -1590,14 +1572,8 @@ export function summarise(results: ArmResult[]): Summary[] {
     shellDamage: mean(r.outcomes.map((o) => o.shellDamage)),
     shellKills: mean(r.outcomes.map((o) => o.shellKills)),
     shellAtTarget: mean(r.outcomes.map((o) => o.shellAtTarget)),
-    shellAimed: mean(r.outcomes.map((o) => o.shellAimed)),
     shellDry: mean(r.outcomes.map((o) => o.shellDry)),
     shellRestocks: mean(r.outcomes.map((o) => o.shellRestocks)),
-    shellAimWant: mean(r.outcomes.map((o) => o.shellAimWant)),
-    shellAimTry: mean(r.outcomes.map((o) => o.shellAimTry)),
-    shellAimFar: mean(r.outcomes.map((o) => o.shellAimFar)),
-    shellAimShot: mean(r.outcomes.map((o) => o.shellAimShot)),
-    shellAimHit: mean(r.outcomes.map((o) => o.shellAimHit)),
     shellDryTry: mean(r.outcomes.map((o) => o.shellDryTry)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
@@ -1885,10 +1861,23 @@ export function report(results: ArmResult[]): string {
   // shelling whoever happened to be standing about. A run where `shots` is
   // healthy and `onTgt` is nearly zero has built a coastal nuisance and not
   // an invasion.
+  //
+  // The last three are the magazine's own story, and they only read together:
+  // `dry` is turns begun empty, `goHome` the ones of those that got as far as
+  // the restock branch rather than being taken by the ram or the hunt above
+  // it, and `restock` the ones that ended alongside a port with a full
+  // magazine. An empty warship is still a warship -- ramming needs no
+  // ammunition -- so a large gap between `dry` and `goHome` is the design and
+  // not a defect.
+  //
+  // There was an `aim` block here, six columns of a funnel for a warship that
+  // sailed to a firing position. Three smokes killed that branch and section
+  // 223's write-up keeps the numbers; the columns are gone with the code, on
+  // the principle that a census of a branch nobody takes is rot.
   const shellHead =
     `${'shell'.padEnd(18)}${'set'.padEnd(10)}${pad('turns', 9)}${pad('chances', 9)}` +
     `${pad('shots', 9)}${pad('onTgt', 9)}${pad('dmg/shot', 9)}${pad('kills', 9)}` +
-    `${pad('aimed', 9)}${pad('dry', 9)}${pad('restock', 9)}`;
+    `${pad('dry', 9)}${pad('goHome', 9)}${pad('restock', 9)}`;
   const shellBody = rows
     .filter((r) => r.shellTurns > 0)
     .map(
@@ -1901,45 +1890,9 @@ export function report(results: ArmResult[]): string {
         pad(r.shellAtTarget.toFixed(1), 9) +
         pad(per(r.shellDamage, r.shellShots), 9) +
         pad(r.shellKills.toFixed(1), 9) +
-        pad(r.shellAimed.toFixed(1), 9) +
         pad(r.shellDry.toFixed(1), 9) +
+        pad(r.shellDryTry.toFixed(1), 9) +
         pad(r.shellRestocks.toFixed(1), 9),
-    );
-
-  // Section 223's second smoke: where the aim branch goes.
-  //
-  // A block of its own rather than five more columns on `shell`, which is at
-  // ten already. The first three columns are a funnel and are counted **on
-  // every arm**, so the control says how often the chance arises at all:
-  //
-  //   want   -- a landing to aim at, and shot in the magazine to do it with
-  //   try    -- of those, the turns that got past ramming, shooting, hunting
-  //   tooFar -- of those, the ones refused: no firing tile inside the budget
-  //   aimed  -- of those, the turns the ring search found somewhere to go
-  //   fired  -- of those, the ones with a move left to shoot on arrival
-  //   onTgt  -- of those, the ones that hit the garrison aimed at
-  //
-  // `want - try` is starvation by the branches above; `aimed - fired` is a
-  // warship that spent its whole turn sailing into position. `goHome` against
-  // `dry` is the same read for the restock branch.
-  const aimHead =
-    `${'aim'.padEnd(18)}${'set'.padEnd(10)}${pad('want', 9)}${pad('try', 9)}` +
-    `${pad('tooFar', 9)}${pad('aimed', 9)}${pad('fired', 9)}${pad('onTgt', 9)}` +
-    `${pad('dry', 9)}${pad('goHome', 9)}`;
-  const aimBody = rows
-    .filter((r) => r.shellTurns > 0)
-    .map(
-      (r) =>
-        r.arm.padEnd(18) +
-        r.set.padEnd(10) +
-        pad(r.shellAimWant.toFixed(1), 9) +
-        pad(r.shellAimTry.toFixed(1), 9) +
-        pad(r.shellAimFar.toFixed(1), 9) +
-        pad(r.shellAimed.toFixed(1), 9) +
-        pad(r.shellAimShot.toFixed(1), 9) +
-        pad(r.shellAimHit.toFixed(1), 9) +
-        pad(r.shellDry.toFixed(1), 9) +
-        pad(r.shellDryTry.toFixed(1), 9),
     );
 
   // ---- and then each side, one block apiece ------------------------------
@@ -2011,7 +1964,6 @@ export function report(results: ArmResult[]): string {
     ...(loadBody.length > 0 ? [loadHead, '-'.repeat(loadHead.length), ...loadBody, ''] : []),
     ...(beachBody.length > 0 ? [beachHead, '-'.repeat(beachHead.length), ...beachBody, ''] : []),
     ...(shellBody.length > 0 ? [shellHead, '-'.repeat(shellHead.length), ...shellBody, ''] : []),
-    ...(aimBody.length > 0 ? [aimHead, '-'.repeat(aimHead.length), ...aimBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -2130,14 +2082,8 @@ export function rawRows(results: ArmResult[]): string {
     ['shellDamage', (o) => o.shellDamage],
     ['shellKills', (o) => o.shellKills],
     ['shellAtTarget', (o) => o.shellAtTarget],
-    ['shellAimed', (o) => o.shellAimed],
     ['shellDry', (o) => o.shellDry],
     ['shellRestocks', (o) => o.shellRestocks],
-    ['shellAimWant', (o) => o.shellAimWant],
-    ['shellAimTry', (o) => o.shellAimTry],
-    ['shellAimFar', (o) => o.shellAimFar],
-    ['shellAimShot', (o) => o.shellAimShot],
-    ['shellAimHit', (o) => o.shellAimHit],
     ['shellDryTry', (o) => o.shellDryTry],
   ];
   const cols = [

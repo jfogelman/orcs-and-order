@@ -5,12 +5,17 @@
 // and hands ships to `actShip`, whose four branches -- ram what is alongside,
 // hunt a hull, escort a carrier, wander -- have never heard of `takeAim`.
 //
-// Three pieces, behind two levers. `bombard` takes a shot that is already
-// there, which is free. `bombardAim` also *moves* to get one, at the town a
-// boatload of ours is sailing for, which is section 118's actual sentence and
-// the half that gives up the hunt and the escort to do it. They are split
-// because section 222 was clear about what one lever carrying two claims
-// costs.
+// Two pieces, behind one lever that ships on. `bombard` takes a shot that is
+// already there, which is free, and sends an empty warship home.
+//
+// There was a third, behind a second lever: a warship that *moved* to get a
+// shot, at the town a boatload of ours was sailing for, which is section 118's
+// actual sentence. Three smokes killed it -- the last of them for a structural
+// reason rather than a threshold, written up in the design queue and in
+// `bombard`'s own comment. What survives is the target *ordering*: a warship
+// with a choice still prefers the garrison of a town one of ours is heading
+// for, which costs nothing and is where every on-target shot in those smokes
+// actually came from.
 //
 // `shellChances` is counted on **every** arm, above the lever, because the
 // question that decides whether any of this can reach is one the control can
@@ -21,7 +26,6 @@ import { foundCity } from '../src/sim/city';
 import { NAVAL, NAVAL_TRACE, actShip } from '../src/ai/naval';
 import { ammoLeft } from '../src/sim/abilities';
 import { maxHp, unitType } from '../src/model/units';
-import { distance } from '../src/engine/grid';
 import type { City, GameState, Unit } from '../src/model/types';
 import type { NavalHelpers as Helpers } from '../src/ai/naval';
 
@@ -92,8 +96,9 @@ function convoyTo(x: number, y: number, town: City): Unit {
 }
 
 beforeEach(() => {
+  // Off, so each test says for itself which half of the rule it is about.
+  // The shipped default is 1.
   NAVAL.bombard = 0;
-  NAVAL.bombardAim = 0;
   NAVAL.sharedTarget = false;
   NAVAL.rendezvous = 0;
   NAVAL.beachRoom = 0;
@@ -104,14 +109,8 @@ beforeEach(() => {
     'shellDamage',
     'shellKills',
     'shellAtTarget',
-    'shellAimed',
     'shellDry',
     'shellRestocks',
-    'shellAimWant',
-    'shellAimTry',
-    'shellAimFar',
-    'shellAimShot',
-    'shellAimHit',
     'shellDryTry',
   ] as const) {
     NAVAL_TRACE[k] = 0;
@@ -229,209 +228,11 @@ describe('a shot already in hand', () => {
   });
 });
 
-describe('going to get one', () => {
-  it('stays where it is with the aiming lever off', () => {
-    NAVAL.bombard = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(4, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed).toBe(0);
-    expect(NAVAL_TRACE.shellShots).toBe(0);
-  });
-
-  it('sails to exactly reach of the town, and fires on arrival', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    const target = garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(5, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed).toBe(1);
-    // **Exactly** two tiles out, which is the point: a warship that simply
-    // closed on the town would end up alongside, where the one thing it
-    // cannot do is shell anything.
-    expect(distance(ship.x, ship.y, town.x, town.y)).toBe(2);
-    expect(NAVAL_TRACE.shellShots).toBe(1);
-    expect(target.hp).toBeLessThan(maxHp(target));
-  });
-
-  it('goes nowhere for a town nobody is sailing for', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    garrison(town);
-    const ship = warship(5, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed).toBe(0);
-  });
-
-  it('goes nowhere for an empty town, which a landing can simply walk into', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    convoyTo(4, 6, town);
-    const ship = warship(5, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed).toBe(0);
-  });
-
-  it('will not line up with an empty magazine', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(5, 4);
-    ship.ammo = 0;
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed).toBe(0);
-  });
-});
-
-describe('the funnel, which says where an aiming turn went', () => {
-  // The first smoke measured five aiming turns a game against fifty shots and
-  // could not say why: either the chance never arises, or the branches above
-  // the aim branch eat it. These counters are the difference, and the first
-  // two are counted on **every** arm -- so the control answers the question
-  // without a warship ever moving differently.
-
-  it('counts the chance on the control, with both levers off', () => {
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(4, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimWant, 'a landing ahead and shot in hand').toBe(1);
-    expect(NAVAL_TRACE.shellAimTry, 'and nothing above the branch took the turn').toBe(1);
-    expect(NAVAL_TRACE.shellAimed, 'but the lever is off, so it stayed put').toBe(0);
-  });
-
-  it('wants nothing when no boatload of ours is sailing anywhere', () => {
-    const town = board();
-    garrison(town);
-    const ship = warship(4, 4);
-    actShip(state, ship, helpers);
-    expect(NAVAL_TRACE.shellAimWant).toBe(0);
-    expect(NAVAL_TRACE.shellAimTry).toBe(0);
-  });
-
-  it('wants nothing with an empty magazine, however many landings are coming', () => {
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(4, 4);
-    ship.ammo = 0;
-    actShip(state, ship, helpers);
-    expect(NAVAL_TRACE.shellAimWant).toBe(0);
-  });
-
-  it('shows a starved branch: the chance counted, the branch never reached', () => {
-    // A shot already in hand returns before the aim branch, which is the
-    // design -- damage that lands now beats sailing somewhere for damage
-    // later. The funnel is what makes that visible rather than invisible.
-    NAVAL.bombard = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(7, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellShots, 'it shot instead').toBe(1);
-    expect(NAVAL_TRACE.shellAimWant, 'the chance was there').toBe(1);
-    expect(NAVAL_TRACE.shellAimTry, 'and the aim branch never saw the turn').toBe(0);
-  });
-
-  it('counts an aiming turn that ended in a shot, and whether it was the right one', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(5, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimTry).toBe(1);
-    expect(NAVAL_TRACE.shellAimed).toBe(1);
-    expect(NAVAL_TRACE.shellAimShot, 'it had a move left on arrival').toBe(1);
-    expect(NAVAL_TRACE.shellAimHit, 'and spent it on the garrison it sailed for').toBe(1);
-  });
-
-  it('will not set off on a crossing it cannot finish', () => {
-    // The second smoke's fix. A ranged strike needs a move and sailing spends
-    // them, so a warship whose firing ring is a whole turn away or more used
-    // to arrive -- or not arrive -- with nothing left to fire with, 86% and
-    // 78% of the time. It stays with the convoy instead and is counted.
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(2, 10);
-    const was: [number, number] = [ship.x, ship.y];
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed, 'it did not set off').toBe(0);
-    expect(NAVAL_TRACE.shellAimFar, 'and said why').toBe(1);
-    expect(NAVAL_TRACE.shellAimShot).toBe(0);
-    // The turn is not wasted: it falls through to escorting the carrier,
-    // which is where the shots that do land on target come from.
-    expect([ship.x, ship.y], 'it went to the convoy instead').not.toEqual(was);
-  });
-
-  // The boundary, and the whole content of the rule. A warboat moves 3; the
-  // ring is the tiles at exactly 2 from the town, so x = 7 on this board. From
-  // x = 4 that is three steps and the ship would arrive spent; from x = 5 it
-  // is two, and it arrives with a move to fire with. One board each, because a
-  // warship that has already acted has moved and is in the way.
-
-  it('refuses a ring exactly a full turn away', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    expect(unitType('warboat').move).toBe(3);
-    const ship = warship(4, 4);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimFar, 'three steps, and nothing left to fire').toBe(1);
-    expect(NAVAL_TRACE.shellAimed).toBe(0);
-    expect(ship.x, 'it stayed off the ring').toBeLessThan(7);
-  });
-
-  it('takes a ring one step closer than that, and fires on arrival', () => {
-    NAVAL.bombard = 1;
-    NAVAL.bombardAim = 1;
-    const town = board();
-    garrison(town);
-    convoyTo(4, 6, town);
-    const ship = warship(5, 6);
-
-    actShip(state, ship, helpers);
-
-    expect(NAVAL_TRACE.shellAimed, 'two steps, so it went').toBe(1);
-    expect(distance(ship.x, ship.y, town.x, town.y)).toBe(2);
-    expect(NAVAL_TRACE.shellAimShot, 'and had a move in hand on arrival').toBe(1);
-  });
+describe('the magazine, and whether going home ever gets a turn', () => {
+  // What is left of the funnel the second smoke was built on. The aim branch
+  // and its five counters are gone with the lever; `dry` against `goHome`
+  // stays, because an empty warship kept at sea by the hunt is a different
+  // complaint from one that goes home and finds no port.
 
   it('counts a dry turn that reached the restock branch, and one that did not', () => {
     board();
@@ -505,8 +306,8 @@ describe('an empty magazine goes home', () => {
   });
 });
 
-describe('with both levers off the navy is exactly what it was', () => {
-  it('does not fire, does not line up and does not go home', () => {
+describe('with the lever off the navy is exactly what it was', () => {
+  it('does not fire and does not go home', () => {
     const town = board();
     garrison(town);
     convoyTo(4, 6, town);
@@ -519,8 +320,11 @@ describe('with both levers off the navy is exactly what it was', () => {
     actShip(state, ship, helpers);
 
     expect(NAVAL_TRACE.shellShots).toBe(0);
-    expect(NAVAL_TRACE.shellAimed).toBe(0);
     expect(NAVAL_TRACE.shellRestocks).toBe(0);
+    // Not even counted as a turn that wanted to go home: the convoy is three
+    // tiles off, and escorting sits above the restock branch. That is the
+    // design -- an empty warship is still an escort.
+    expect(NAVAL_TRACE.shellDryTry).toBe(0);
     expect(ammoLeft(ship)).toBe(0);
   });
 });

@@ -25043,3 +25043,45 @@ reason.
 
 Headline, three games a cell and therefore not evidence: fights 404/437 ->
 467/518, caps 18.0/13.3 -> 18.0/17.3, conquest endings 0 in every arm.
+
+### Shipped: `bombard` alone, on by default
+
+Jeremy's call, on the third smoke. The aim branch is **gone**, not pinned at
+zero: `bombardAim`, `takeAimAtSea`, and the five counters that measured it come
+out, and so does the `aim` table in the sweep report. A branch nothing can
+reach is not a lever, it is rot, and the numbers are kept here instead.
+
+What ships:
+
+- A warship takes a shot it already has, before the hunt. 43.7 and 18.3 shots
+  a game on the measured bases, 2.4 damage apiece, about one kill.
+- It still **prefers** the garrison of a town one of our own loaded carriers is
+  sailing for. That is all that survives of section 118's sentence, it costs
+  nothing, and it is where every on-target shot in three smokes came from.
+- An empty magazine goes home, below the ram, the hunt and the escort. An empty
+  warship is still an escort.
+
+`NAVAL.bombard` defaults to **1** and stays a lever, so `tools/control.ts` now
+sets it to 1 -- the control is the game as played, not the game as it was. The
+sweep pair is therefore **inverted**: `no shelling` against `archipelago`,
+where all three smokes read `archipelago` against `shell, aimed`. Every sign in
+those write-ups is reversed against the next run of this pair.
+
+`dry`, `goHome` and `restock` move onto the `shell` table, where they read
+together: turns begun empty, those of them that reached the restock branch, and
+those that ended alongside a port full.
+
+**Two fixtures moved** -- `about-to-end-on-points` and `deadline-in-thirty` --
+and the drift is attributed, not assumed: with `bombard` back at 0 the suite
+regenerates to the committed bytes exactly, so the one candidate is the one
+cause.
+
+**No Orcpedia entry, and none is owed.** The rule was slice 1's and the At Sea
+pane already documents it. Nothing a player can do has changed here; what
+changed is that the other side does it too, and the pedia does not describe the
+AI.
+
+**What is not measured.** `bombard` alone has never been run against a control
+for wins -- all three smokes carried both levers, at three games a cell. The
+mechanism is measured and the consequence is not. A 216-game run of the
+inverted pair is the next thing, if Jeremy wants it.

@@ -6,9 +6,9 @@ import type { UnitTypeDef } from '../model/units';
 import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { hostile } from '../sim/diplomacy';
 import { cityAt, playerCities, unitAt } from '../sim/gamestate';
-import { abilityTargets, ammoLeft, unitReach, useAbility } from '../sim/abilities';
+import { abilityTargets, ammoLeft, useAbility } from '../sim/abilities';
 import { resupply, resupplyBlocked } from '../sim/combat';
-import { moveToward, reachableTiles, routeTo, tryStep } from '../sim/movement';
+import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, landingTiles, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
 import { HARD_TARGET, townHardness } from './hardness';
@@ -163,48 +163,10 @@ export const NAVAL_TRACE = {
    * warship shelling whatever happened to be standing about.
    */
   shellAtTarget: 0,
-  /** Turns spent moving to line up on one of those towns. */
-  shellAimed: 0,
   /** Warship turns begun with an empty magazine. */
   shellDry: 0,
   /** Magazines filled alongside a port. */
   shellRestocks: 0,
-  //
-  // The second smoke's diagnostics. The first said the aim branch fires five
-  // or six times a game against fifty-odd shots, and offered two explanations
-  // it could not tell apart: either the chance to aim never arises (a landing
-  // is decided and over before a warship could sail to the firing ring), or
-  // it arises and the branches above eat the turn. These four counters are
-  // the difference, and the first two of them are counted **on every arm**,
-  // which is what makes the control a reading rather than a row of zeroes.
-  //
-  /**
-   * Warship turns on which there was a landing to aim at and shot to do it
-   * with -- the chance, before anything is done about it.
-   */
-  shellAimWant: 0,
-  /**
-   * Of those, the turns that actually got down to the aim branch: not spent
-   * ramming, not spent on a shot already in hand, not spent chasing a hull.
-   *
-   * `want - try` is starvation by the branches above. `try - aimed` is the
-   * aim branch itself declining: already on the best firing tile, or no way
-   * through the water to one.
-   */
-  shellAimTry: 0,
-  /**
-   * Aim attempts refused because no firing tile was inside this turn's budget
-   * with a move left over to fire with.
-   *
-   * The price of the move-reserve rule, and the column that says whether it
-   * bought anything: against `aimed` it is how often a warship now escorts
-   * instead of setting off on a crossing it cannot finish.
-   */
-  shellAimFar: 0,
-  /** Aim attempts that ended in a shot on arrival. */
-  shellAimShot: 0,
-  /** Of those, the ones that hit what the aim was for. */
-  shellAimHit: 0,
   /**
    * Dry warship turns that reached the restock branch at all.
    *
@@ -246,26 +208,26 @@ export const NAVAL = {
    */
   invasionWait: 8,
   /**
-   * Section 223: whether a warship shells the shore at all. **0 is off**, and
-   * off is how the AI has always played -- `actShip` has four branches and
-   * none of them has ever heard of `takeAim`, so every warship in every game
-   * so far has closed to one tile and swung.
+   * Section 223: whether a warship shells the shore at all. **Ships on.** Off
+   * is how the AI played before this section -- `actShip` had four branches
+   * and none of them had ever heard of `takeAim`, so every warship in every
+   * game closed to one tile and swung.
    *
-   * The rule itself is the player's whether this is on or off. This is only
-   * the question of whether the other side knows it has it.
-   */
-  bombard: 0,
-  /**
-   * Whether a warship will **move** to line up on the town a boatload of ours
-   * is sailing for, as against only taking a shot it already has.
+   * It stays a lever so the counterfactual arm can turn it off; the sweep's
+   * `no shelling` arm is the one that now overrides it, not the other way
+   * round.
    *
-   * Split from `bombard` because they are different claims and section 222
-   * was clear about what one lever carrying two of them costs. Firing when a
-   * target happens to be at reach is free; sailing across the map to get one
-   * gives up the hunt and the escort to do it, and that is the half that could
-   * plausibly make the navy worse. Means nothing with `bombard` off.
+   * There was a second lever here, `bombardAim`, for a warship that would
+   * **move** to line up on the town a boatload of ours was sailing for --
+   * section 118's actual sentence. Three smokes killed it. The last one found
+   * the reason was structural rather than a threshold: the positions a warship
+   * can reach a distance-2 firing ring from with a move still in hand are
+   * mostly positions already within two tiles of the town, where the branch
+   * above fires and returns first. With three moves against a ring at two, the
+   * gap that branch lived in is empty. It is gone rather than pinned at zero,
+   * because a branch nothing can reach is not a lever, it is rot.
    */
-  bombardAim: 0,
+  bombard: 1,
   /** How far a warship will go to sink something or to keep a carrier company. */
   huntRange: 8,
   /**
@@ -1058,9 +1020,16 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
  * every hull in the land loop, so `fireIfPossible` and `takeAim`, which the
  * land AI has had since section 38, have never once been asked of a ship.
  *
- * Three pieces here, in the order a warship's turn considers them: take a shot
- * that is already there; go and get one at a town a boatload of ours is
- * sailing for; and go home when the magazine is empty.
+ * Two pieces here, in the order a warship's turn considers them: take a shot
+ * that is already there, and go home when the magazine is empty. There was a
+ * third -- sail to a firing position at a town a boatload of ours is heading
+ * for -- and three smokes measured it dead; see `bombard` for why it could not
+ * be made to work rather than merely tuned.
+ *
+ * What survives of that idea is the *ordering*: a warship with a choice of
+ * targets still prefers the garrison of a town one of our own carriers is
+ * sailing for. That costs nothing, and it is where every on-target shot in
+ * those three smokes actually came from.
  */
 
 /**
@@ -1140,74 +1109,6 @@ function shell(state: GameState, ship: Unit, shot: Shot): boolean {
 }
 
 /**
- * Go and stand somewhere the town a boatload of ours is sailing for can be
- * shelled from.
- *
- * The nearest water tile at exactly reach of it. Deliberately a search over
- * the ring rather than a step toward the town: a warship that simply closes
- * ends up **alongside**, where the one thing it cannot do is shell anything.
- *
- * **It only goes somewhere it can arrive with a move still in hand.** The
- * second smoke's finding, and the reason it took an instrument to see: a
- * ranged strike needs a move, this function spends moves sailing, and a
- * warboat moves three against a firing ring usually further off than that. So
- * 86% and 78% of the turns spent lining up ended with the ship at sea and
- * nothing fired, and across six games not one of them softened a garrison
- * before a landing -- by the time it arrived the carrier had landed and the
- * voyage was cleared.
- *
- * Refusing to set off is therefore the better move, not a smaller one. The
- * turn falls through to escorting the carrier, which keeps the warship beside
- * the boat, which is where every on-target shot in that smoke actually came
- * from: the branch above this one, taking a shot the escort position had
- * already given it.
- *
- * One BFS rather than a pathfind per candidate. `reachableTiles` maps a tile
- * to the points spent getting there, so "with a move in hand" is a comparison
- * against `moves - 1`, and the ship's own tile is free.
- */
-function takeAimAtSea(state: GameState, ship: Unit, aims: Array<[number, number]>): boolean {
-  if (aims.length === 0 || ammoLeft(ship) <= 0) return false;
-  const near = unitType(ship.type).range;
-  const far = unitReach(ship);
-  if (far <= 1) return false;
-  const spare = reachableTiles(state, ship);
-
-  let best: [number, number] | null = null;
-  let bestCost = Infinity;
-  for (const [tx, ty] of aims) {
-    for (let y = Math.max(0, ty - far); y <= Math.min(state.height - 1, ty + far); y++) {
-      for (let x = Math.max(0, tx - far); x <= Math.min(state.width - 1, tx + far); x++) {
-        const d = distance(x, y, tx, ty);
-        if (d < near || d > far) continue;
-        if (!isWater(state, x, y)) continue;
-        const here = x === ship.x && y === ship.y;
-        if (!here && unitAt(state, x, y)) continue;
-        // Standing on it costs nothing; anywhere else has to be inside the
-        // budget with one point left over to fire with.
-        const cost = here ? 0 : spare.get(idx(x, y, state.width));
-        if (cost === undefined || cost > ship.moves - 1) continue;
-        if (cost >= bestCost) continue;
-        best = [x, y];
-        bestCost = cost;
-      }
-    }
-  }
-  // Nothing in reach of this turn's budget. Counted, because the share of
-  // aiming turns lost this way is the price of the rule and has to be read.
-  if (!best) {
-    NAVAL_TRACE.shellAimFar++;
-    return false;
-  }
-  // Already standing on the best firing position and still here means there
-  // was nothing to shoot from it -- the garrison moved, or the fog closed.
-  if (bestCost === 0) return false;
-  moveToward(state, ship, best[0], best[1]);
-  NAVAL_TRACE.shellAimed++;
-  return true;
-}
-
-/**
  * An empty magazine goes home.
  *
  * Last of the warship's branches but one, so a dry ship still rams what is
@@ -1258,7 +1159,6 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
   const shot = shellTarget(state, ship, aims);
   if (shot) NAVAL_TRACE.shellChances++;
   if (ammoLeft(ship) <= 0) NAVAL_TRACE.shellDry++;
-  if (aims.length > 0 && ammoLeft(ship) > 0) NAVAL_TRACE.shellAimWant++;
   // A shot already in hand, taken before the hunt: steaming off after a hull
   // we may not catch is worth less than damage that lands now and costs
   // nothing. What is *alongside* still comes first, above -- that is a fight
@@ -1288,23 +1188,6 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       moveToward(state, ship, spot[0], spot[1]);
       return;
     }
-  }
-
-  // Section 223: go and get a shot at the town a boatload of ours is sailing
-  // for. Above the escort branch because this *is* escorting, usefully -- and
-  // below the hunt, so a carrier full of enemy soldiers is still the better
-  // prize. Firing on arrival mirrors the land AI, which aims and then shoots.
-  //
-  // `shellAimTry` sits above the lever, so the control answers how often a
-  // warship gets this far with a landing to aim at -- the starvation read.
-  if (aims.length > 0 && ammoLeft(ship) > 0) NAVAL_TRACE.shellAimTry++;
-  if (NAVAL.bombard > 0 && NAVAL.bombardAim > 0 && takeAimAtSea(state, ship, aims)) {
-    const now = shellTarget(state, ship, aims);
-    if (now && shell(state, ship, now)) {
-      NAVAL_TRACE.shellAimShot++;
-      if (now.onTarget) NAVAL_TRACE.shellAimHit++;
-    }
-    return;
   }
 
   // Keep a loaded carrier company.

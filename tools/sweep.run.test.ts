@@ -1479,27 +1479,29 @@ const buildArms = (): Arm[] => {
   /**
    * Section 223: the warships shell the shore.
    *
-   * `SWEEP_SHELL=1` lets a warship take a shot it already has.
-   * `SWEEP_SHELL=aim` also lets it **move** to get one, at the town a boatload
-   * of ours is sailing for -- which is section 118's actual sentence and the
-   * half that gives up the hunt and the escort to do it.
+   * **The arms are the other way round from every earlier run of this pair.**
+   * Shelling ships on, so the shipped game is the second arm and the first is
+   * the counterfactual that turns it off. Three smokes read as `archipelago`
+   * against `shell, aimed`; this reads as `no shelling` against `archipelago`,
+   * and every sign is therefore reversed against those write-ups.
    *
-   * As with the beach, the existence read comes free off any archipelago
-   * control: `chances` in the `shell` table counts the shots a warship had and
-   * is counted on every arm. If the control says a warship is never within two
-   * tiles of anything, neither arm below can reach, and the honest next move
-   * is to find out why rather than to turn the lever up.
+   * `SWEEP_SHELL=aim` is gone with the lever it set. A warship that moved to
+   * line up on a landing measured dead three times, the last of them for a
+   * structural reason -- see `bombard` in `naval.ts`.
+   *
+   * As with the beach, the existence read comes free off either arm:
+   * `chances` in the `shell` table counts the shots a warship had, taken or
+   * not, so the arm with shelling off still says whether one is ever within
+   * two tiles of anything worth hitting.
    */
   if (process.env.SWEEP_SHELL) {
-    const aim = process.env.SWEEP_SHELL === 'aim' || process.env.SWEEP_SHELL === '2';
     return [
+      research('no shelling', () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.bombard = 0;
+      }),
       research('archipelago', () => {
         NEW_GAME.world = 'archipelago';
-      }),
-      research(aim ? 'shell, aimed' : 'shell', () => {
-        NEW_GAME.world = 'archipelago';
-        NAVAL.bombard = 1;
-        NAVAL.bombardAim = aim ? 1 : 0;
       }),
     ];
   }
