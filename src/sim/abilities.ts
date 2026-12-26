@@ -215,6 +215,12 @@ export function abilityTargets(state: GameState, unit: Unit, ability: AbilityId)
       if (other.owner !== unit.owner) return false;
       if (d > 1) return false;
       if (!needsAmmo(other)) return false;
+      // ...and not a ship. Section 223 gave the warships a magazine, and the
+      // whole price of it is having to go back to a port: a soldier on the
+      // beach passing shot out to a frigate would hand that back. A ship has
+      // never been able to come ashore to reload anybody either, which is the
+      // same rule looked at from the other end.
+      if (unitType(other.type).sails) return false;
       // ...and we have to be the right sort of neighbour. A ballista is fed by
       // people who make missiles, which is the archery line; a piece that
       // reloads by sacrifice is fed by whoever is standing closest and least

@@ -148,7 +148,13 @@ describe('the notes are read off the data, not written out by hand', () => {
     for (const def of withAmmo) {
       const note = abilityNotes(def).join(' | ').toLowerCase();
       expect(note, `${def.id} says how many it carries`).toContain('missiles');
-      expect(note, `${def.id} says how it is reloaded`).toContain('reloaded in the field');
+      // Section 223: a warship carries one too, and the one thing its card
+      // must say is the opposite of the artillery's -- nobody reloads a ship
+      // in the field, so the sentence that names feeders would name people who
+      // cannot reach it.
+      expect(note, `${def.id} says how it is reloaded`).toContain(
+        def.sails ? 'nobody reloads a ship at sea' : 'reloaded in the field',
+      );
       expect(note, `${def.id} says a city refills it`).toContain('resupply');
       // The number is whatever the table says, not a literal five, so a
       // retune or a group variant carries its own figure onto the card.

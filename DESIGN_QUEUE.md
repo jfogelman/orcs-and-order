@@ -24567,3 +24567,128 @@ Jeremy, not something this run decides.
 
 `beachWindow` never needed an arm and did not get one: the three-tile beach is
 already inside the six.
+
+
+## 223. The archipelago war, piece four: warships that shell the shore
+
+Jeremy, 2026-12-26, after 222 merged: *"do the bombardment next."*
+
+The last of the three pieces section 118 named, and **the only one of them that
+is a rule a player can use.** Sections 220, 221 and 222 were all AI
+coordination behind levers; this one is a button.
+
+### The game has been promising this for a hundred sections
+
+The Big Angry Boat's card says *"Throws things at the shore."* The Strongly
+Worded Frigate's says *"shells the shore while the letter is being drafted."*
+Section 114's design says warships *"attack the shore without landing"* and its
+AI notes say they *"shell the shore"*.
+
+None of it was true. A warship closed to one tile and swung, exactly as a
+footman does. `bombard` appeared nowhere in `src/`, and **the Orcpedia had no
+entry for the sea at all** -- not for bombardment, not for carrying an army,
+not for the rule that nothing standing on land can fight a ship. Every one of
+those lived only in a comment in `sim/ships.ts`.
+
+### What it is: the ranged strike, given to the hulls that advertised it
+
+Nothing new was invented. The artillery's ranged attack has existed since
+section 38 and does precisely what a bombardment should: strikes from **exactly**
+reach, for `RANGED_ROUNDS` rounds, **takes nothing back**, costs the whole turn,
+and cannot take the tile -- killing the last defender leaves it empty for
+somebody else to walk into. A ship, which can walk nowhere, is the ideal holder
+of a rule whose drawback is that it cannot occupy what it clears.
+
+So the five warships gained `range: 2`. The button, the key, the target list,
+the "no missiles left" refusal, the unit card's range line and the AI's
+`takeAim` are all code that already existed.
+
+**Jeremy's rulings:**
+
+- **Warships become ranged**, rather than a separate `bombard` ability. The
+  single-letter key space is nearly full and a second system doing the same
+  thing would be two systems to keep in step.
+- **The walls do not keep it out.** Without this, bombardment is weakest
+  against exactly the towns an invasion wants softened, and the feature would
+  measure as nothing for a reason that has nothing to do with the idea.
+- **A magazine of five**, filled in port.
+- **The garrison only.** No damage to the town's buildings or its people, so
+  there is one thing to measure.
+
+### `breaksWalls`, and why it is not `siegeBonus`
+
+Jeremy's wall ruling named `siegeBonus`, and `siegeBonus` is the wrong field.
+It answers three questions, not one:
+
+1. the buildings marked `negatedBySiege` stop counting -- what was wanted;
+2. the blow struck against a *city* is multiplied -- not wanted, and nothing
+   about a broadside says it hurts a town's people more than anybody else's;
+3. it is what the AI's build chooser (step 3b) looks for when an enemy is
+   turtling behind walls -- actively wrong, since a warship cannot reach an
+   inland town at all, and a continent game would start answering a wall with
+   a boat.
+
+So the flag is `breaksWalls`, declared beside `ignoresWalls`, which already
+documents this exact distinction: *takes something off the defence and adds
+nothing to the attack*. A test asserts every warship has `siegeBonus` 1, and
+another asserts no creature anywhere else carries the new flag.
+
+### Nobody reloads a ship at sea
+
+This is the one edge the existing system did not already answer, and it is the
+whole price of the magazine. Giving warships `ammo` silently opened the
+`reload` path: an archer standing on the beach could pass shot out to a
+frigate, and a warship would never have to go home. `abilityTargets` now
+refuses a ship as a reload target -- the same rule read from the other end as
+the one that already stopped a ship coming ashore to reload anybody else.
+
+`resupply` needed nothing: it has always worked from *beside* a city rather
+than inside one, because a thrower that had to stand on the tile would be
+turned away by its own garrison. A warship lying alongside its own port is
+already covered by that sentence.
+
+### The card said the quiet part, and it was wrong
+
+The Orcpedia reads its notes off the data, which is how this was caught: the
+moment warships had a magazine, the **Axethrower's** card offered to load one.
+*"can be loaded into a the big angry boat standing next to it"* -- a rule that
+is false and a grammar that is worse. `feedsWhat` already excluded ships as
+*feeders* and not as *guns*. Fixed, and the existing section 125 test caught
+both halves of this before any of it shipped, which is what that test is for.
+
+### The Orcpedia's "At Sea" pane
+
+Four topics, the numbers read off the player's own hulls rather than typed in
+again: ships keep to the water; carrying an army; shelling the shore; a
+magazine at sea. **This is wider than bombardment on purpose.** A pane whose
+only topic was the new rule would be explaining a broadside to somebody who had
+never been told what a carrier holds, and the gap has been there since section
+114.
+
+### The AI does not shell anything yet, deliberately
+
+`runAiTurn` skips every hull in the land loop (`if (type.sails) continue;`) and
+hands ships to `actShip`, which has four branches: hit what is adjacent, hunt a
+ship, keep a loaded carrier company, wander. None of them knows what `takeAim`
+is. **Slice 1 changes nothing about how the AI plays**, which is the point: the
+rule is a player's to use, and the measurable version of section 118's sentence
+-- *bombard a town's garrison the turn before a landing* -- is slice 2.
+
+Evidence that the control path is untouched: the fixture games replayed **byte
+for byte**, with no drift at all. The only change the AI sees is `worth()`, where
+reach (x1.15) and a magazine (x5/6) nearly cancel -- a warship is priced at
+0.958 of what it was.
+
+### Not measured
+
+Nothing here has a number on it yet, and there is no arm to run until slice 2
+exists. The honest prior, after 220, 221 and 222: **conquest endings are 0
+across 432 archipelago games**, so a fourth lever aimed at the invasion is
+unlikely to move the headline either. That is an argument about what to expect
+from the sweep, not an argument against building the rule -- this one is in the
+game whether or not the AI ever fires it.
+
+### The Orcpedia entry
+
+Shipped: the At Sea pane, and three new card notes read off the data -- the
+range line (already generic), the walls line, and the ship's magazine line.

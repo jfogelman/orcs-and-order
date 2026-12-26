@@ -38,6 +38,7 @@ import { MOOD_LADDER } from '../model/citizens';
 import { ALT_VICTORY, endingFor, endingWorks } from '../sim/endings';
 import { FOLLIES } from '../sim/follyEffects';
 import { TERRAFORM, jobName } from '../sim/terraform';
+import { RANGED_ROUNDS } from '../sim/abilities';
 
 /**
  * The Orcpedia: what everything is, what it costs, and what unlocks it.
@@ -166,6 +167,10 @@ function feedsWhat(def: UnitTypeDef): string[] {
     if (c.wild || c.faction !== def.faction) return false;
     const gun = UNIT_TYPES[c.id];
     if (gun === undefined || gun.ammo <= 0) return false;
+    // Section 223: a warship has a magazine now and is not one of these. It is
+    // filled in port and by nothing else, so an axethrower's card must not
+    // offer to load the fleet -- which, before this line, it did.
+    if (gun.sails) return false;
     return gun.reloadsBy === 'sacrifice' ? def.expendable : def.firstStrikes > 0;
   }).map((c) => withArticle(c.name));
 }
@@ -297,6 +302,13 @@ export function abilityNotes(def: UnitTypeDef): string[] {
   }
   if (def.flies) notes.push('flies over anything, at no extra cost');
   if (def.siegeBonus > 1) notes.push(`×${def.siegeBonus} attacking a city`);
+  // Section 223: a warship takes the wall off and adds nothing to the blow, so
+  // the card has to say the half that is true and not the half that is not.
+  if (def.breaksWalls) {
+    notes.push(
+      'walls it can knock down are no help to whatever it is shooting at — it hits a town no harder for that, it simply is not kept out by the stonework',
+    );
+  }
   if (def.range > 1) {
     notes.push(
       `strikes from exactly ${def.range} tiles for a few rounds, and is not struck back — costs the whole turn`,
@@ -340,7 +352,15 @@ export function abilityNotes(def: UnitTypeDef): string[] {
       `carries ${def.ammo} missiles and starts loaded — with the magazine empty it cannot strike at range at all`,
     );
     const feeders = listOf(feedersFor(def));
-    if (def.reloadsBy === 'sacrifice') {
+    // Section 223: a warship carries one too, and nobody reloads a ship in the
+    // field -- the archer standing on the beach is not allowed to pass shot
+    // out to it, which is the whole cost of the magazine. Said here rather
+    // than leaving the generic line to name feeders who cannot reach it.
+    if (def.sails) {
+      notes.push(
+        'nobody reloads a ship at sea: a magazine is filled in port, which is what going home is for',
+      );
+    } else if (def.reloadsBy === 'sacrifice') {
       notes.push(
         feeders
           ? `reloaded in the field by feeding it ${feeders} from the next tile, who is eaten doing it — and a group loads one missile for each of them`
@@ -2056,6 +2076,70 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
     ],
   );
 
+
+  // Section 223. **The sea had no entry at all.** Ships shipped in section 114
+  // and every rule about them stayed in the code: what a carrier holds, that
+  // boarding ends a turn, that nothing standing on land can fight a ship. The
+  // bombardment this section adds had nowhere to be written down, and the pane
+  // it needed is the one the navy never got -- so it is written here, the
+  // numbers read off the player's own hulls rather than typed in again.
+  const ourShips = CREATURES.filter((c) => c.faction === faction && c.sails === true);
+  const ourCarrier = ourShips.find((c) => (c.carries ?? 0) > 0);
+  const ourWarship = ourShips.find((c) => (c.carries ?? 0) === 0);
+  const seats = ourCarrier ? UNIT_TYPES[ourCarrier.id].carries : 3;
+  const gun = ourWarship ? UNIT_TYPES[ourWarship.id] : undefined;
+  const seaPane = topicPane('sea', '', [
+    { title: 'Ships keep to the water', body: `<p class="flavor">
+        A ship goes on water and nowhere else. It is built in a town with the sea at its
+        door and <strong>launched onto the water beside it</strong>, and it never enters a
+        town &mdash; a town tile already has its garrison, and one unit to a tile holds
+        everywhere. Ships do not answer to the supply line.
+      </p>
+      <p class="flavor">
+        <strong>Nothing standing on dry land can fight a ship</strong>: it would have to
+        wade out to it. Anything that actually wades is another matter, and being met at
+        the water's edge is the whole of what a wader is for.
+      </p>` },
+    { title: 'Carrying an army', body: `<p class="flavor">
+        A carrier${ourCarrier ? ` &mdash; yours is ${seeEntry(ourCarrier.id)}` : ''} holds
+        <strong>${seats}</strong>. They ride <em>inside</em> it, off the map, so nothing walking
+        the map meets them. Step onto a carrier of yours from the shore to go aboard, which
+        <strong>ends that unit's turn</strong>; step off onto any free land beside the ship for
+        one move. <strong>Never straight into somebody else's town</strong>: a landing is made on
+        a beach, and the town is attacked from there.
+      </p>
+      <p class="flavor">
+        One unit to a tile holds on the beach as well, so a boatload goes ashore only as fast
+        as there is <strong>room for it to stand</strong> &mdash; a full hold at a narrow cove
+        lands in instalments. And if the ship goes down, <strong>everything aboard goes down
+        with it</strong>.
+      </p>` },
+    { title: 'Shelling the shore', body: !gun ? '' : `<p class="flavor">
+        A warship${ourWarship ? ` &mdash; yours is ${seeEntry(ourWarship.id)}` : ''} does not
+        only ram things. It <strong>strikes from exactly ${gun.range} tiles</strong>, over the
+        water at whatever is standing on the shore, for ${RANGED_ROUNDS} rounds, and
+        <strong>is not struck back</strong>. It costs the rest of that ship's turn.
+      </p>
+      <p class="flavor">
+        <strong>Exactly</strong> at reach: a warship lying alongside cannot shell anything, and
+        fights the ordinary way instead. <strong>Walls it can knock down are no help</strong> to
+        whoever it is shooting at &mdash; it is not hitting the town any harder for that, it is
+        simply not kept out by the stonework. And it <strong>cannot take a town</strong>: killing
+        the last defender leaves the tile empty for somebody else to walk into, and a ship
+        cannot walk anywhere.
+      </p>` },
+    { title: 'A magazine at sea', body: !gun || gun.ammo <= 0 ? '' : `<p class="flavor">
+        A warship carries <strong>${gun.ammo} rounds</strong> and starts loaded. Empty, it cannot
+        shell anything at all, and is back to whatever it can reach with the ram.
+      </p>
+      <p class="flavor">
+        <strong>Nobody reloads a ship at sea.</strong> The archer on the beach is not allowed to
+        pass shot out to it. Bring it alongside a town of yours and <strong>Resupply</strong>
+        (<kbd>U</kbd>) fills the whole magazine, for the rest of the turn &mdash; it does not
+        have to get into the town, which is as well, since it cannot.
+      </p>` },
+  ]);
+
   // Section 137: the Controls pane, four subjects deep, given the same topics
   // as the rest of the book.
   const controlsPane = topicPane(
@@ -2225,6 +2309,7 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
         <button class="pedia-tab" data-tab="techs">Advances</button>
         <button class="pedia-tab" data-tab="buildings">Structures</button>
         <button class="pedia-tab" data-tab="terrain">Terrain</button>
+        <button class="pedia-tab" data-tab="sea">At Sea</button>
         <button class="pedia-tab" data-tab="wilds">The Wilds</button>
         <button class="pedia-tab" data-tab="difficulty">Difficulty</button>
         <button class="pedia-tab" data-tab="espionage">Espionage</button>
@@ -2296,6 +2381,9 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
       </div>
       <div class="pedia-pane" data-pane="terrain" hidden>
         ${terrainPane}
+      </div>
+      <div class="pedia-pane" data-pane="sea" hidden>
+        ${seaPane}
       </div>
       <div class="pedia-pane" data-pane="wilds" hidden>
         ${wildsPane}
