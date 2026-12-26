@@ -573,7 +573,48 @@ export const DOMINANCE = {
    * warning coming true: a mechanic denominated in X favours whoever is better
    * at X, and section 20 measured that the Kingdom holds cities better.
    */
+  /**
+   * Section 225 re-derived this, because the reasoning above had gone stale.
+   *
+   * It argued for three quarters on the ground that conquest ends the game on
+   * its own -- "thirty-five of fifty-four" -- so dominance only had to catch a
+   * stall. Section 110 shipped the Portal and the Object three weeks after that
+   * was written, the Hive's ending followed, and conquest now ends **1.2%** of
+   * decided games. The premise is gone.
+   *
+   * The number survived it. The same three arms, 324 games, five seats now
+   * rather than two:
+   *
+   *   share 0.6   99 of 108 games end this way, 164 turns, Kingdom 64 wins
+   *   share 0.75  21 of 108, 251 turns, Kingdom 34
+   *   off         --          261 turns, Kingdom 27
+   *
+   * Three fifths is no longer a looser threshold, it is *the* ending: it takes
+   * 92% of games, ninety turns early, and hands the Kingdom nearly twice the
+   * wins (p < 0.0001) while halving the Hive's (p = 0.011). A mechanic
+   * denominated in cities held goes to whoever holds cities best, which is
+   * section 23's own warning, and at five seats the margin it warned about is
+   * no longer two games.
+   *
+   * Three quarters still matches *off* on balance -- the Kingdom's 34 against
+   * 27 is p = 0.36, and no other seat moves -- while finishing about ten turns
+   * sooner and leaving three games a set fewer at the turn limit. So it is
+   * still a backstop and still worth its place; only the sentence explaining
+   * why it is needed had to change. It is not catching stalled conquests any
+   * more, it is catching games where nobody's ending matures.
+   *
+   * One thing turning it off reveals: conquest goes 0 to 4 of 216. Dominance
+   * was pre-empting the last few eliminations. Four games is not a finding
+   * (p = 0.12) and it is noted so the next person does not re-find it.
+   */
   share: 0.75,
+  /**
+   * Whether holding most of the world ends the game at all.
+   *
+   * The *off* column of the table above, as a lever rather than as a number to
+   * push past 1. Ships on, because off is not the game.
+   */
+  enabled: true,
   /** Consecutive turns it must be held. */
   turns: 10,
 
@@ -618,7 +659,7 @@ export function dominanceShare(seats: number): number {
 }
 
 function checkDominance(state: GameState): void {
-  if (isOver(state)) return;
+  if (isOver(state) || !DOMINANCE.enabled) return;
   const total = state.cities.length;
   const need = dominanceShare(contenders(state).filter((p) => p.alive).length);
   for (const p of contenders(state)) {

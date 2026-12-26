@@ -25319,3 +25319,192 @@ honest question is about `ALT_VICTORY` rather than about boats.
 
 Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
 21.3/18.0, fights 467/509 -> 535/508, party 1.56/1.54 -> 1.86/1.63.
+
+## 225. What actually ends a game
+
+Section 224's write-up ended on the observation that conquest endings were 0
+across twenty archipelago arms, and said the next honest question was about the
+endings rather than about boats. This is that read. **No code changed.** It is a
+tally of the headline ending columns in the sweep reports already on disk,
+restricted to **control arms only** -- the labels `archipelago`, `as shipped`
+and `control` -- so it describes the shipped game and not anybody's treatment.
+
+| ending | continent | archipelago |
+| --- | --- | --- |
+| conquest | **4 (1.2%)** | **0 (0.0%)** |
+| dominance | 70 (20.4%) | 16 (6.8%) |
+| points | 30 (8.7%) | 10 (4.3%) |
+| portal | 10 (2.9%) | 42 (17.9%) |
+| object | 60 (17.5%) | 72 (30.8%) |
+| hive | 131 (38.2%) | 72 (30.8%) |
+| circle | 2 (0.6%) | 0 |
+| party | 36 (10.5%) | 22 (9.4%) |
+| **built endings together** | **239 (69.7%)** | **208 (88.9%)** |
+
+468 continent games, 343 decided; 276 archipelago games, 234 decided. Shares are
+of *decided* games; the rest ran out the harness's turn cap (27% and 15%).
+
+**Conquest is not an archipelago problem. It is 1.2% of the whole game.** Five
+sections of naval work were measured against an outcome that happens four times
+in 343 games on a continent, where there is no water to cross at all. That is
+the context those five nulls belong in, and it was not visible from inside any
+one of them.
+
+**And it has a concrete consequence: a shipped lever's stated reasoning is
+three months out of date.** `DOMINANCE.share` is 0.75, and the comment above it
+says why -- that dominance should be a backstop rather than a routine ending,
+because *"since the AI learned to march, conquest ends thirty-five of fifty-four
+on its own"*. Sixty-five per cent. That lever was set on 2026-08-27 (#33).
+Section 110 shipped the Portal and the Object on 2026-09-14, the Hive's ending
+followed, and nobody re-derived it. Conquest now ends 1.2% of games and
+*dominance is carrying 20.4%* -- it is not a backstop, it is the second most
+common way a continent game ends, and the 108-game table in that comment
+measured a game that no longer exists.
+
+The comment is not wrong about what it measured. It is answering a question the
+game stopped asking.
+
+### What this does not say
+
+- **Not that the built endings are a mistake.** They were built in section 110
+  precisely so a game would end, and they do. 70% and 89% is them working.
+- **Not a controlled result.** It is a population read across five weeks and
+  many commits, and the two windows do not even overlap -- the continent rows
+  are 2026-12-07..23 and the archipelago rows 12-24..26. It is a good
+  description of the shipped game and it is not an experiment.
+- **Not an attribution.** That alt victories *ate* conquest is the obvious
+  story and this tally cannot prove it. The arm that would is `ALT_VICTORY.
+  enabled = false`, which the lever's own comment says is the pre-110 game.
+
+### Three questions worth asking, in the order I would ask them
+
+1. **Re-derive `DOMINANCE.share`.** It is the only shipped number here whose
+   justification is provably stale, and the measurement is the one its own
+   comment already specifies: 0.6 against 0.75 against off, which is now a
+   different question than when it was last run. Cheapest, and it is maintenance
+   rather than design.
+2. **Is a military game meant to be winnable?** Conquest at 1.2% means the
+   answer today is effectively no, and that is a design question for Jeremy and
+   not a number. If yes, the lever is `ALT_VICTORY.portalTurns` and
+   `objectTurns` -- both 15 -- or the ending works' costs, because a built
+   ending that lands around turn 200 finishes before an elimination can.
+3. **The Hive's ending is 38% of decided continent games**, the single most
+   common outcome in the game, and section 125 priced it by arrival turn rather
+   than against this. Worth knowing whether one faction's ending dominating is
+   intended before anything else is tuned.
+
+### Re-deriving the dominance share: the instrument
+
+Jeremy's pick of the three questions above, and the cheapest: the only shipped
+number here whose justification is provably stale.
+
+Three arms, the same three the `DOMINANCE` comment itself names:
+
+| arm | what it is |
+| --- | --- |
+| `as shipped` | `share` 0.75, the control |
+| `share 0.6` | section 23's original figure |
+| `dominance off` | the ending does not fire at all |
+
+**`DOMINANCE.enabled` is new** and exists so the third arm is a lever rather
+than a fake -- the old way to turn this off would have been to push `share`
+past 1, which also changes `dominanceShare`'s scaling by seat count and so is
+not the same experiment. It ships on. Two tests: the board that wins a
+dominance victory above must do nothing with it off, and the default is on.
+
+**`DOMINANCE` is now pinned in `tools/control.ts`**, with `share` and `turns`.
+It was reading straight off the module, which is exactly the hazard that file
+exists to close -- a probe and a sweep have to play the same game.
+
+**The reads are all columns the harness already has, and that was checked
+before the run rather than after** (section 180 asked for banked gold and the
+harness had none): wins a side from the per-side blocks -- `Orcs`, `Humans`,
+`Hivekin` and the rest, which is where section 183 moved them, *not* the `pair`
+block as the first draft of this said -- mean `turns` and the `dom` count from
+the headline, and decisiveness from `unfin`. Nothing to thread.
+
+Three arms is **324 games, about 97 minutes** by the harness's own estimate --
+not 216. The ladder is read the way section 23's was, with the shipped figure
+as the control, and the question is no longer "is three quarters better than
+three fifths" but "what is the right backstop in a game where conquest ends
+1.2% of the time and this ending ends 20.4%".
+
+### The plumbing smoke: three arms, three games
+
+18 games, 5.7 min, `SWEEP_DOM=1 SWEEP_PER_BASE=1`. **A plumbing run, read as
+plumbing.** Three games a cell says nothing about balance and is not quoted
+here as if it did.
+
+| arm | set | turns | dom endings | other endings |
+| --- | --- | --- | --- | --- |
+| as shipped | tuned | 226 | 2 | 1 hive |
+| as shipped | held-out | 252 | 0 | 1 portal, 1 hive |
+| share 0.6 | tuned | 155 | **3 of 3** | -- |
+| share 0.6 | held-out | 174 | **3 of 3** | -- |
+| dominance off | tuned | 262 | 0 | 1 points, 1 hive, 1 party |
+| dominance off | held-out | 252 | 0 | 1 portal, 1 hive |
+
+**The three arms diverged**, which is the one thing this run had to establish:
+the identity guard compares settings and not outcomes, so two arms playing one
+game is a failure it cannot catch. `share 0.6` ends every game on dominance and
+seventy turns earlier; `dominance off` has none by construction.
+
+**And `as shipped / held-out` is byte for byte `dominance off / held-out`.**
+That is not a stuck arm, it is the right answer: no dominance ending fired in
+those three games anyway, so removing the ending changes nothing and the games
+replay identically. It is a free check that the sweep is still bit-reproducible
+across a lever that did not bite.
+
+Nothing threw, which is the whole reason for spending six minutes before
+ninety-seven.
+
+### The 324: three quarters survives, three fifths is now the whole game
+
+324 games, 98 min, `SWEEP_DOM=1`. Control arms read against each other.
+
+| arm | set | unfin | turns | dom endings | con |
+| --- | --- | --- | --- | --- | --- |
+| as shipped | tuned | 14 | 261 | 11 | 0 |
+| as shipped | held-out | 9 | 241 | 10 | 0 |
+| share 0.6 | tuned | **1** | **159** | **52 of 54** | 0 |
+| share 0.6 | held-out | **0** | **169** | **47 of 54** | 0 |
+| dominance off | tuned | 17 | 270 | -- | 2 |
+| dominance off | held-out | 12 | 252 | -- | 2 |
+
+Wins a side, pooled over both sets (108 games an arm):
+
+| side | as shipped | share 0.6 | off |
+| --- | --- | --- | --- |
+| Orcs | 7 | 14 | 8 |
+| **Kingdom** | **34** | **64** | **27** |
+| **Hivekin** | **26** | **11** | **28** |
+| Wandering | 4 | 8 | 3 |
+| Unbound | 14 | 10 | 13 |
+
+**Three fifths is not a looser threshold any more, it is the ending.** 99 of
+216 games end on it, ninety turns early, and it hands the Kingdom nearly twice
+its wins (64 against 34, p < 0.0001) while halving the Hive's (11 against 26,
+p = 0.011). Section 23 wrote the warning itself -- a mechanic denominated in
+cities held favours whoever holds cities best -- and at five seats the margin
+it warned about is no longer the two games it was then. Decisively rejected.
+
+**Three quarters survives, and on its own merits rather than on the stale
+premise.** Against *off* it moves no balance: the Kingdom's 34 against 27 is
+p = 0.36 and no other seat moves at all. What it buys is the clock -- about ten
+turns sooner, and three games a set fewer left at the turn limit. That is a
+backstop doing a backstop's job. The number stays at 0.75; only the sentence
+explaining why it is needed had to be rewritten, because it is no longer
+catching stalled *conquests*, it is catching games where nobody's ending
+matures.
+
+**And one thing to not re-find later: conquest goes 0 to 4 of 216 with
+dominance off.** Dominance was pre-empting the last few eliminations. It is
+consistent on both sets and it is still four games (p = 0.12), so it is a note
+and not a finding -- but it does mean conquest's 1.2% is very slightly
+understated by the shipped ending rather than entirely by the AI.
+
+**Shipped: the comment, not the number.** `DOMINANCE.share` stays 0.75 and
+`DOMINANCE.enabled` stays on. The 108-game table from section 23 is replaced
+with this one. **No Orcpedia entry**, and the reason is the usual one: nothing
+a player can see has changed, and the in-game rule the pedia already describes
+-- hold most of the world for ten turns -- is still exactly the rule.
