@@ -571,6 +571,38 @@ export interface Outcome {
   invasionAtPeace: number;
   invasionSkipped: number;
   /**
+   * Section 221: whether a landing was ever part of a fleet.
+   *
+   * `waveWithSibling` is the **existence read** and comes off every arm: how
+   * often a carrier set out while another loaded one was already going
+   * somewhere. `waveSplit` is how often the two were going to different towns,
+   * `waveJoined` the dose of `sharedTarget`. `invasionLanded / landings` is
+   * the size of a landing party, which is the number section 118 guessed at
+   * and nothing has ever reported.
+   */
+  waveWithSibling: number;
+  waveSplit: number;
+  waveJoined: number;
+  invasionLandings: number;
+  invasionLanded: number;
+  invasionLandedBeside: number;
+  rendezvousWaits: number;
+  rendezvousGaveUp: number;
+  /**
+   * Section 221, the second instrument: why a landing party is 1.65.
+   *
+   * `departSoldiers / departures` is how full a boat sails, out of three
+   * seats; `departTimeout / departures` is the share that sailed on the clock
+   * rather than full. `berths` is what the beach could take and `stuck` is who
+   * was left aboard for want of a tile. Between them they say whether the
+   * boats leave half empty or arrive with nowhere to go.
+   */
+  invasionDepartures: number;
+  invasionDepartSoldiers: number;
+  invasionDepartTimeout: number;
+  invasionBerths: number;
+  invasionStuck: number;
+  /**
    * Spy units alive at the end, per side.
    *
    * The one column that can say an agent *died* of being found. Section 201
@@ -711,6 +743,19 @@ const spyCounts = () => ({
   invasionSofter: NAVAL_TRACE.invasionSofter,
   invasionAtPeace: NAVAL_TRACE.invasionAtPeace,
   invasionSkipped: NAVAL_TRACE.invasionSkipped,
+  waveWithSibling: NAVAL_TRACE.waveWithSibling,
+  waveSplit: NAVAL_TRACE.waveSplit,
+  waveJoined: NAVAL_TRACE.waveJoined,
+  invasionLandings: NAVAL_TRACE.invasionLandings,
+  invasionLanded: NAVAL_TRACE.invasionLanded,
+  invasionLandedBeside: NAVAL_TRACE.invasionLandedBeside,
+  rendezvousWaits: NAVAL_TRACE.rendezvousWaits,
+  rendezvousGaveUp: NAVAL_TRACE.rendezvousGaveUp,
+  invasionDepartures: NAVAL_TRACE.invasionDepartures,
+  invasionDepartSoldiers: NAVAL_TRACE.invasionDepartSoldiers,
+  invasionDepartTimeout: NAVAL_TRACE.invasionDepartTimeout,
+  invasionBerths: NAVAL_TRACE.invasionBerths,
+  invasionStuck: NAVAL_TRACE.invasionStuck,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1287,6 +1332,19 @@ export interface Summary {
   invasionSofter: number;
   invasionAtPeace: number;
   invasionSkipped: number;
+  waveWithSibling: number;
+  waveSplit: number;
+  waveJoined: number;
+  invasionLandings: number;
+  invasionLanded: number;
+  invasionLandedBeside: number;
+  rendezvousWaits: number;
+  rendezvousGaveUp: number;
+  invasionDepartures: number;
+  invasionDepartSoldiers: number;
+  invasionDepartTimeout: number;
+  invasionBerths: number;
+  invasionStuck: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1456,6 +1514,19 @@ export function summarise(results: ArmResult[]): Summary[] {
     invasionSofter: mean(r.outcomes.map((o) => o.invasionSofter)),
     invasionAtPeace: mean(r.outcomes.map((o) => o.invasionAtPeace)),
     invasionSkipped: mean(r.outcomes.map((o) => o.invasionSkipped)),
+    waveWithSibling: mean(r.outcomes.map((o) => o.waveWithSibling)),
+    waveSplit: mean(r.outcomes.map((o) => o.waveSplit)),
+    waveJoined: mean(r.outcomes.map((o) => o.waveJoined)),
+    invasionLandings: mean(r.outcomes.map((o) => o.invasionLandings)),
+    invasionLanded: mean(r.outcomes.map((o) => o.invasionLanded)),
+    invasionLandedBeside: mean(r.outcomes.map((o) => o.invasionLandedBeside)),
+    rendezvousWaits: mean(r.outcomes.map((o) => o.rendezvousWaits)),
+    rendezvousGaveUp: mean(r.outcomes.map((o) => o.rendezvousGaveUp)),
+    invasionDepartures: mean(r.outcomes.map((o) => o.invasionDepartures)),
+    invasionDepartSoldiers: mean(r.outcomes.map((o) => o.invasionDepartSoldiers)),
+    invasionDepartTimeout: mean(r.outcomes.map((o) => o.invasionDepartTimeout)),
+    invasionBerths: mean(r.outcomes.map((o) => o.invasionBerths)),
+    invasionStuck: mean(r.outcomes.map((o) => o.invasionStuck)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1644,6 +1715,63 @@ export function report(results: ArmResult[]): string {
         pad(share(r.invasionAtPeace, r.invasionPicks), 8),
     );
 
+  // ---- section 221: was the landing a fleet, or a boat? -------------------
+  //
+  // `withMate` is the existence read and is the first number to look at: if a
+  // carrier almost never sets out while another is already going somewhere,
+  // neither lever below can reach anything, and the rest of the row is noise
+  // about an event that does not happen. `split` of those is the defect --
+  // two boats, two towns. `party` is soldiers per landing, which is the figure
+  // section 118's hypothesis rests on and which nothing reported until now.
+  const fleetHead =
+    `${'fleet'.padEnd(18)}${'set'.padEnd(10)}${pad('withMate', 10)}${pad('split', 8)}` +
+    `${pad('split%', 8)}${pad('joined', 8)}${pad('landings', 10)}${pad('party', 8)}` +
+    `${pad('beside', 8)}${pad('held', 8)}${pad('alone', 8)}`;
+  const fleetBody = rows
+    .filter((r) => r.invasionLandings > 0 || r.waveWithSibling > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.waveWithSibling.toFixed(1), 10) +
+        pad(r.waveSplit.toFixed(1), 8) +
+        pad(share(r.waveSplit, r.waveWithSibling), 8) +
+        pad(r.waveJoined.toFixed(1), 8) +
+        pad(r.invasionLandings.toFixed(1), 10) +
+        pad(r.invasionLandings > 0 ? (r.invasionLanded / r.invasionLandings).toFixed(2) : '-', 8) +
+        pad(share(r.invasionLandedBeside, r.invasionLandings), 8) +
+        pad(r.rendezvousWaits.toFixed(1), 8) +
+        pad(r.rendezvousGaveUp.toFixed(1), 8),
+    );
+
+  // ---- section 221: why a boatload is what it is ------------------------
+  //
+  // Read `seats` first. Three is a full raft; anything well under it means the
+  // boats leave half empty, and `clock%` says whether the eight-turn wait is
+  // what sent them. If `seats` is near three and `party` in the table above is
+  // not, the beach is the bottleneck instead: `berths` is what it could take
+  // and `stuck` is who was left aboard for want of a tile.
+  //
+  // `trips` is landings a voyage. Above one, a boatload is going ashore in
+  // instalments and `party` is measuring instalments rather than parties.
+  const loadHead =
+    `${'boatload'.padEnd(18)}${'set'.padEnd(10)}${pad('voyages', 9)}${pad('seats', 8)}` +
+    `${pad('clock%', 8)}${pad('trips', 8)}${pad('berths', 8)}${pad('stuck', 8)}`;
+  const per = (part: number, whole: number, dp = 2) => (whole > 0 ? (part / whole).toFixed(dp) : '-');
+  const loadBody = rows
+    .filter((r) => r.invasionDepartures > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.invasionDepartures.toFixed(1), 9) +
+        pad(per(r.invasionDepartSoldiers, r.invasionDepartures), 8) +
+        pad(share(r.invasionDepartTimeout, r.invasionDepartures), 8) +
+        pad(per(r.invasionLandings, r.invasionDepartures), 8) +
+        pad(per(r.invasionBerths, r.invasionLandings), 8) +
+        pad(per(r.invasionStuck, r.invasionLandings), 8),
+    );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1709,6 +1837,8 @@ export function report(results: ArmResult[]): string {
     '',
     // Nothing sailed on a continent run, and an empty table is a question.
     ...(seaBody.length > 0 ? [seaHead, '-'.repeat(seaHead.length), ...seaBody, ''] : []),
+    ...(fleetBody.length > 0 ? [fleetHead, '-'.repeat(fleetHead.length), ...fleetBody, ''] : []),
+    ...(loadBody.length > 0 ? [loadHead, '-'.repeat(loadHead.length), ...loadBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -1805,6 +1935,19 @@ export function rawRows(results: ArmResult[]): string {
     ['invasionSofter', (o) => o.invasionSofter],
     ['invasionAtPeace', (o) => o.invasionAtPeace],
     ['invasionSkipped', (o) => o.invasionSkipped],
+    ['waveWithSibling', (o) => o.waveWithSibling],
+    ['waveSplit', (o) => o.waveSplit],
+    ['waveJoined', (o) => o.waveJoined],
+    ['invasionLandings', (o) => o.invasionLandings],
+    ['invasionLanded', (o) => o.invasionLanded],
+    ['invasionLandedBeside', (o) => o.invasionLandedBeside],
+    ['rendezvousWaits', (o) => o.rendezvousWaits],
+    ['rendezvousGaveUp', (o) => o.rendezvousGaveUp],
+    ['invasionDepartures', (o) => o.invasionDepartures],
+    ['invasionDepartSoldiers', (o) => o.invasionDepartSoldiers],
+    ['invasionDepartTimeout', (o) => o.invasionDepartTimeout],
+    ['invasionBerths', (o) => o.invasionBerths],
+    ['invasionStuck', (o) => o.invasionStuck],
   ];
   const cols = [
     'arm',

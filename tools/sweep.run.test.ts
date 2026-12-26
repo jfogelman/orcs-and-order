@@ -1421,6 +1421,48 @@ const buildArms = (): Arm[] => {
   }
 
   /**
+   * ### Section 221: carriers that arrive together
+   *
+   * The last of section 118's three pieces. The other two are spent: the
+   * destination was measured in 220 and was null across 216 games, and the
+   * beachhead was measured in 114 and *halved* the towns taken.
+   *
+   * **The existence read comes first and comes off the control arm.** Both
+   * levers are worth nothing if an empire never has two loaded carriers at
+   * once, and nothing has ever counted. So read the `fleet` table top-down:
+   * `withMate` says whether a fleet is even possible, `split%` says whether
+   * the two boats were going to different towns, and `party` -- soldiers per
+   * landing -- is the figure 118's whole hypothesis rests on. If `withMate` is
+   * near zero, stop: the rest of the row is noise about an event that does
+   * not happen, and the honest write-up is that the piece has no reach.
+   *
+   * **The read is pre-registered**: towns taken (`caps`) on the archipelago,
+   * confirmed only if conquest endings or `townsLost` move with it. Terciled
+   * against `joined` or `held`, whichever lever the arm turned, never taken
+   * whole.
+   *
+   * `SWEEP_FLEET=share` runs the shared target alone, `=wait` the rendezvous
+   * alone, and anything else runs both together -- which is the arm worth
+   * paying for only once each has shown it reaches something, because two
+   * causes in one arm cannot be told apart afterwards.
+   */
+  if (process.env.SWEEP_FLEET) {
+    const which = process.env.SWEEP_FLEET;
+    const wait = Number(process.env.SWEEP_WAIT ?? 4);
+    const name = which === 'share' ? 'one target' : which === 'wait' ? `rendezvous ${wait}` : `fleet ${wait}`;
+    return [
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+      research(name, () => {
+        NEW_GAME.world = 'archipelago';
+        if (which !== 'wait') NAVAL.sharedTarget = true;
+        if (which !== 'share') NAVAL.rendezvous = wait;
+      }),
+    ];
+  }
+
+  /**
    * ### Slice 2, and the arms are the other way round
    *
    * The hostility gate **ships on**: it is a defect rather than a tuning

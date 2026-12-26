@@ -502,6 +502,17 @@ export interface Unit {
   /** AI only: turns a part-loaded carrier has waited at the shore. */
   voyageWait?: number;
   /**
+   * AI only: turns a loaded carrier has held at its landing for the rest of
+   * the fleet. Section 221; absent on every older save.
+   */
+  rendezvousWait?: number;
+  /**
+   * AI only: soldiers aboard when this carrier set out, so one voyage counts
+   * as one departure however many times its route fails and it picks again.
+   * Cleared when the hold empties. Section 221; absent on every older save.
+   */
+  sailedWith?: number;
+  /**
    * The wilds only: the turn a Warband Chieftain may next call somebody. Absent
    * on everything else, and on every save from before section 115.
    */

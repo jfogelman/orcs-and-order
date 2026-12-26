@@ -24146,3 +24146,181 @@ defect fix at all.
 
 Which town the other side's boats sail at is not a rule the player can read or
 act on. Same exemption as 206, 210 and 212.
+
+## 221. The archipelago war, piece two: carriers that arrive together
+
+The last of the three pieces section 118 named, and the other two are spent.
+The destination was built in 220 and measured null across 216 games: the lever
+redirected one voyage in eight and moved no wins, with a flat dose-response.
+The beachhead was built and measured in 114 and was *harmful* -- holding
+troops on the sand halved the towns taken, because they waited for a second
+boatload that mostly never came.
+
+So the remaining idea is the beachhead's, moved one step earlier. Waiting on
+the beach is an army standing still in somebody else's country. Waiting at sea
+is a boat going nowhere, which costs nothing, and it arrives **with** the
+second boatload rather than hoping for it.
+
+### The existence question, which comes before either lever
+
+A fleet rule is worth exactly nothing to a navy that never has two loaded
+carriers at once, and in a hundred and eighteen sections nothing has ever
+asked whether it does. Section 203 shipped a lever that reached one agent in
+twenty; section 210 shipped one that reached and bought nothing; section 220
+shipped one that reached 13% of picks and bought nothing. The reach is now
+part of the build rather than something discovered after the run.
+
+Five counters, all of them read on **every** arm including the control:
+
+| counter | what it answers |
+| --- | --- |
+| `waveWithSibling` | a carrier set out while another loaded one was already going somewhere |
+| `waveSplit` | of those, the two were going to **different towns** |
+| `invasionLandings` / `invasionLanded` | soldiers per landing -- the figure 118's hypothesis rests on |
+| `invasionLandedBeside` | the landing had a loaded boat within two tiles of the same beach |
+| `waveJoined`, `rendezvousWaits` | the dose of each lever |
+
+They arrive in the report as a `fleet` sub-table, read top-down. If
+`withMate` is near zero the honest write-up is that the piece has no reach and
+no arm is worth paying for.
+
+### Slice 1: one target for the wave
+
+`invasionTarget` is a function of where the **ship** is. Two carriers loading
+on the same shore pick separately, so boats a few rows apart can disagree and
+sail at two different towns -- each landing three soldiers somewhere nobody
+else is attacking, which is 118's failure arrived at twice over.
+
+`NAVAL.sharedTarget` makes a carrier adopt a nearby sibling's whole voyage,
+beach included rather than only the town: one tile is what a rendezvous has to
+be able to wait at. It adopts only if `routeTo` finds a way there, because a
+sibling eight tiles off may be the other side of a headland, and never from a
+carrier of settlers, which is going somewhere to build rather than to fight.
+
+`FLEET_RANGE` is 8. **Off by default.**
+
+### Slice 2: holding at the beach
+
+`NAVAL.rendezvous` is the number of turns a loaded carrier holds at its landing
+for a sibling bound for the same one. The wait is bounded; when it runs out the
+boat goes in alone, which is the old game, and `rendezvousGaveUp` counts it.
+
+The subtle part is what "still on its way" means. **One water tile holds one
+boat**, so a second carrier can never stand where the first is -- alongside is
+as close as it will ever get. Two consequences, both of them rules:
+
+- A mate within one tile of the beach counts as **arrived**, or the first boat
+  waits out the whole allowance every single time, for a mate already there.
+- A boat alongside an occupied beach counts as **arrived itself**, provided it
+  can put people ashore on the island it came for. Without that, a fleet
+  converging on one landing has its second boat steer at a tile it can never
+  enter, fail to arrive, and eventually throw its voyage away.
+
+The second of those is a defect the game has had since carriers existed,
+visible only once two boats are sent to one beach -- which, with both levers
+off, has never happened on purpose.
+
+**Off by default** (`rendezvous: 0`).
+
+### Both levers measured neutral off
+
+Fourteen tests; ten of them fail against the old code. `git status fixtures/`
+is clean with the levers off, so the counting block and the reset are proven
+to change no replay.
+
+### No Orcpedia entry
+
+How the other side's boats coordinate is not a rule the player can read or act
+on. Same exemption as 206, 210, 212 and 220.
+
+### The smoke, and the number nobody had measured
+
+Twelve games, 7.2 minutes (a run this short pays all of the warm-up).
+
+| fleet | set | withMate | split | split% | joined | landings | party | beside | held | alone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| archipelago | tuned | 2.7 | 0.7 | 25.0% | 0.0 | 23.0 | **1.67** | 18.8% | 0.0 | 0.0 |
+| archipelago | held-out | 1.7 | 0.7 | 40.0% | 0.0 | 9.7 | **1.62** | 24.1% | 0.0 | 0.0 |
+| fleet 4 | tuned | 4.7 | 0.3 | 7.1% | 0.3 | 25.3 | 1.45 | 42.1% | 9.7 | 1.3 |
+| fleet 4 | held-out | 2.3 | 1.0 | 42.9% | 1.0 | 13.3 | 1.57 | 40.0% | 12.0 | 2.0 |
+
+**A landing party is 1.65 soldiers, not three.** Section 118's hypothesis was
+that an invasion fails because *three* soldiers arrive beside a defended town.
+Over 98 landings on the control arm the figure is 162 soldiers -- one or two a
+landing. Everything built since 118 has been aimed at coordinating boatloads of
+three, and there is no boatload of three to coordinate.
+
+Two candidates, and **this smoke cannot separate them**: carriers timing out
+part-loaded at `invasionWait`, or `unloadAll` finding only one or two free land
+tiles and leaving the rest aboard to land again next turn. The counter that
+would decide is cargo at the moment of arrival against soldiers landed, and
+neither exists. `invasionPicks` cannot stand in for it: a pick is a *decision*,
+and a carrier whose route is blocked discards its voyage and decides again, so
+195 picks against 98 landings says nothing about how full the boats were.
+
+The levers themselves:
+
+- **The rendezvous reaches.** It holds boats for 9.7-12.0 turns a game and
+  roughly doubles the share of landings made in company -- 18.8% and 24.1% on
+  the control, 42.1% and 40.0% with it on. Both seed sets agree.
+- **The shared target has almost nothing to reach.** Two boats were bound for
+  different towns 0.7 times a game on both sets, so `sharedTarget` has a
+  ceiling under one voyage a game before it does anything at all. `joined`
+  bears that out at 0.3 and 1.0.
+
+Caps at three games a set are noise and are not quoted here.
+
+So the order changed: the rendezvous is worth an arm and the shared target is
+not, and both are behind a question about whether a boatload of 1.65 is the
+thing actually worth fixing.
+
+### Measured: why a boatload is 1.65
+
+The counters ran on the same 12 games, `SWEEP_FLEET=share SWEEP_PER_BASE=1`,
+2026-12-25. The control arm came back byte-identical on the figures the first
+smoke had already read -- 82 voyages, 98 landings, 162 soldiers landed, 1.65 a
+landing -- which is the check that the instrument did not change the game.
+
+Pooled over the control arm's six games:
+
+| counter | total | per |
+| --- | --- | --- |
+| voyages set | 82 | - |
+| soldiers aboard at departure | 204 | **2.49** of three seats |
+| sailed on the clock, not full | 30 | **37%** of voyages |
+| landings | 98 | **1.20** a voyage |
+| soldiers landed | 162 | **1.65** a landing |
+| free tiles at the beach | 195 | **1.99** a landing |
+| left aboard for want of a tile | 45 | **0.46** a landing |
+
+Both candidates are real, and neither is the whole of it. Three seats become
+1.65 soldiers in three roughly equal steps:
+
+1. **3.00 to 2.49** -- the boat sails part-loaded. Thirty-seven per cent of
+   voyages set out on the eight-turn clock rather than full. (The two fixtures
+   had already hinted at this for free: the `sailedWith` values they picked up
+   are 2, 3, 2, 3, mean 2.5.)
+2. **2.49 to 1.98 ashore a voyage** -- a fifth of the soldiers who boarded
+   never reach land inside the measured game. One game in six here ran to the
+   turn limit, so some of that is truncation rather than a real loss.
+3. **1.98 to 1.65 a landing** -- what does land arrives in instalments, 1.20
+   landings to a voyage.
+
+The step underneath all three is the last row of the table. **A three-seat
+carrier is arriving at a two-tile beach.** 1.99 free tiles against 2.49
+soldiers aboard means even a boat that sailed full could not put everyone
+ashore in one turn, so 0.46 stay aboard each landing and the voyage needs a
+second one. That reverses the order the two candidates were listed in: the
+part-loading is real but second, and `invasionWait` is not the lever to reach
+for first.
+
+`berths` counts every tile `landingTiles` will unload onto, without asking
+which landmass it belongs to, so 1.99 is an **upper** bound on useful berths.
+The constraint is at least this tight and may be tighter.
+
+What this does to the two levers of this section: a rendezvous that brings a
+second carrier alongside puts two boats on the same two-tile beach. It is now
+the obvious thing to measure and the obvious thing to be suspicious of, and
+`invasionBerths` and `invasionStuck` are the columns that would catch it
+backfiring. Nothing here argues for `sharedTarget`, whose ceiling is still
+under one voyage a game.
