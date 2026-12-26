@@ -24414,3 +24414,77 @@ Nothing here is visible to a player. Both levers are off, the counters are
 sweep-only, and with the floor off the chooser returns exactly the tile it
 returned before. Bombardment remains the piece of this arc that is a real rule
 and ships with its entry.
+
+### The smoke: the gap is real, and the floor takes most of it
+
+`SWEEP_BEACH=3 SWEEP_PER_BASE=1`, 12 games, 5.7 min, 2026-12-25. The floor-3
+arm was run alongside the existence read rather than after it: the read comes
+off the control arm either way, so the arm cost nothing extra.
+
+| beach | set | picks | chosen | best | gap |
+| --- | --- | --- | --- | --- | --- |
+| control | tuned | 19.3 | 1.83 | 3.00 | **1.17** |
+| control | held-out | 8.0 | 1.67 | 2.75 | **1.08** |
+| room 3 | tuned | 22.0 | **2.58** | 3.23 | 0.65 |
+| room 3 | held-out | 12.0 | **2.64** | 3.08 | 0.44 |
+
+**The hypothesis was right.** The beach the game picks offers 1.67-1.83 free
+tiles; something within six tiles offers about three. Both seed sets agree.
+
+That `best` sits so close to exactly 3.00 is the shape of the thing: a water
+tile against a *straight* shore touches exactly three land tiles, and the
+nearest beach to a coastal town is a corner or a cove precisely because the
+town's own tile is one of its neighbours. The landing is cramped by the target,
+and an open shore is nearly always a few tiles away.
+
+And the consequences move together, on both sets:
+
+| | control | room 3 |
+| --- | --- | --- |
+| berths a landing | 1.96 / 2.07 | **2.35 / 2.25** |
+| stuck aboard | 0.51 / 0.34 | **0.35 / 0.22** |
+| party | 1.67 / 1.62 | **1.97 / 1.94** |
+| trips a voyage | 1.19 / 1.21 | 1.18 / **1.00** |
+
+A landing party up about 18-20%, by the chain the design predicted: roomier
+beach, more berths, fewer left aboard, bigger party.
+
+#### Paired per game, which is what makes it believable
+
+| seed | chosen/pick | party |
+| --- | --- | --- |
+| 2000011 | 1.54 -> 2.45 | 1.45 -> 1.75 |
+| 7654321 | 1.38 -> 2.42 | 1.36 -> 1.64 |
+| 9000017 | 1.67 -> 2.60 | 1.56 -> 2.00 |
+| 8000011 | 1.90 -> 2.86 | 2.00 -> 2.27 |
+| 1 | 2.27 -> 2.66 | 2.12 -> 2.29 |
+| 1000003 | 3.00 -> 3.00 | 2.20 -> 2.20 |
+
+Five of six improved and **none got worse**. The two that moved least are the
+two with least to gain: seed 1 had the smallest dose and the smallest effect,
+and seed 1000003 is a byte-identical replay because its nearest beach already
+offered three tiles, so the floor was met before it was consulted and the lever
+correctly did nothing. A dose-response across paired games, not a swing.
+
+#### What is not claimed
+
+Three games a set. **Wins and captures are not quoted and were not read**, and
+the chain is measured only as far as `party`. Whether a bigger landing party
+takes more towns is the question section 114 got wrong in the other direction
+-- holding the beach for reinforcements *halved* the towns taken -- so it needs
+the real run before anything ships on.
+
+The arm's residual gap of 0.65/0.44 is **by design and not a shortfall**: the
+floor is capped at the soldiers aboard, so a four-tile beach is never chased
+for a three-man load. Seed 1000003's `best` of 4.25 against a `chosen` of 3.00
+is that cap working.
+
+`chosen` at 1.83/1.67 also cross-checks 221's `berths` at 1.99/2.07 from the
+other end of the voyage -- lower, as it must be, since this one asks which
+landmass the tile is on. The two instruments agree.
+
+#### What to run
+
+Slice 1 at `SWEEP_BEACH=3` on the full 216, which is the arm this smoke
+recommends. `beachWindow` is not worth an arm: the window is plainly not the
+binding limit when a three-tile beach is already inside it.
