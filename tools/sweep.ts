@@ -616,6 +616,7 @@ export interface Outcome {
   shellRestocks: number;
   shellAimWant: number;
   shellAimTry: number;
+  shellAimFar: number;
   shellAimShot: number;
   shellAimHit: number;
   shellDryTry: number;
@@ -787,6 +788,7 @@ const spyCounts = () => ({
   shellRestocks: NAVAL_TRACE.shellRestocks,
   shellAimWant: NAVAL_TRACE.shellAimWant,
   shellAimTry: NAVAL_TRACE.shellAimTry,
+  shellAimFar: NAVAL_TRACE.shellAimFar,
   shellAimShot: NAVAL_TRACE.shellAimShot,
   shellAimHit: NAVAL_TRACE.shellAimHit,
   shellDryTry: NAVAL_TRACE.shellDryTry,
@@ -1393,6 +1395,7 @@ export interface Summary {
   shellRestocks: number;
   shellAimWant: number;
   shellAimTry: number;
+  shellAimFar: number;
   shellAimShot: number;
   shellAimHit: number;
   shellDryTry: number;
@@ -1592,6 +1595,7 @@ export function summarise(results: ArmResult[]): Summary[] {
     shellRestocks: mean(r.outcomes.map((o) => o.shellRestocks)),
     shellAimWant: mean(r.outcomes.map((o) => o.shellAimWant)),
     shellAimTry: mean(r.outcomes.map((o) => o.shellAimTry)),
+    shellAimFar: mean(r.outcomes.map((o) => o.shellAimFar)),
     shellAimShot: mean(r.outcomes.map((o) => o.shellAimShot)),
     shellAimHit: mean(r.outcomes.map((o) => o.shellAimHit)),
     shellDryTry: mean(r.outcomes.map((o) => o.shellDryTry)),
@@ -1910,6 +1914,7 @@ export function report(results: ArmResult[]): string {
   //
   //   want   -- a landing to aim at, and shot in the magazine to do it with
   //   try    -- of those, the turns that got past ramming, shooting, hunting
+  //   tooFar -- of those, the ones refused: no firing tile inside the budget
   //   aimed  -- of those, the turns the ring search found somewhere to go
   //   fired  -- of those, the ones with a move left to shoot on arrival
   //   onTgt  -- of those, the ones that hit the garrison aimed at
@@ -1919,8 +1924,8 @@ export function report(results: ArmResult[]): string {
   // `dry` is the same read for the restock branch.
   const aimHead =
     `${'aim'.padEnd(18)}${'set'.padEnd(10)}${pad('want', 9)}${pad('try', 9)}` +
-    `${pad('aimed', 9)}${pad('fired', 9)}${pad('onTgt', 9)}${pad('dry', 9)}` +
-    `${pad('goHome', 9)}`;
+    `${pad('tooFar', 9)}${pad('aimed', 9)}${pad('fired', 9)}${pad('onTgt', 9)}` +
+    `${pad('dry', 9)}${pad('goHome', 9)}`;
   const aimBody = rows
     .filter((r) => r.shellTurns > 0)
     .map(
@@ -1929,6 +1934,7 @@ export function report(results: ArmResult[]): string {
         r.set.padEnd(10) +
         pad(r.shellAimWant.toFixed(1), 9) +
         pad(r.shellAimTry.toFixed(1), 9) +
+        pad(r.shellAimFar.toFixed(1), 9) +
         pad(r.shellAimed.toFixed(1), 9) +
         pad(r.shellAimShot.toFixed(1), 9) +
         pad(r.shellAimHit.toFixed(1), 9) +
@@ -2129,6 +2135,7 @@ export function rawRows(results: ArmResult[]): string {
     ['shellRestocks', (o) => o.shellRestocks],
     ['shellAimWant', (o) => o.shellAimWant],
     ['shellAimTry', (o) => o.shellAimTry],
+    ['shellAimFar', (o) => o.shellAimFar],
     ['shellAimShot', (o) => o.shellAimShot],
     ['shellAimHit', (o) => o.shellAimHit],
     ['shellDryTry', (o) => o.shellDryTry],

@@ -109,6 +109,7 @@ beforeEach(() => {
     'shellRestocks',
     'shellAimWant',
     'shellAimTry',
+    'shellAimFar',
     'shellAimShot',
     'shellAimHit',
     'shellDryTry',
@@ -372,24 +373,64 @@ describe('the funnel, which says where an aiming turn went', () => {
     expect(NAVAL_TRACE.shellAimHit, 'and spent it on the garrison it sailed for').toBe(1);
   });
 
-  it('counts an aiming turn that arrived with no move left to fire', () => {
-    // The third explanation the first smoke could not see, and the reason
-    // `fired` is a column of its own: a ranged strike needs a move, so a
-    // warship that spends its whole turn sailing into position arrives and
-    // does nothing. Here the firing ring is further off than one turn.
+  it('will not set off on a crossing it cannot finish', () => {
+    // The second smoke's fix. A ranged strike needs a move and sailing spends
+    // them, so a warship whose firing ring is a whole turn away or more used
+    // to arrive -- or not arrive -- with nothing left to fire with, 86% and
+    // 78% of the time. It stays with the convoy instead and is counted.
     NAVAL.bombard = 1;
     NAVAL.bombardAim = 1;
     const town = board();
     garrison(town);
     convoyTo(4, 6, town);
     const ship = warship(2, 10);
+    const was: [number, number] = [ship.x, ship.y];
 
     actShip(state, ship, helpers);
 
-    expect(NAVAL_TRACE.shellAimed, 'it set off').toBe(1);
-    expect(distance(ship.x, ship.y, town.x, town.y)).toBeGreaterThan(2);
-    expect(NAVAL_TRACE.shellAimShot, 'and got nowhere near enough to shoot').toBe(0);
-    expect(NAVAL_TRACE.shellAimHit).toBe(0);
+    expect(NAVAL_TRACE.shellAimed, 'it did not set off').toBe(0);
+    expect(NAVAL_TRACE.shellAimFar, 'and said why').toBe(1);
+    expect(NAVAL_TRACE.shellAimShot).toBe(0);
+    // The turn is not wasted: it falls through to escorting the carrier,
+    // which is where the shots that do land on target come from.
+    expect([ship.x, ship.y], 'it went to the convoy instead').not.toEqual(was);
+  });
+
+  // The boundary, and the whole content of the rule. A warboat moves 3; the
+  // ring is the tiles at exactly 2 from the town, so x = 7 on this board. From
+  // x = 4 that is three steps and the ship would arrive spent; from x = 5 it
+  // is two, and it arrives with a move to fire with. One board each, because a
+  // warship that has already acted has moved and is in the way.
+
+  it('refuses a ring exactly a full turn away', () => {
+    NAVAL.bombard = 1;
+    NAVAL.bombardAim = 1;
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    expect(unitType('warboat').move).toBe(3);
+    const ship = warship(4, 4);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellAimFar, 'three steps, and nothing left to fire').toBe(1);
+    expect(NAVAL_TRACE.shellAimed).toBe(0);
+    expect(ship.x, 'it stayed off the ring').toBeLessThan(7);
+  });
+
+  it('takes a ring one step closer than that, and fires on arrival', () => {
+    NAVAL.bombard = 1;
+    NAVAL.bombardAim = 1;
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    const ship = warship(5, 6);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellAimed, 'two steps, so it went').toBe(1);
+    expect(distance(ship.x, ship.y, town.x, town.y)).toBe(2);
+    expect(NAVAL_TRACE.shellAimShot, 'and had a move in hand on arrival').toBe(1);
   });
 
   it('counts a dry turn that reached the restock branch, and one that did not', () => {

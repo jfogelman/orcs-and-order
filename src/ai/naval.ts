@@ -8,7 +8,7 @@ import { hostile } from '../sim/diplomacy';
 import { cityAt, playerCities, unitAt } from '../sim/gamestate';
 import { abilityTargets, ammoLeft, unitReach, useAbility } from '../sim/abilities';
 import { resupply, resupplyBlocked } from '../sim/combat';
-import { moveToward, routeTo, tryStep } from '../sim/movement';
+import { moveToward, reachableTiles, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, landingTiles, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
 import { HARD_TARGET, townHardness } from './hardness';
@@ -192,6 +192,15 @@ export const NAVAL_TRACE = {
    * through the water to one.
    */
   shellAimTry: 0,
+  /**
+   * Aim attempts refused because no firing tile was inside this turn's budget
+   * with a move left over to fire with.
+   *
+   * The price of the move-reserve rule, and the column that says whether it
+   * bought anything: against `aimed` it is how often a warship now escorts
+   * instead of setting off on a crossing it cannot finish.
+   */
+  shellAimFar: 0,
   /** Aim attempts that ended in a shot on arrival. */
   shellAimShot: 0,
   /** Of those, the ones that hit what the aim was for. */
@@ -1137,15 +1146,35 @@ function shell(state: GameState, ship: Unit, shot: Shot): boolean {
  * The nearest water tile at exactly reach of it. Deliberately a search over
  * the ring rather than a step toward the town: a warship that simply closes
  * ends up **alongside**, where the one thing it cannot do is shell anything.
+ *
+ * **It only goes somewhere it can arrive with a move still in hand.** The
+ * second smoke's finding, and the reason it took an instrument to see: a
+ * ranged strike needs a move, this function spends moves sailing, and a
+ * warboat moves three against a firing ring usually further off than that. So
+ * 86% and 78% of the turns spent lining up ended with the ship at sea and
+ * nothing fired, and across six games not one of them softened a garrison
+ * before a landing -- by the time it arrived the carrier had landed and the
+ * voyage was cleared.
+ *
+ * Refusing to set off is therefore the better move, not a smaller one. The
+ * turn falls through to escorting the carrier, which keeps the warship beside
+ * the boat, which is where every on-target shot in that smoke actually came
+ * from: the branch above this one, taking a shot the escort position had
+ * already given it.
+ *
+ * One BFS rather than a pathfind per candidate. `reachableTiles` maps a tile
+ * to the points spent getting there, so "with a move in hand" is a comparison
+ * against `moves - 1`, and the ship's own tile is free.
  */
 function takeAimAtSea(state: GameState, ship: Unit, aims: Array<[number, number]>): boolean {
   if (aims.length === 0 || ammoLeft(ship) <= 0) return false;
   const near = unitType(ship.type).range;
   const far = unitReach(ship);
   if (far <= 1) return false;
+  const spare = reachableTiles(state, ship);
 
   let best: [number, number] | null = null;
-  let bestAway = Infinity;
+  let bestCost = Infinity;
   for (const [tx, ty] of aims) {
     for (let y = Math.max(0, ty - far); y <= Math.min(state.height - 1, ty + far); y++) {
       for (let x = Math.max(0, tx - far); x <= Math.min(state.width - 1, tx + far); x++) {
@@ -1154,17 +1183,25 @@ function takeAimAtSea(state: GameState, ship: Unit, aims: Array<[number, number]
         if (!isWater(state, x, y)) continue;
         const here = x === ship.x && y === ship.y;
         if (!here && unitAt(state, x, y)) continue;
-        const away = distance(ship.x, ship.y, x, y);
-        if (away >= bestAway) continue;
+        // Standing on it costs nothing; anywhere else has to be inside the
+        // budget with one point left over to fire with.
+        const cost = here ? 0 : spare.get(idx(x, y, state.width));
+        if (cost === undefined || cost > ship.moves - 1) continue;
+        if (cost >= bestCost) continue;
         best = [x, y];
-        bestAway = away;
+        bestCost = cost;
       }
     }
   }
+  // Nothing in reach of this turn's budget. Counted, because the share of
+  // aiming turns lost this way is the price of the rule and has to be read.
+  if (!best) {
+    NAVAL_TRACE.shellAimFar++;
+    return false;
+  }
   // Already standing on the best firing position and still here means there
   // was nothing to shoot from it -- the garrison moved, or the fog closed.
-  if (!best || bestAway === 0) return false;
-  if (routeTo(state, ship, best[0], best[1]) === null) return false;
+  if (bestCost === 0) return false;
   moveToward(state, ship, best[0], best[1]);
   NAVAL_TRACE.shellAimed++;
   return true;
