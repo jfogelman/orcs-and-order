@@ -25085,3 +25085,237 @@ AI.
 for wins -- all three smokes carried both levers, at three games a cell. The
 mechanism is measured and the consequence is not. A 216-game run of the
 inverted pair is the next thing, if Jeremy wants it.
+
+## 224. The carrier that waits for its escort
+
+Section 223 shipped warships that shell the shore and three smokes agreed on
+what they never did with it: section 118's actual sentence, *soften a town's
+garrison the turn before a landing*. The post-mortem blamed the warship's move
+economy -- a warboat moves 3, a ranged strike needs a move, the firing ring is
+usually further off than that. That was half of it.
+
+**The other half is that a carrier arrives at its beach and unloads in the same
+turn.** There has never been a turn in which the landing site was both known
+and standing still. The warship was being asked to intercept a target that was
+always one turn from gone, and the third smoke's finding -- that the positions
+you can reach a firing ring from with a move to spare are mostly positions you
+are already shooting from -- is only decisive while the clock is running out.
+
+### The rule
+
+A loaded carrier at its landing holds, instead of unloading, while **both** of
+these are true:
+
+- there is a garrison in the target town that we can **see**, and
+- a warship of ours is within escort range with shot still in it.
+
+Bounded by `escortHold`, and when the clock runs out the boat goes in anyway.
+A landing is delayed, never cancelled -- exactly as section 221's rendezvous
+hold is bounded. If the garrison dies or moves before the clock runs out, the
+boat lands that turn: the reason to wait is gone.
+
+Settlers never hold. They are going to empty ground.
+
+Both conditions are read and counted **on every arm**, before the lever. That
+is the existence question this section lives or dies by: does a landing ever
+arrive at a defended town with its own warship near enough to help? A control
+near zero would mean an empire's warship is simply never near its own boat, and
+no length of wait could change it.
+
+### Jeremy's three rulings
+
+- **The trigger is a warship in range with shot in it**, not merely a defended
+  town. A boat that waits for an escort it has not got has handed the garrison
+  two free turns and bought the landing nothing.
+- **The aim branch comes back, for a held landing only.** Section 223 removed
+  it two commits ago; this is not a reversal of that. It died chasing a voyage
+  that was over before it arrived, and a boat that is holding is standing
+  still for `escortHold` turns -- the one condition the structural objection
+  needs and never had. Behind its own lever, `escortAim`.
+- **Two turns, as a lever.** Enough for a warship three or four tiles out to
+  reach the ring and fire.
+
+**And the move-reserve rule is deliberately *not* applied to the restored
+branch.** That rule was the third smoke's fix and it refused every crossing,
+correctly, while arriving spent meant arriving late. Against a boat that is
+holding, arriving spent on one turn and firing on the next is not a failure, it
+is the plan: the shot-already-in-hand branch takes it as soon as the ship is in
+position.
+
+### Levers, columns, arms
+
+`NAVAL.escortHold` (turns, 0) and `NAVAL.escortAim` (0/1, means nothing with
+the hold off). Both off in `control.ts`, so the shipped game is unchanged and
+there is no fixture drift.
+
+Eight columns in a new `hold` block: `chances`, `held`, `turns`, `soft`,
+`clear`, `gaveUp`, `aimed`, `hit`. **`soft` against `held` is the question** --
+a run where boats wait and no garrison is ever touched is worse than not
+waiting at all, and the table has to say so at a glance.
+
+`SWEEP_HOLD=2` holds two turns; `SWEEP_HOLD=2a` also turns the aim branch on.
+
+### Tests, and what is not measured
+
+Sixteen in `tests/carrierHold.test.ts`, eight of which fail against the old
+code, plus four on the report table. No fixture drift, build clean.
+
+**Nothing here is measured.** Both levers are off, the mechanism has never been
+run, and the existence read -- `chances` on the control -- is the first thing
+to look at, before any number in this section is defended.
+
+### The smoke: the hold works, the aim branch still does not, and the escort is usually absent
+
+12 games, 5.1 min, `SWEEP_HOLD=2a SWEEP_PER_BASE=1`.
+
+| hold | set | chances | held | turns | soft | clear | gaveUp | aimed | hit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | **8.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | **1.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| hold 2, aimed | tuned | 5.7 | 5.7 | 8.7 | **3.0** | 2.7 | 2.0 | 1.7 | 0.0 |
+| hold 2, aimed | held-out | 2.3 | 2.3 | 4.3 | **0.7** | 0.7 | 1.0 | 1.0 | 0.3 |
+
+**The existence read is thin, and that is the binding constraint.** 8.7 and
+**1.7** chances a game against 37.3 and 22.7 landings -- so roughly **23% and
+7%** of landings arrive at a defended town with a warship of ours in range and
+loaded. The rule cannot apply to the other three-quarters, and on the held-out
+base it barely applies at all. Whatever else this section does, it is a rule
+about a minority of landings, and the reason is that the escort is simply not
+there.
+
+**Every chance became a hold.** `held` equals `chances` exactly on both bases --
+no starvation, unlike section 223's aim branch, which was eaten by the branches
+above it. When the situation arises the boat waits, every time.
+
+**And about half the holds ended with the garrison dead or hurt**: 3.0 of 5.7
+on the tuned base, 0.7 of 2.3 on the held-out one, with `clear` saying most of
+those ended with it **gone** rather than merely hit. That is the first time in
+this arc that a mechanism has delivered the thing it was built for.
+
+**But `soft` cannot tell shelling from a garrison that walked away**, and this
+is a defect in my own counter, not a finding. It fires on "no garrison there
+now, or hurt", which a unit stepping out of the town satisfies for free. The
+corroboration is partial: on-target shots went 1.7 -> **3.7** on the tuned base,
+which is the right size to explain `soft` of 3.0, and **1.7 -> 1.7, flat** on
+the held-out base, where `soft` of 0.7 is therefore unexplained. One base's
+result is consistent with the mechanism and the other's is not attributable at
+all.
+
+**The restored aim branch is still not working, and my reason for restoring it
+is not supported.** `aimed` 1.7 and 1.0 a game, `hit` **0.0 and 0.3**. The
+argument was that a stationary target removes the structural objection, and it
+does -- but the branch is squeezed by the same thing as before: a warship
+inside escort range usually *already* has a shot, so the branch above it fires
+and returns first, and there are only five or six two-turn windows a game to
+compete for. The hold's effect, such as it is, arrives through the
+shot-already-in-hand branch. The aim branch should come out again.
+
+#### Next, cheapest first
+
+- **Fix `soft` so it is attributable.** Record the garrison's hp when the hold
+  starts and compare at landing, or count only holds in which a shell actually
+  landed on that tile. Without that, the one positive column in this section
+  is not evidence. This is section 196's lesson -- a share of the wrong
+  denominator -- arriving as a share of the wrong numerator.
+- **Drop `escortAim` again.** Two sections have now measured it dead for two
+  different reasons, and the second reason survives making the target stand
+  still.
+- **Then, and only then, decide about 216 games.** The existence read says the
+  ceiling on this rule is a quarter of landings on one base and a fifteenth on
+  the other, which is worth knowing before paying for it.
+
+Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
+22.3/18.0, fights 467/509 -> 499/513, party 1.56/1.54 -> 1.81/1.50, roads
+90/74 -> 113/74. `invasionPicks` 26.0 -> 49.0 on the tuned base is a near
+doubling and wants an explanation if this goes further: a delayed landing may
+be re-planning its voyage. **Conquest endings are 0 in all four arms**, as they
+have been in all sixteen archipelago arms measured since section 220.
+
+### Fixed: `shelled` replaces `soft`, and `escortAim` comes out
+
+Two changes, both off the smoke, neither of them a number.
+
+**`soft` was my own bad counter and it is gone.** It fired on "nobody standing
+in the town now, or hurt", which a garrison stepping out satisfies for free. It
+read 3.0 of 5.7 holds on the tuned base while the on-target shots that would
+have had to cause it were **flat** on the held-out base, which is how it was
+caught. Its replacement, `holdShelled`, is incremented from `shell` itself: a
+shot of ours, on that tile, while that boat waited, marked on the carrier as
+`holdHits` and read when the hold ends. Nothing else can set it.
+
+The table now prints `shelled` and `cleared` side by side, and `cleared` is
+deliberately *not* called softened -- a garrison can leave, and the pair says
+how much of the clearing we can actually claim. `shells` counts the strikes
+themselves, so a hold that took three is not read as three holds.
+
+This is section 196's lesson arriving from the other end: that one was a share
+of the wrong denominator, this was a share of the wrong numerator.
+
+**`escortAim` comes out**, with `aimForHeldLanding` and its two counters. It
+has now measured dead twice for two different reasons, and the second survived
+making the target stand still: a warship inside escort range usually already
+has a shot, so the branch above it fires and returns first, and there are only
+five or six two-turn windows a game to compete for. `aimed` 1.7 and 1.0 a game,
+`hit` 0.0 and 0.3.
+
+One lever left, `escortHold`, and `SWEEP_HOLD=2` is now the only form.
+Fourteen tests in `carrierHold`, five of the new ones failing against the
+previous code; no fixture drift, build clean.
+
+### The re-smoke: honest now, and a third the size
+
+12 games, 5.5 min, `SWEEP_HOLD=2`. The control rows are byte for byte the
+earlier run's, which is the check that taking a lever out moved nothing else.
+
+| hold | set | chances | held | turns | shells | shelled | cleared | gaveUp |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | **8.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | **1.7** | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| hold 2 | tuned | 3.7 | 3.7 | 5.7 | 1.7 | **1.0** | 1.7 | 1.0 |
+| hold 2 | held-out | 1.0 | 1.0 | 2.0 | 1.0 | **0.7** | 0.3 | 0.3 |
+
+**The old column was overstating the tuned base threefold.** `soft` said 3.0 of
+5.7 holds; `shelled` says **1.0**. The difference is `cleared` at 1.7 -- towns
+that emptied without a shell of ours landing on them, which the first counter
+read as the wait working. That is the whole reason it was replaced, and the
+size of the correction is the argument for having replaced it.
+
+**The chain, end to end, and it loses an order of magnitude at each link:**
+
+- **23% and 7%** of landings arrive at a defended town with a loaded warship of
+  ours in range -- 8.7 and 1.7 chances against 37.3 and 22.7 landings.
+- Of the holds that follow, **27% and 70%** see a shell of ours land: 1.0 of
+  3.7, 0.7 of 1.0. Even with the boat standing still and an armed warship
+  inside escort range, two thirds of the time on the tuned base nothing
+  arrives -- because the warship has to be at *exactly* reach of the town, and
+  with the aim branch gone it is there only by luck. That is section 223's
+  squeeze, now measured all the way through.
+- So the rule delivers section 118's sentence on about **3% of landings** on
+  both bases: 1.0 of 32.0 and 0.7 of 20.7.
+
+And a quarter of holds pay for nothing: `gaveUp` 1.0 of 3.7, two turns of
+tempo handed to the defender with no shell to show for it.
+
+#### Recommendation: leave both levers off and stop here
+
+The mechanism is real, it is honestly measured, and it is **3% of landings**.
+That is not a thing to pay 216 games to price, and it is not a thing to ship on
+either: the hold costs tempo on every landing it touches and buys something on
+roughly one in four of them.
+
+What would raise the reach is a warship that reliably *gets* to a firing
+position, and that is the thing two sections have now failed to build -- once
+against a moving voyage, once against a stationary one. The remaining idea is a
+standing station held across turns rather than recomputed, and nothing measured
+so far says it would clear 3%.
+
+**The archipelago arc's record, stated plainly.** Sections 220, 221, 222, 223
+and 224 each built a mechanism that provably reaches and none that moved wins.
+Conquest endings are 0 in all four arms here, as in all twenty archipelago arms
+measured since 220. The arc's own premise -- that the AI cannot invade across
+water -- is now better described as: *it can, and winning is not how this game
+is won.* That is a finding about the endings, not about the navy, and the next
+honest question is about `ALT_VICTORY` rather than about boats.
+
+Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
+21.3/18.0, fights 467/509 -> 535/508, party 1.56/1.54 -> 1.86/1.63.

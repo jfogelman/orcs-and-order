@@ -1494,6 +1494,38 @@ const buildArms = (): Arm[] => {
    * not, so the arm with shelling off still says whether one is ever within
    * two tiles of anything worth hitting.
    */
+  /**
+   * Section 224: a carrier that holds at the beach while its escort shells.
+   *
+   * `SWEEP_HOLD=2` holds for two turns; the number is the lever.
+   *
+   * There was a `2a` form that also let a warship **move** to a firing
+   * position for a held landing -- section 223's aim branch, back for the one
+   * case its post-mortem did not cover. It failed a second time: `aimed` 1.7
+   * and 1.0 a game, `hit` 0.0 and 0.3. A stationary target removes the
+   * structural objection and the branch is still squeezed, because a warship
+   * inside escort range usually already has a shot and the branch above it
+   * returns first. Gone with its lever.
+   *
+   * The existence read comes free off the control: `chances` in the `hold`
+   * table counts landings that arrived at a defended town with a warship of
+   * ours in range and shot in it, whether or not anybody waited. If that is
+   * near zero the warship is never near its own boat and no length of wait can
+   * change it.
+   */
+  if (process.env.SWEEP_HOLD) {
+    const turns = Number(process.env.SWEEP_HOLD) || 2;
+    return [
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+      research(`hold ${turns}`, () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.escortHold = turns;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_SHELL) {
     return [
       research('no shelling', () => {

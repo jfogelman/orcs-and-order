@@ -101,6 +101,13 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     shellDry: 0,
     shellRestocks: 0,
     shellDryTry: 0,
+    holdChances: 0,
+    holdStarts: 0,
+    holdTurns: 0,
+    holdGaveUp: 0,
+    holdShells: 0,
+    holdShelled: 0,
+    holdCleared: 0,
     agents: flat(1),
     agentsLost: flat(0),
     spyFindTurns: 200,
@@ -716,3 +723,83 @@ describe('the shell table, section 223', () => {
   });
 });
 
+describe('the hold table, section 224', () => {
+  /** A game with four chances to wait, three taken, two of them worth it. */
+  const waiting = (over: Partial<Outcome>): Outcome =>
+    outcome({
+      sides: ['orc', 'human'],
+      holdChances: 4,
+      holdStarts: 3,
+      holdTurns: 5,
+      holdShells: 4,
+      holdShelled: 2,
+      holdCleared: 1,
+      holdGaveUp: 1,
+      ...over,
+    });
+
+  function holdBlock(text: string): string[] | null {
+    const block = text.split('\n\n').find((b) => b.startsWith('hold'));
+    return block ? block.split('\n').filter((l) => l.trim() !== '' && !/^-+$/.test(l)) : null;
+  }
+
+  it('prints nothing at all for a run where no landing ever had the chance', () => {
+    const text = report([arm('a', [outcome({ sides: ['orc', 'human'] })])]);
+    expect(holdBlock(text)).toBeNull();
+  });
+
+  it('prints on the control, where the chance arose and nobody waited', () => {
+    // The existence read. A control row of chances with no held turns is the
+    // whole reason the column is counted on every arm.
+    const text = report([
+      arm('a', [
+        waiting({
+          holdStarts: 0,
+          holdTurns: 0,
+          holdShells: 0,
+          holdShelled: 0,
+          holdCleared: 0,
+          holdGaveUp: 0,
+        }),
+      ]),
+    ]);
+    const row = holdBlock(text)![1].trim().split(/\s+/);
+    expect(row[2], 'the situation arose four times').toBe('4.0');
+    expect(row[3], 'and nobody waited').toBe('0.0');
+  });
+
+  it('gives every counter a column, and lines the row up under it', () => {
+    const text = report([arm('a', [waiting({})])]);
+    const [head, row] = holdBlock(text)!;
+    expect(head.trim().split(/\s+/)).toEqual([
+      'hold', 'set', 'chances', 'held', 'turns', 'shells', 'shelled', 'cleared', 'gaveUp',
+    ]);
+    expect(row.trim().split(/\s+/)).toHaveLength(head.trim().split(/\s+/).length);
+  });
+
+  it('separates a wait that bought something from one that bought two free turns', () => {
+    // `shelled` against `held` is the question the table exists to answer. A
+    // run where boats wait and no shell ever lands is worse than not waiting,
+    // and has to be readable as such at a glance.
+    const text = report([
+      arm('a', [waiting({ holdStarts: 9, holdShells: 0, holdShelled: 0, holdGaveUp: 9 })]),
+    ]);
+    const row = holdBlock(text)![1].trim().split(/\s+/);
+    expect(row[3], 'nine landings waited').toBe('9.0');
+    expect(row[6], 'and not one shell landed on any of them').toBe('0.0');
+    expect(row[8], 'every one of them ran the clock out').toBe('9.0');
+  });
+
+  it('keeps what was shelled apart from what merely emptied', () => {
+    // The defect this replaced: a column that read "nobody standing there now"
+    // as the wait having worked, which a garrison stepping out of the town
+    // satisfies for free. The pair side by side says how much of the clearing
+    // we can actually claim.
+    const text = report([
+      arm('a', [waiting({ holdStarts: 8, holdShells: 1, holdShelled: 1, holdCleared: 7 })]),
+    ]);
+    const row = holdBlock(text)![1].trim().split(/\s+/);
+    expect(row[6], 'one hold had a shell land on it').toBe('1.0');
+    expect(row[7], 'and seven ended with the town empty regardless').toBe('7.0');
+  });
+});
