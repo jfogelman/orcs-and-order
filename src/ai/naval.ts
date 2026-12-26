@@ -5,7 +5,7 @@ import type { City, GameState, ProductionItem, TerrainId, Unit } from '../model/
 import type { UnitTypeDef } from '../model/units';
 import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { hostile } from '../sim/diplomacy';
-import { playerCities } from '../sim/gamestate';
+import { cityAt, playerCities, unitAt } from '../sim/gamestate';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, landingTiles, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
@@ -105,6 +105,35 @@ export const NAVAL_TRACE = {
   invasionBerths: 0,
   /** Passengers still aboard after unloading, because there was nowhere to go. */
   invasionStuck: 0,
+
+  /**
+   * Section 222, the existence read: **is there a roomier beach to pick?**
+   *
+   * 221 measured a landing party of 1.65 and found the binding step at the
+   * shore -- 1.99 free tiles against 2.49 soldiers aboard. The beach is chosen
+   * at `coastOf`, which sorts the island's whole coast by distance to the town
+   * and looks no further; nothing asks how many free tiles a candidate
+   * touches. So a boat can be sent to a tile wedged in a cove while a tile two
+   * steps along an open shore would take the whole boatload.
+   *
+   * That is a *hypothesis about the map*, and it is cheap to be wrong about.
+   * These three say whether a better beach was ever on offer before any lever
+   * is built to reach for it. If chosen and best come back equal, the coast
+   * near a town is uniformly cramped, there is nothing to choose between, and
+   * this section ends here.
+   */
+  beachPicks: 0,
+  /** Free tiles at the beach actually sailed for, summed over picks. */
+  beachRoomChosen: 0,
+  /**
+   * The best room among the candidates in the window, summed over picks.
+   *
+   * An **upper bound**: unlike the chosen tile this is not tested for a sea
+   * route, because testing all six would cost five extra pathfinds a decision
+   * on every arm to answer a question that may well be "no". A lever that
+   * acted on this would have to pay that, and only when it is on.
+   */
+  beachRoomBest: 0,
 };
 
 /**
@@ -220,6 +249,33 @@ export const NAVAL = {
    * `waveWithSibling` is counted to find out.
    */
   rendezvous: 0,
+  /**
+   * Section 222: free land tiles an invasion beach must offer before it is
+   * preferred over a nearer one. **0 is off**, and off is how the game has
+   * always chosen: nearest the town wins, however cramped it is.
+   *
+   * The floor is capped at the soldiers actually aboard, so 3 reads as "room
+   * for the whole boatload" and never rejects a beach a two-man load would
+   * have filled anyway. If no candidate in the window clears the floor the
+   * nearest is taken regardless, so the worst this can do is what happens now.
+   *
+   * It is a floor and not a score on purpose. A beach scored on room against
+   * distance will happily land the wave a long walk from the town, and
+   * soldiers walking in one at a time are the same piecemeal attack that 221
+   * found at the shore, moved inland where no counter is watching.
+   */
+  beachRoom: 0,
+  /**
+   * How many of the nearest coast tiles are considered at all.
+   *
+   * Six is what the game has always used and the control keeps it. It is a
+   * lever because it is the other candidate explanation for a cramped
+   * landing: if the roomy beaches are mostly the seventh-nearest and further,
+   * `beachRoom` will measure null for a reason that has nothing to do with
+   * room. Each extra tile costs a pathfind per decision, so widening is not
+   * free and is not done until something says it is worth it.
+   */
+  beachWindow: 6,
   /** Turns a beachhead waits for the rest before going in anyway. */
   beachWait: 10,
   /**
@@ -467,6 +523,81 @@ function reachable(state: GameState, ship: Unit, tiles: Array<[number, number]>)
   return null;
 }
 
+/**
+ * How many passengers this water tile could actually put ashore on the island
+ * we came for: free land next to it, on that landmass.
+ *
+ * Deliberately the same test `landingTiles` makes -- land, nobody standing on
+ * it, not somebody else's town -- with the landmass added, because a tile
+ * touching two islands offers no way onto the one with the target on it.
+ * Section 221's `invasionBerths` left the landmass out and is an upper bound
+ * for that reason; this is the honest count.
+ *
+ * It is read when the voyage is set and the carrier may be a dozen turns away,
+ * so it is a forecast. Units move, and the beach found on arrival is whatever
+ * is there then.
+ */
+function beachRoom(state: GameState, ship: Unit, x: number, y: number, mass: number): number {
+  let n = 0;
+  for (const [dx, dy] of DIRS8) {
+    const lx = x + dx;
+    const ly = y + dy;
+    if (lx < 0 || ly < 0 || lx >= state.width || ly >= state.height) continue;
+    if (landmassAt(state, lx, ly) !== mass) continue;
+    if (unitAt(state, lx, ly)) continue;
+    const city = cityAt(state, lx, ly);
+    if (city && city.owner !== ship.owner) continue;
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Pick the beach for an invasion, and count what the choice was between.
+ *
+ * Nearest-first is still the rule. With `beachRoom` off this returns exactly
+ * what `reachable` returned before -- the first tile in the window the ship
+ * can sail to -- and the only new work is counting, which costs no pathfinds.
+ * With it on, the window is walked once for a tile that clears the floor, and
+ * only then does the nearest-overall answer stand in.
+ */
+function invasionBeach(state: GameState, ship: Unit, mass: number, tx: number, ty: number): [number, number] | null {
+  const tiles = coastOf(state, mass, tx, ty, Math.max(state.width, state.height)).slice(
+    0,
+    NAVAL.beachWindow,
+  );
+  const sailable = (x: number, y: number) => (x === ship.x && y === ship.y) || routeTo(state, ship, x, y) !== null;
+
+  // The best room anywhere in the window, routability not asked. This is the
+  // existence read and it is an upper bound on purpose: see `beachRoomBest`.
+  let best = 0;
+  for (const [x, y] of tiles) best = Math.max(best, beachRoom(state, ship, x, y, mass));
+
+  const aboard = (ship.cargo ?? []).length;
+  const need = NAVAL.beachRoom > 0 ? Math.min(NAVAL.beachRoom, aboard) : 0;
+
+  let nearest: [number, number] | null = null;
+  let roomy: [number, number] | null = null;
+  for (const [x, y] of tiles) {
+    // Nothing left to learn: we have the fallback, and either found a roomy
+    // tile or were never looking for one. With the lever off this breaks as
+    // soon as the first sailable tile is in hand, which is where the old code
+    // returned, so the control arm pays no extra pathfind.
+    if (nearest !== null && (roomy !== null || need === 0)) break;
+    if (!sailable(x, y)) continue;
+    if (nearest === null) nearest = [x, y];
+    if (roomy === null && beachRoom(state, ship, x, y, mass) >= need && need > 0) roomy = [x, y];
+  }
+
+  const landing = roomy ?? nearest;
+  if (landing) {
+    NAVAL_TRACE.beachPicks++;
+    NAVAL_TRACE.beachRoomChosen += beachRoom(state, ship, landing[0], landing[1], mass);
+    NAVAL_TRACE.beachRoomBest += best;
+  }
+  return landing;
+}
+
 /** Where a load of settlers should go: the best free site across the water. */
 function settleTarget(state: GameState, ship: Unit, settler: Unit, helpers: NavalHelpers): { x: number; y: number } | null {
   const seen = state.players[ship.owner].explored;
@@ -675,7 +806,11 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
       // The beach nearest the target, however far inland the target is: a town
       // six tiles from the sea was unreachable when this looked only three out.
       const mass = landmassAt(state, target.x, target.y);
-      const landing = reachable(state, ship, coastOf(state, mass, target.x, target.y, Math.max(state.width, state.height)));
+      // Section 222: still nearest-first, but counting what it was choosing
+      // between, and able to step past a cramped beach when `beachRoom` is on.
+      const landing = settler
+        ? reachable(state, ship, coastOf(state, mass, target.x, target.y, Math.max(state.width, state.height)))
+        : invasionBeach(state, ship, mass, target.x, target.y);
       if (!landing) {
         wander(state, ship);
         return;

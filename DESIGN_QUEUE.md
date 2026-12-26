@@ -24324,3 +24324,246 @@ the obvious thing to measure and the obvious thing to be suspicious of, and
 `invasionBerths` and `invasionStuck` are the columns that would catch it
 backfiring. Nothing here argues for `sharedTarget`, whose ceiling is still
 under one voyage a game.
+
+## 222. The archipelago war, piece three: a beach with room on it
+
+Section 221 decomposed a landing party of 1.65 soldiers and found the binding
+step at the shore: **1.99 free tiles against 2.49 aboard**. Two soldiers step
+off and the third has nowhere to stand, so the voyage needs a second landing
+and the "invasion" arrives in instalments.
+
+The beach is chosen in one line, `naval.ts`:
+
+```ts
+const landing = reachable(state, ship, coastOf(state, mass, target.x, target.y, …));
+```
+
+`coastOf` sorts the island's entire coast by distance to the town. `reachable`
+takes the first of the nearest **six** it can sail to. Nothing anywhere asks
+how many free land tiles that water tile touches. A carrier can be sent to a
+tile wedged in a cove touching one beach tile while a tile two steps along an
+open shore touches four.
+
+And `landingTiles` excludes any tile with a unit on it -- including the soldier
+who just landed -- which is why 2.49 aboard, 1.99 berths and 0.46 stuck line up
+as exactly as they do.
+
+### The existence question, which comes first
+
+**Is there a roomier beach to pick?** This is a hypothesis about the shape of
+maps, not a defect, and it is cheap to be wrong about. If the coast around a
+town is uniformly cramped there is nothing to choose between, and no lever here
+reaches anything.
+
+Three counters, on every arm including the control:
+
+- `beachPicks` -- invasion beaches chosen.
+- `beachRoomChosen` -- free land next to the beach actually sailed for, on the
+  target's own landmass.
+- `beachRoomBest` -- the most any candidate in the window offered.
+
+The report prints them as one row with the gap between the last two, because
+that gap is the entire section. **No arm is needed for this read**: any
+archipelago run's control arm already answers it.
+
+`beachRoomBest` does not test whether a ship could sail to the tile. Testing
+all six would cost five extra pathfinds a decision on every arm to answer a
+question that may well be "no", so the gap is an **upper** bound -- the most a
+perfect chooser could win, not what one would win. A lever measuring less than
+the gap is not thereby broken.
+
+`beachRoom` is the honest count where 221's `invasionBerths` was not: it asks
+which landmass a tile belongs to, because a beach touching two islands offers
+no way onto the one the town is on.
+
+### Slice 1: a floor, not a score (`NAVAL.beachRoom`, default 0)
+
+Jeremy's call. Nearest-first stays the rule; a beach is only skipped when it is
+genuinely cramped, and if no candidate clears the floor the nearest is taken
+regardless -- so the worst this can do is what happens now.
+
+The floor is capped at the soldiers actually aboard, so 3 reads as "room for
+the whole boatload" and a two-man load never walks north for room it has no use
+for. It is a number rather than a switch because a floor of one is worth
+something on an islet that can never take three: the tests pin a nearest beach
+with room for **nobody at all**, whose only land neighbour is the town itself.
+
+**Why not a score.** A beach scored on room against distance will land the wave
+a long walk from the town, and soldiers walking in one at a time are 221's
+piecemeal attack moved inland, where no counter is watching.
+
+### Slice 2: the window (`NAVAL.beachWindow`, default 6)
+
+Six is what the game has always considered and the control keeps it. It is a
+lever because it is the rival explanation: if the roomy beaches are mostly the
+seventh-nearest and further, `beachRoom` measures null for a reason that has
+nothing to do with room. Each extra tile costs a pathfind per decision, so
+widening is not free and waits on evidence.
+
+A test pins the trap directly -- at a window of three the existence read itself
+reports a gap of zero, because `best` is read over the window.
+
+### Arms
+
+`SWEEP_BEACH=<n>` sets the floor, `SWEEP_WINDOW=<n>` the width; either or both.
+Neither is worth paying for until the gap has shown itself.
+
+### No Orcpedia entry
+
+Nothing here is visible to a player. Both levers are off, the counters are
+sweep-only, and with the floor off the chooser returns exactly the tile it
+returned before. Bombardment remains the piece of this arc that is a real rule
+and ships with its entry.
+
+### The smoke: the gap is real, and the floor takes most of it
+
+`SWEEP_BEACH=3 SWEEP_PER_BASE=1`, 12 games, 5.7 min, 2026-12-25. The floor-3
+arm was run alongside the existence read rather than after it: the read comes
+off the control arm either way, so the arm cost nothing extra.
+
+| beach | set | picks | chosen | best | gap |
+| --- | --- | --- | --- | --- | --- |
+| control | tuned | 19.3 | 1.83 | 3.00 | **1.17** |
+| control | held-out | 8.0 | 1.67 | 2.75 | **1.08** |
+| room 3 | tuned | 22.0 | **2.58** | 3.23 | 0.65 |
+| room 3 | held-out | 12.0 | **2.64** | 3.08 | 0.44 |
+
+**The hypothesis was right.** The beach the game picks offers 1.67-1.83 free
+tiles; something within six tiles offers about three. Both seed sets agree.
+
+That `best` sits so close to exactly 3.00 is the shape of the thing: a water
+tile against a *straight* shore touches exactly three land tiles, and the
+nearest beach to a coastal town is a corner or a cove precisely because the
+town's own tile is one of its neighbours. The landing is cramped by the target,
+and an open shore is nearly always a few tiles away.
+
+And the consequences move together, on both sets:
+
+| | control | room 3 |
+| --- | --- | --- |
+| berths a landing | 1.96 / 2.07 | **2.35 / 2.25** |
+| stuck aboard | 0.51 / 0.34 | **0.35 / 0.22** |
+| party | 1.67 / 1.62 | **1.97 / 1.94** |
+| trips a voyage | 1.19 / 1.21 | 1.18 / **1.00** |
+
+A landing party up about 18-20%, by the chain the design predicted: roomier
+beach, more berths, fewer left aboard, bigger party.
+
+#### Paired per game, which is what makes it believable
+
+| seed | chosen/pick | party |
+| --- | --- | --- |
+| 2000011 | 1.54 -> 2.45 | 1.45 -> 1.75 |
+| 7654321 | 1.38 -> 2.42 | 1.36 -> 1.64 |
+| 9000017 | 1.67 -> 2.60 | 1.56 -> 2.00 |
+| 8000011 | 1.90 -> 2.86 | 2.00 -> 2.27 |
+| 1 | 2.27 -> 2.66 | 2.12 -> 2.29 |
+| 1000003 | 3.00 -> 3.00 | 2.20 -> 2.20 |
+
+Five of six improved and **none got worse**. The two that moved least are the
+two with least to gain: seed 1 had the smallest dose and the smallest effect,
+and seed 1000003 is a byte-identical replay because its nearest beach already
+offered three tiles, so the floor was met before it was consulted and the lever
+correctly did nothing. A dose-response across paired games, not a swing.
+
+#### What is not claimed
+
+Three games a set. **Wins and captures are not quoted and were not read**, and
+the chain is measured only as far as `party`. Whether a bigger landing party
+takes more towns is the question section 114 got wrong in the other direction
+-- holding the beach for reinforcements *halved* the towns taken -- so it needs
+the real run before anything ships on.
+
+The arm's residual gap of 0.65/0.44 is **by design and not a shortfall**: the
+floor is capped at the soldiers aboard, so a four-tile beach is never chased
+for a three-man load. Seed 1000003's `best` of 4.25 against a `chosen` of 3.00
+is that cap working.
+
+`chosen` at 1.83/1.67 also cross-checks 221's `berths` at 1.99/2.07 from the
+other end of the voyage -- lower, as it must be, since this one asks which
+landmass the tile is on. The two instruments agree.
+
+#### What to run
+
+Slice 1 at `SWEEP_BEACH=3` on the full 216, which is the arm this smoke
+recommends. `beachWindow` is not worth an arm: the window is plainly not the
+binding limit when a three-tile beach is already inside it.
+
+### Measured: 216 games, 78.4 min, 2026-12-26. The lever works and buys nothing.
+
+`SWEEP_BEACH=3`, two arms, both seed sets, 54 games each.
+
+**Every mechanism column reproduced the smoke at eighteen times the games.**
+
+| | control (tuned / held-out) | room 3 |
+| --- | --- | --- |
+| room at the chosen beach | 2.07 / 2.09 | **2.61 / 2.80** |
+| gap still on offer | 1.13 / 1.22 | 0.59 / 0.61 |
+| berths a landing | 2.07 / 2.05 | **2.40 / 2.47** |
+| left aboard | 0.47 / 0.48 | **0.33 / 0.33** |
+| trips a voyage | 1.26 / 1.30 | **1.16 / 1.14** |
+| landing party | 1.62 / 1.60 | **1.87 / 1.91** |
+| soldiers boarded | 2.47 / 2.54 | 2.52 / 2.56 |
+
+This is as clean as a lever gets. It reaches, it reaches on both seed bases, it
+moves only what it should -- `seats` is untouched, because choosing a beach has
+nothing to do with filling a boat -- and the whole predicted chain follows:
+more room, more berths, fewer stranded, fewer instalments, a landing party up
+**16-19%**.
+
+**And the towns taken did not move.**
+
+| | control | room 3 | paired delta | t | up / down / tie |
+| --- | --- | --- | --- | --- | --- |
+| caps, tuned | 16.1 | 16.9 | +0.80 | +1.12 | 19 / 18 / 17 |
+| caps, held-out | 13.3 | 13.5 | +0.15 | +0.26 | 19 / 17 / 18 |
+
+Paired against each game's own replay. Nineteen games up and eighteen down is a
+coin. Fifteen of the 108 pairs are byte-identical, the floor having been met
+before it was consulted.
+
+**The dose-response is not merely flat, it contradicts itself.** Terciled by
+how much each game's beaches actually improved:
+
+| dose | tuned caps | held-out caps |
+| --- | --- | --- |
+| low | +1.78 (dose -0.05) | -0.06 (dose +0.17) |
+| mid | +1.22 (dose +0.44) | -1.11 (dose +0.76) |
+| high | **-0.61** (dose +1.07) | **+1.61** (dose +1.37) |
+
+The two seed sets disagree in direction at every tercile, and on the tuned
+base the games whose beaches improved *most* did *worst*. That is chaos, not a
+signal, and it is exactly what the tercile is for.
+
+No faction's wins move together either. The Kingdom falls 14->12 and 12->8,
+the only drop in the same direction on both bases, but its cities (7.35->7.41,
+7.43->7.44) and population (71.2->70.8, 68.1->68.0) do not move with it, and
+26 of 108 against 20 of 108 is p ~ 0.32. It is not a finding.
+
+#### The thing three sections have now measured without naming
+
+Conquest endings are **0 in all four arms**, as they were in all four of 220's.
+Over 432 archipelago games across the two runs, a war has never once ended one.
+Towns change hands sixteen times a game and factions *are* eliminated, but the
+games are decided by Portal, Object and Hive endings while that happens.
+
+So 220 priced a better choice of target at nothing, 221 priced arriving
+together at nothing, and 222 has now priced a better beach at nothing -- three
+levers, two of which provably reached, against an outcome none of them touches.
+The common factor is not the levers. **The archipelago war does not decide
+archipelago games**, and a fourth lever aimed at the invasion should not be
+built on the theory that the third was simply not strong enough.
+
+#### Where that leaves `beachRoom`
+
+Shipping at **0**. Nothing argues for the default, and `caps` is the column it
+would have to move.
+
+Keeping it in the tree, which is a different question, and the argument for it
+is not balance: a carrier sailing for a beach where **nobody can get off at
+all** is a visible absurdity, the tests pin that case, and the fix costs a
+handful of pathfinds only when switched on. That is a judgement call for
+Jeremy, not something this run decides.
+
+`beachWindow` never needed an arm and did not get one: the three-tile beach is
+already inside the six.

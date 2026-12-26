@@ -1446,6 +1446,36 @@ const buildArms = (): Arm[] => {
    * paying for only once each has shown it reaches something, because two
    * causes in one arm cannot be told apart afterwards.
    */
+  /**
+   * ### Section 222: a roomier beach
+   *
+   * The existence read needs **no arm at all**: `beachPicks`, `chosen` and
+   * `best` are counted on every game, so the archipelago control of any
+   * archipelago run already answers whether a better beach was on offer. Run
+   * these arms only once that gap has shown itself worth reaching for.
+   *
+   * `SWEEP_BEACH=<n>` sets the floor in free tiles, capped at the soldiers
+   * aboard, so 3 is "room for the whole boatload". `SWEEP_WINDOW=<n>` widens
+   * how many coast tiles are considered at all -- the other candidate
+   * explanation for a cramped landing, and the one that costs a pathfind per
+   * extra tile. Set either or both.
+   */
+  if (process.env.SWEEP_BEACH || process.env.SWEEP_WINDOW) {
+    const room = Number(process.env.SWEEP_BEACH ?? 0);
+    const window = Number(process.env.SWEEP_WINDOW ?? NAVAL.beachWindow);
+    const name = [room > 0 ? `room ${room}` : '', window !== 6 ? `window ${window}` : ''].filter(Boolean).join(', ');
+    return [
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+      research(name || 'beach', () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.beachRoom = room;
+        NAVAL.beachWindow = window;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_FLEET) {
     const which = process.env.SWEEP_FLEET;
     const wait = Number(process.env.SWEEP_WAIT ?? 4);
