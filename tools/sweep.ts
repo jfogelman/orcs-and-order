@@ -614,6 +614,11 @@ export interface Outcome {
   shellAimed: number;
   shellDry: number;
   shellRestocks: number;
+  shellAimWant: number;
+  shellAimTry: number;
+  shellAimShot: number;
+  shellAimHit: number;
+  shellDryTry: number;
   /**
    * Spy units alive at the end, per side.
    *
@@ -780,6 +785,11 @@ const spyCounts = () => ({
   shellAimed: NAVAL_TRACE.shellAimed,
   shellDry: NAVAL_TRACE.shellDry,
   shellRestocks: NAVAL_TRACE.shellRestocks,
+  shellAimWant: NAVAL_TRACE.shellAimWant,
+  shellAimTry: NAVAL_TRACE.shellAimTry,
+  shellAimShot: NAVAL_TRACE.shellAimShot,
+  shellAimHit: NAVAL_TRACE.shellAimHit,
+  shellDryTry: NAVAL_TRACE.shellDryTry,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1381,6 +1391,11 @@ export interface Summary {
   shellAimed: number;
   shellDry: number;
   shellRestocks: number;
+  shellAimWant: number;
+  shellAimTry: number;
+  shellAimShot: number;
+  shellAimHit: number;
+  shellDryTry: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1575,6 +1590,11 @@ export function summarise(results: ArmResult[]): Summary[] {
     shellAimed: mean(r.outcomes.map((o) => o.shellAimed)),
     shellDry: mean(r.outcomes.map((o) => o.shellDry)),
     shellRestocks: mean(r.outcomes.map((o) => o.shellRestocks)),
+    shellAimWant: mean(r.outcomes.map((o) => o.shellAimWant)),
+    shellAimTry: mean(r.outcomes.map((o) => o.shellAimTry)),
+    shellAimShot: mean(r.outcomes.map((o) => o.shellAimShot)),
+    shellAimHit: mean(r.outcomes.map((o) => o.shellAimHit)),
+    shellDryTry: mean(r.outcomes.map((o) => o.shellDryTry)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1882,6 +1902,40 @@ export function report(results: ArmResult[]): string {
         pad(r.shellRestocks.toFixed(1), 9),
     );
 
+  // Section 223's second smoke: where the aim branch goes.
+  //
+  // A block of its own rather than five more columns on `shell`, which is at
+  // ten already. The first three columns are a funnel and are counted **on
+  // every arm**, so the control says how often the chance arises at all:
+  //
+  //   want   -- a landing to aim at, and shot in the magazine to do it with
+  //   try    -- of those, the turns that got past ramming, shooting, hunting
+  //   aimed  -- of those, the turns the ring search found somewhere to go
+  //   fired  -- of those, the ones with a move left to shoot on arrival
+  //   onTgt  -- of those, the ones that hit the garrison aimed at
+  //
+  // `want - try` is starvation by the branches above; `aimed - fired` is a
+  // warship that spent its whole turn sailing into position. `goHome` against
+  // `dry` is the same read for the restock branch.
+  const aimHead =
+    `${'aim'.padEnd(18)}${'set'.padEnd(10)}${pad('want', 9)}${pad('try', 9)}` +
+    `${pad('aimed', 9)}${pad('fired', 9)}${pad('onTgt', 9)}${pad('dry', 9)}` +
+    `${pad('goHome', 9)}`;
+  const aimBody = rows
+    .filter((r) => r.shellTurns > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.shellAimWant.toFixed(1), 9) +
+        pad(r.shellAimTry.toFixed(1), 9) +
+        pad(r.shellAimed.toFixed(1), 9) +
+        pad(r.shellAimShot.toFixed(1), 9) +
+        pad(r.shellAimHit.toFixed(1), 9) +
+        pad(r.shellDry.toFixed(1), 9) +
+        pad(r.shellDryTry.toFixed(1), 9),
+    );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1951,6 +2005,7 @@ export function report(results: ArmResult[]): string {
     ...(loadBody.length > 0 ? [loadHead, '-'.repeat(loadHead.length), ...loadBody, ''] : []),
     ...(beachBody.length > 0 ? [beachHead, '-'.repeat(beachHead.length), ...beachBody, ''] : []),
     ...(shellBody.length > 0 ? [shellHead, '-'.repeat(shellHead.length), ...shellBody, ''] : []),
+    ...(aimBody.length > 0 ? [aimHead, '-'.repeat(aimHead.length), ...aimBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -2072,6 +2127,11 @@ export function rawRows(results: ArmResult[]): string {
     ['shellAimed', (o) => o.shellAimed],
     ['shellDry', (o) => o.shellDry],
     ['shellRestocks', (o) => o.shellRestocks],
+    ['shellAimWant', (o) => o.shellAimWant],
+    ['shellAimTry', (o) => o.shellAimTry],
+    ['shellAimShot', (o) => o.shellAimShot],
+    ['shellAimHit', (o) => o.shellAimHit],
+    ['shellDryTry', (o) => o.shellDryTry],
   ];
   const cols = [
     'arm',

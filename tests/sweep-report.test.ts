@@ -101,6 +101,11 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     shellAimed: 0,
     shellDry: 0,
     shellRestocks: 0,
+    shellAimWant: 0,
+    shellAimTry: 0,
+    shellAimShot: 0,
+    shellAimHit: 0,
+    shellDryTry: 0,
     agents: flat(1),
     agentsLost: flat(0),
     spyFindTurns: 200,
@@ -654,6 +659,11 @@ describe('the shell table, section 223', () => {
       shellAimed: 5,
       shellDry: 1,
       shellRestocks: 1,
+      shellAimWant: 6,
+      shellAimTry: 4,
+      shellAimShot: 3,
+      shellAimHit: 2,
+      shellDryTry: 1,
       ...over,
     });
 
@@ -698,5 +708,68 @@ describe('the shell table, section 223', () => {
     const row = shellBlock(text)![1].trim().split(/\s+/);
     expect(row[4], 'shots a game').toBe('6.0');
     expect(row[5], 'none of them at a town anybody is landing at').toBe('0.0');
+  });
+});
+
+describe('the aim table, section 223', () => {
+  /** A game with a funnel in it: six chances to aim, two shots on arrival. */
+  const aiming = (over: Partial<Outcome>): Outcome =>
+    outcome({
+      sides: ['orc', 'human'],
+      shellTurns: 10,
+      shellAimWant: 6,
+      shellAimTry: 4,
+      shellAimed: 3,
+      shellAimShot: 2,
+      shellAimHit: 1,
+      shellDry: 5,
+      shellDryTry: 2,
+      ...over,
+    });
+
+  function aimBlock(text: string): string[] | null {
+    const block = text.split('\n\n').find((b) => b.startsWith('aim'));
+    return block ? block.split('\n').filter((l) => l.trim() !== '' && !/^-+$/.test(l)) : null;
+  }
+
+  it('prints nothing at all for a run with no warship in it', () => {
+    const text = report([arm('a', [outcome({ sides: ['orc', 'human'] })])]);
+    expect(aimBlock(text)).toBeNull();
+  });
+
+  it('gives every counter a column, and lines the row up under it', () => {
+    const text = report([arm('a', [aiming({})])]);
+    const [head, row] = aimBlock(text)!;
+    expect(head.trim().split(/\s+/)).toEqual([
+      'aim', 'set', 'want', 'try', 'aimed', 'fired', 'onTgt', 'dry', 'goHome',
+    ]);
+    expect(row.trim().split(/\s+/)).toHaveLength(head.trim().split(/\s+/).length);
+  });
+
+  it('reads as a funnel, each column no larger than the one before it', () => {
+    // The whole point of the block: want >= try >= aimed >= fired >= onTgt,
+    // so a gap between two of them names which branch lost the turn.
+    const text = report([arm('a', [aiming({})])]);
+    const row = aimBlock(text)![1].trim().split(/\s+/);
+    const funnel = row.slice(2, 7).map(Number);
+    expect(funnel).toEqual([6, 4, 3, 2, 1]);
+    for (let i = 1; i < funnel.length; i++) expect(funnel[i]).toBeLessThanOrEqual(funnel[i - 1]);
+  });
+
+  it('shows a starved aim branch as a gap between want and try', () => {
+    // Nothing wrong with the branch; the hunt above it took every turn.
+    const text = report([arm('a', [aiming({ shellAimWant: 20, shellAimTry: 1 })])]);
+    const row = aimBlock(text)![1].trim().split(/\s+/);
+    expect(row[2], 'chances to aim').toBe('20.0');
+    expect(row[3], 'turns that reached the branch').toBe('1.0');
+  });
+
+  it('keeps the dry pair together, so goHome has its denominator beside it', () => {
+    // An empty warship kept out of the restock branch by the hunt is a
+    // different complaint from one that goes home and finds no port.
+    const text = report([arm('a', [aiming({ shellDry: 30, shellDryTry: 0 })])]);
+    const row = aimBlock(text)![1].trim().split(/\s+/);
+    expect(row[7], 'turns begun empty').toBe('30.0');
+    expect(row[8], 'of those, turns that got as far as going home').toBe('0.0');
   });
 });

@@ -169,6 +169,41 @@ export const NAVAL_TRACE = {
   shellDry: 0,
   /** Magazines filled alongside a port. */
   shellRestocks: 0,
+  //
+  // The second smoke's diagnostics. The first said the aim branch fires five
+  // or six times a game against fifty-odd shots, and offered two explanations
+  // it could not tell apart: either the chance to aim never arises (a landing
+  // is decided and over before a warship could sail to the firing ring), or
+  // it arises and the branches above eat the turn. These four counters are
+  // the difference, and the first two of them are counted **on every arm**,
+  // which is what makes the control a reading rather than a row of zeroes.
+  //
+  /**
+   * Warship turns on which there was a landing to aim at and shot to do it
+   * with -- the chance, before anything is done about it.
+   */
+  shellAimWant: 0,
+  /**
+   * Of those, the turns that actually got down to the aim branch: not spent
+   * ramming, not spent on a shot already in hand, not spent chasing a hull.
+   *
+   * `want - try` is starvation by the branches above. `try - aimed` is the
+   * aim branch itself declining: already on the best firing tile, or no way
+   * through the water to one.
+   */
+  shellAimTry: 0,
+  /** Aim attempts that ended in a shot on arrival. */
+  shellAimShot: 0,
+  /** Of those, the ones that hit what the aim was for. */
+  shellAimHit: 0,
+  /**
+   * Dry warship turns that reached the restock branch at all.
+   *
+   * Against `shellDry` this says whether an empty warship is going home or
+   * being kept out by the hunt, which still runs on an empty magazine and is
+   * right to -- ramming needs no ammunition.
+   */
+  shellDryTry: 0,
 };
 
 /**
@@ -1186,6 +1221,7 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
   const shot = shellTarget(state, ship, aims);
   if (shot) NAVAL_TRACE.shellChances++;
   if (ammoLeft(ship) <= 0) NAVAL_TRACE.shellDry++;
+  if (aims.length > 0 && ammoLeft(ship) > 0) NAVAL_TRACE.shellAimWant++;
   // A shot already in hand, taken before the hunt: steaming off after a hull
   // we may not catch is worth less than damage that lands now and costs
   // nothing. What is *alongside* still comes first, above -- that is a fight
@@ -1221,9 +1257,16 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
   // for. Above the escort branch because this *is* escorting, usefully -- and
   // below the hunt, so a carrier full of enemy soldiers is still the better
   // prize. Firing on arrival mirrors the land AI, which aims and then shoots.
+  //
+  // `shellAimTry` sits above the lever, so the control answers how often a
+  // warship gets this far with a landing to aim at -- the starvation read.
+  if (aims.length > 0 && ammoLeft(ship) > 0) NAVAL_TRACE.shellAimTry++;
   if (NAVAL.bombard > 0 && NAVAL.bombardAim > 0 && takeAimAtSea(state, ship, aims)) {
     const now = shellTarget(state, ship, aims);
-    if (now) shell(state, ship, now);
+    if (now && shell(state, ship, now)) {
+      NAVAL_TRACE.shellAimShot++;
+      if (now.onTarget) NAVAL_TRACE.shellAimHit++;
+    }
     return;
   }
 
@@ -1243,6 +1286,9 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
   }
 
   // Section 223: nothing to do and nothing to do it with. Go and fill up.
+  // The counter above the lever again: `dryTry` against `dry` says whether an
+  // empty warship ever gets the chance to go home.
+  if (ammoLeft(ship) <= 0) NAVAL_TRACE.shellDryTry++;
   if (NAVAL.bombard > 0 && restockAtSea(state, ship)) return;
 
   wander(state, ship);

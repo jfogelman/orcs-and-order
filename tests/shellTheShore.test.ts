@@ -107,6 +107,11 @@ beforeEach(() => {
     'shellAimed',
     'shellDry',
     'shellRestocks',
+    'shellAimWant',
+    'shellAimTry',
+    'shellAimShot',
+    'shellAimHit',
+    'shellDryTry',
   ] as const) {
     NAVAL_TRACE[k] = 0;
   }
@@ -292,6 +297,118 @@ describe('going to get one', () => {
     actShip(state, ship, helpers);
 
     expect(NAVAL_TRACE.shellAimed).toBe(0);
+  });
+});
+
+describe('the funnel, which says where an aiming turn went', () => {
+  // The first smoke measured five aiming turns a game against fifty shots and
+  // could not say why: either the chance never arises, or the branches above
+  // the aim branch eat it. These counters are the difference, and the first
+  // two are counted on **every** arm -- so the control answers the question
+  // without a warship ever moving differently.
+
+  it('counts the chance on the control, with both levers off', () => {
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    const ship = warship(4, 4);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellAimWant, 'a landing ahead and shot in hand').toBe(1);
+    expect(NAVAL_TRACE.shellAimTry, 'and nothing above the branch took the turn').toBe(1);
+    expect(NAVAL_TRACE.shellAimed, 'but the lever is off, so it stayed put').toBe(0);
+  });
+
+  it('wants nothing when no boatload of ours is sailing anywhere', () => {
+    const town = board();
+    garrison(town);
+    const ship = warship(4, 4);
+    actShip(state, ship, helpers);
+    expect(NAVAL_TRACE.shellAimWant).toBe(0);
+    expect(NAVAL_TRACE.shellAimTry).toBe(0);
+  });
+
+  it('wants nothing with an empty magazine, however many landings are coming', () => {
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    const ship = warship(4, 4);
+    ship.ammo = 0;
+    actShip(state, ship, helpers);
+    expect(NAVAL_TRACE.shellAimWant).toBe(0);
+  });
+
+  it('shows a starved branch: the chance counted, the branch never reached', () => {
+    // A shot already in hand returns before the aim branch, which is the
+    // design -- damage that lands now beats sailing somewhere for damage
+    // later. The funnel is what makes that visible rather than invisible.
+    NAVAL.bombard = 1;
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    const ship = warship(7, 4);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellShots, 'it shot instead').toBe(1);
+    expect(NAVAL_TRACE.shellAimWant, 'the chance was there').toBe(1);
+    expect(NAVAL_TRACE.shellAimTry, 'and the aim branch never saw the turn').toBe(0);
+  });
+
+  it('counts an aiming turn that ended in a shot, and whether it was the right one', () => {
+    NAVAL.bombard = 1;
+    NAVAL.bombardAim = 1;
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    const ship = warship(5, 4);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellAimTry).toBe(1);
+    expect(NAVAL_TRACE.shellAimed).toBe(1);
+    expect(NAVAL_TRACE.shellAimShot, 'it had a move left on arrival').toBe(1);
+    expect(NAVAL_TRACE.shellAimHit, 'and spent it on the garrison it sailed for').toBe(1);
+  });
+
+  it('counts an aiming turn that arrived with no move left to fire', () => {
+    // The third explanation the first smoke could not see, and the reason
+    // `fired` is a column of its own: a ranged strike needs a move, so a
+    // warship that spends its whole turn sailing into position arrives and
+    // does nothing. Here the firing ring is further off than one turn.
+    NAVAL.bombard = 1;
+    NAVAL.bombardAim = 1;
+    const town = board();
+    garrison(town);
+    convoyTo(4, 6, town);
+    const ship = warship(2, 10);
+
+    actShip(state, ship, helpers);
+
+    expect(NAVAL_TRACE.shellAimed, 'it set off').toBe(1);
+    expect(distance(ship.x, ship.y, town.x, town.y)).toBeGreaterThan(2);
+    expect(NAVAL_TRACE.shellAimShot, 'and got nowhere near enough to shoot').toBe(0);
+    expect(NAVAL_TRACE.shellAimHit).toBe(0);
+  });
+
+  it('counts a dry turn that reached the restock branch, and one that did not', () => {
+    board();
+    const ship = warship(5, 4);
+    ship.ammo = 0;
+    actShip(state, ship, helpers);
+    expect(NAVAL_TRACE.shellDry).toBe(1);
+    expect(NAVAL_TRACE.shellDryTry, 'nothing above it wanted the turn').toBe(1);
+
+    // Now give it a hull to chase. Hunting needs no ammunition and is right
+    // to run first, so the restock branch never sees this turn at all.
+    const prey = spawnUnit(state, 1, 'raft', 7, 4);
+    expect(prey.owner).toBe(1);
+    const other = warship(5, 6);
+    other.ammo = 0;
+    actShip(state, other, helpers);
+    expect(NAVAL_TRACE.shellDry).toBe(2);
+    expect(NAVAL_TRACE.shellDryTry, 'it went hunting instead').toBe(1);
   });
 });
 

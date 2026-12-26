@@ -24867,3 +24867,54 @@ the direction the mechanism predicts -- and it is **three games a cell**. A
 five-game swing is inside chance at 108; at three it is not a number at all.
 Conquest endings are 0 in all four arms, as they have been in all twelve
 archipelago arms measured since section 220.
+
+### The funnel: five counters that say where an aiming turn went
+
+Built before any number was touched, and before paying for a second run. Four
+new counters on `NAVAL_TRACE`, two of which are incremented **above** the
+lever, so the control arm answers the existence question without a warship ever
+behaving differently -- the same discipline section 222 used for the beach.
+
+They read as a funnel, each no larger than the one before it:
+
+| column | what it counts |
+| --- | --- |
+| `want` | warship turns with a landing to aim at *and* shot in the magazine |
+| `try` | of those, the turns that got past ramming, shooting and hunting |
+| `aimed` | of those, the turns the ring search found somewhere to go |
+| `fired` | of those, the ones with a move left to shoot on arrival |
+| `onTgt` | of those, the ones that hit the garrison they sailed for |
+
+And beside them the same read for going home: `dry`, turns begun with an empty
+magazine, against `goHome`, the dry turns that reached the restock branch at
+all. A warship kept out of the restock branch by the hunt is a different
+complaint from one that goes home and finds no port.
+
+The gaps are the diagnosis:
+
+- **`want - try` is starvation.** The branches above the aim branch took the
+  turn. Some of that is the design working -- a shot already in hand returns
+  before the aim branch, because damage that lands now beats sailing somewhere
+  for damage later -- and the funnel makes that visible rather than invisible.
+- **`try - aimed` is the ring search declining.** Already standing on the best
+  firing tile, or no path through the water to one.
+- **`aimed - fired` is a third cause the first smoke could not see at all.** A
+  ranged strike needs a move, and `takeAimAtSea` spends moves sailing. A
+  warship whose firing ring is more than one turn away arrives and does
+  nothing, and the shot it eventually takes is counted on a later turn against
+  a voyage that may already be over. This was always in the code; nothing
+  measured it.
+- **`want` itself near zero would mean the window is too short**, which is the
+  first smoke's other candidate: a voyage decided and finished before a warship
+  could sail to the ring. That reading needs no treatment arm -- the control's
+  own `want` is the answer.
+
+Printed as a block of its own rather than five more columns on `shell`, which
+is at ten already. Twelve tests: seven on the counters in `shellTheShore`
+(including one that drives a warship to a ring more than a turn away and
+asserts it arrives unable to fire), five on the table in `sweep-report`. Eight
+of the twelve fail against the old code; the other four are negative
+assertions. No fixture drift, so the control path is untouched.
+
+No Orcpedia entry. These are instrument, not rule: nothing a player can see or
+do has changed, and the pedia is for the game, not for the harness.
