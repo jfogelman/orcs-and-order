@@ -24692,3 +24692,116 @@ game whether or not the AI ever fires it.
 
 Shipped: the At Sea pane, and three new card notes read off the data -- the
 range line (already generic), the walls line, and the ship's magazine line.
+
+### Slice 2: the AI learns to use it
+
+Three pieces, in the order a warship's turn considers them.
+
+1. **Take a shot already in hand.** `shellTarget` asks `abilityTargets`, which
+   is the same answer the interface draws for a player, so the AI cannot take
+   a shot a player could not -- fog, peace, an empty magazine and the
+   exactly-at-reach rule are all already inside it. Ordered: the garrison of a
+   town one of our boatloads is sailing for, then anybody else in a town, then
+   whoever is nearest dead. A strike that costs nothing has no reason to prefer
+   a safe target, and finishing something off beats spreading damage.
+2. **Go and get one.** `takeAimAtSea` searches the ring of water tiles at
+   exactly reach of the target town and sails for the nearest. Deliberately a
+   search over the ring rather than a step toward the town: a warship that
+   simply closes ends up **alongside**, where the one thing it cannot do is
+   shell anything. It fires on arrival if it got there with a move to spare,
+   which mirrors the land AI's aim-then-shoot.
+3. **An empty magazine goes home.** `restockAtSea`, placed second from last,
+   above `wander` and below the hunt and the escort. A warship without missiles
+   is not out of the fight -- it is back to what it was before this section --
+   so going home is what it does instead of wandering, never instead of
+   fighting.
+
+### Where it sits in the turn, and why
+
+`actWarship` was: ram what is alongside, hunt a hull, escort a carrier, wander.
+Now:
+
+| | branch | section |
+|---|---|---|
+| 1 | ram what is alongside | 114 |
+| 2 | **shell something at reach** | 223 |
+| 3 | hunt a hull | 114 |
+| 4 | **go and line up on a landing** | 223 |
+| 5 | escort a loaded carrier | 114 |
+| 6 | **go home and fill up** | 223 |
+| 7 | wander | 114 |
+
+Shelling goes **above** the hunt because steaming off after a hull we may not
+catch is worth less than damage that lands now for nothing, and **below** the
+ram because that is a fight the caution gate has already judged won -- and a
+warship cannot shell what it is touching in any case. Lining up goes **above**
+the escort because it *is* escorting, usefully, and **below** the hunt, so a
+carrier full of enemy soldiers is still the better prize.
+
+### Two levers, not one
+
+`bombard` takes a shot that is already there. `bombardAim` also moves to get
+one. Split on section 222's lesson about one lever carrying two claims: firing
+when a target happens to be at reach is free, while sailing across the map for
+one gives up the hunt and the escort to do it, and **that** is the half that
+could plausibly make the navy worse. `bombardAim` means nothing with `bombard`
+off, which is documented on the lever.
+
+### The existence read is on the control, again
+
+`shellChances` counts warship turns on which a legal shot was available, and it
+is counted **above the lever gate, on every arm**. The question that decides
+whether any of this can reach is one the control answers for nothing: is a
+warship ever within two tiles of something worth hitting? If that column is
+near zero on the archipelago control, neither arm can move anything, and the
+honest next move is to find out why rather than to turn the lever up. That is
+section 222's method and section 204's lesson -- measure coverage before
+blaming the mechanism.
+
+It has one known blind spot, written on the counter: a turn that ends in the
+ram branch returns before the count, so a turn on which both a ram and a shot
+were possible is not counted as a chance. `shellChances` is therefore a lower
+bound on opportunity and an exact count of *unused* opportunity, which is the
+quantity the lever is about.
+
+### Columns
+
+A `shell` sub-table, printed only when a run had warship turns in it, so a
+continent sweep does not grow an empty block of naval columns:
+
+`turns · chances · shots · onTgt · dmg/shot · kills · aimed · dry · restock`
+
+`onTgt` is section 118's actual sentence -- shots at the garrison of a town one
+of our own boatloads is sailing for, as against a warship shelling whoever
+happened to be standing about. **A run where `shots` is healthy and `onTgt` is
+nearly zero has built a coastal nuisance and not an invasion**, and that is a
+distinction the win column could never make.
+
+Four tests render the table itself against hand-built outcomes, which neither
+the beach table nor the gold columns ever had. The header and the row are
+asserted to have the same number of fields, against section 207's defect: a
+column headed for one field carrying another, with 2.5 a game reading as 36.
+
+### Arms
+
+`SWEEP_SHELL=1` for the free half, `SWEEP_SHELL=aim` for both. Neither is worth
+paying for until the control's `chances` column says a warship ever has a shot.
+
+### No Orcpedia entry for this slice
+
+The rule and its entry shipped in slice 1. Everything here is how the other
+side decides to use a button the player already has, which is the exemption
+206, 210 and 220 took.
+
+### Not measured
+
+17 tests on the AI half, 8 of which fail against slice 1's code; 203 passing
+across the twelve affected files; **the fixture games replay byte for byte with
+both levers off**, which is the check that the control is the game as played.
+Nothing has a number on it.
+
+The prior stands and is worth repeating before anybody pays for a run:
+conquest endings are **0 across 432 archipelago games**, and three sections
+have now priced an invasion improvement at nothing. The thing this run can
+still settle cheaply is the one the control answers -- whether a warship is
+ever in position to shell at all.

@@ -92,6 +92,15 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     beachPicks: 0,
     beachRoomChosen: 0,
     beachRoomBest: 0,
+    shellTurns: 0,
+    shellChances: 0,
+    shellShots: 0,
+    shellDamage: 0,
+    shellKills: 0,
+    shellAtTarget: 0,
+    shellAimed: 0,
+    shellDry: 0,
+    shellRestocks: 0,
     agents: flat(1),
     agentsLost: flat(0),
     spyFindTurns: 200,
@@ -628,5 +637,66 @@ describe('section 158 second run: the kin table splits by side', () => {
     // A side with a pair that signed nothing is a zero, not a gap.
     expect(cell('humanKinMade')).toBe('0');
     expect(cell('humanKinPairs')).toBe('1');
+  });
+});
+
+describe('the shell table, section 223', () => {
+  /** Two warship turns in one game, one of them a shot taken. */
+  const gunnery = (over: Partial<Outcome>): Outcome =>
+    outcome({
+      sides: ['orc', 'human'],
+      shellTurns: 10,
+      shellChances: 4,
+      shellShots: 3,
+      shellDamage: 12,
+      shellKills: 1,
+      shellAtTarget: 2,
+      shellAimed: 5,
+      shellDry: 1,
+      shellRestocks: 1,
+      ...over,
+    });
+
+  /** The table's own block, header and rows, or nothing if it was dropped. */
+  function shellBlock(text: string): string[] | null {
+    const block = text.split('\n\n').find((b) => b.startsWith('shell'));
+    return block ? block.split('\n').filter((l) => l.trim() !== '' && !/^-+$/.test(l)) : null;
+  }
+
+  it('prints nothing at all for a run with no warship in it', () => {
+    // A continent sweep must not grow an empty table of naval columns.
+    const text = report([arm('a', [outcome({ sides: ['orc', 'human'] })])]);
+    expect(shellBlock(text)).toBeNull();
+  });
+
+  it('gives every counter a column, and lines the row up under it', () => {
+    // The defect this is against is section 207's, where a column was headed
+    // for one field and carried another, and 2.5 a game read as 36.
+    const text = report([arm('a', [gunnery({})])]);
+    const [head, row] = shellBlock(text)!;
+    expect(head.trim().split(/\s+/)).toEqual([
+      'shell', 'set', 'turns', 'chances', 'shots', 'onTgt', 'dmg/shot', 'kills', 'aimed', 'dry', 'restock',
+    ]);
+    expect(row.trim().split(/\s+/)).toHaveLength(head.trim().split(/\s+/).length);
+  });
+
+  it('reports damage per shot, and the rest a game', () => {
+    const text = report([arm('a', [gunnery({}), gunnery({ shellShots: 1, shellDamage: 8 })])]);
+    const row = shellBlock(text)![1].trim().split(/\s+/);
+    // Two games: four shots and twenty damage between them, so two a game and
+    // five a shot. The per-shot figure is the one that cannot be read off the
+    // others, which is why it is the one printed.
+    expect(row[4], 'shots a game').toBe('2.0');
+    expect(Number(row[6]), 'damage a shot').toBeCloseTo(20 / 4, 1);
+  });
+
+  it('separates shots on an invasion target from shots at passers-by', () => {
+    // Section 118 asked for a garrison softened before a landing. A run where
+    // `shots` is healthy and `onTgt` is nearly nil has built a coastal
+    // nuisance instead, and the table has to be able to say so.
+    const text = report([arm('a', [gunnery({ shellShots: 6, shellAtTarget: 0 })])]);
+    const row = shellBlock(text)![1].trim().split(/\s+/);
+    expect(row[4], 'shots a game').toBe('6.0');
+    expect(row[5], 'none of them at a town anybody is landing at').toBe('0.0');
   });
 });

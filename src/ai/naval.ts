@@ -6,6 +6,8 @@ import type { UnitTypeDef } from '../model/units';
 import { MIN_CITY_SPACING, canFoundCity } from '../sim/city';
 import { hostile } from '../sim/diplomacy';
 import { cityAt, playerCities, unitAt } from '../sim/gamestate';
+import { abilityTargets, ammoLeft, unitReach, useAbility } from '../sim/abilities';
+import { resupply, resupplyBlocked } from '../sim/combat';
 import { moveToward, routeTo, tryStep } from '../sim/movement';
 import { canBoard, isCoastal, landingTiles, roomAboard, unloadAll } from '../sim/ships';
 import { SPY_TRACE } from '../sim/spying';
@@ -134,6 +136,39 @@ export const NAVAL_TRACE = {
    * acted on this would have to pay that, and only when it is on.
    */
   beachRoomBest: 0,
+  //
+  // Section 223: shelling the shore.
+  //
+  /** Warship turns, as the denominator for everything below. */
+  shellTurns: 0,
+  /**
+   * Warship turns on which a legal shot was actually available.
+   *
+   * **Counted on every arm**, and that is the whole reason it exists. Section
+   * 222's lesson was to answer "does this situation ever arise" off the
+   * control before paying for a treatment, and a warship that is never within
+   * two tiles of anything would make the lever measure null for a reason that
+   * has nothing to do with bombardment.
+   */
+  shellChances: 0,
+  /** Shots taken. */
+  shellShots: 0,
+  /** Damage those shots did. */
+  shellDamage: 0,
+  /** Targets killed outright by one. */
+  shellKills: 0,
+  /**
+   * Of the shots, those at somebody standing in a town one of our own loaded
+   * carriers is sailing for -- section 118's actual sentence, as opposed to a
+   * warship shelling whatever happened to be standing about.
+   */
+  shellAtTarget: 0,
+  /** Turns spent moving to line up on one of those towns. */
+  shellAimed: 0,
+  /** Warship turns begun with an empty magazine. */
+  shellDry: 0,
+  /** Magazines filled alongside a port. */
+  shellRestocks: 0,
 };
 
 /**
@@ -166,6 +201,27 @@ export const NAVAL = {
    * landed beside a walled town one boat at a time are three dead soldiers.
    */
   invasionWait: 8,
+  /**
+   * Section 223: whether a warship shells the shore at all. **0 is off**, and
+   * off is how the AI has always played -- `actShip` has four branches and
+   * none of them has ever heard of `takeAim`, so every warship in every game
+   * so far has closed to one tile and swung.
+   *
+   * The rule itself is the player's whether this is on or off. This is only
+   * the question of whether the other side knows it has it.
+   */
+  bombard: 0,
+  /**
+   * Whether a warship will **move** to line up on the town a boatload of ours
+   * is sailing for, as against only taking a shot it already has.
+   *
+   * Split from `bombard` because they are different claims and section 222
+   * was clear about what one lever carrying two of them costs. Firing when a
+   * target happens to be at reach is free; sailing across the map to get one
+   * gives up the hunt and the escort to do it, and that is the half that could
+   * plausibly make the navy worse. Means nothing with `bombard` off.
+   */
+  bombardAim: 0,
   /** How far a warship will go to sink something or to keep a carrier company. */
   huntRange: 8,
   /**
@@ -949,7 +1005,166 @@ function actCarrier(state: GameState, ship: Unit, helpers: NavalHelpers): void {
 
 // ------------------------------------------------------------------ warships
 
+/**
+ * Section 223: shelling the shore.
+ *
+ * Section 118 named three pieces a real invasion would need and this is the
+ * third: *warships that bombard a town's garrison the turn before a landing*.
+ * The rule shipped in slice 1 and the AI could not use it -- `runAiTurn` skips
+ * every hull in the land loop, so `fireIfPossible` and `takeAim`, which the
+ * land AI has had since section 38, have never once been asked of a ship.
+ *
+ * Three pieces here, in the order a warship's turn considers them: take a shot
+ * that is already there; go and get one at a town a boatload of ours is
+ * sailing for; and go home when the magazine is empty.
+ */
+
+/**
+ * The towns our own loaded carriers are sailing for, worth softening.
+ *
+ * Read off `voyage.tx/ty`, which the carrier sets when it picks a target and
+ * clears when the hold empties, so this is exactly "a landing is coming here".
+ * Filtered to towns we can **see** somebody standing in: a garrison we have
+ * not found is not a target the rules would allow anyway, and an empty town is
+ * one the landing can walk into without any help from the fleet.
+ */
+function landingsAhead(state: GameState, playerId: number): Array<[number, number]> {
+  const seen = state.players[playerId].visible;
+  const out: Array<[number, number]> = [];
+  for (const carrier of carriers(state, playerId)) {
+    const cargo = carrier.cargo ?? [];
+    if (cargo.length === 0 || !carrier.voyage) continue;
+    // A settler landing has nothing to soften; it is going to empty ground.
+    if (cargo.some((u) => unitType(u.type).settler)) continue;
+    const { tx, ty } = carrier.voyage;
+    if (!seen[idx(tx, ty, state.width)]) continue;
+    const garrison = unitAt(state, tx, ty);
+    if (!garrison || garrison.owner === playerId) continue;
+    out.push([tx, ty]);
+  }
+  return out;
+}
+
+interface Shot {
+  target: Unit;
+  /** Whether this is the garrison of a town a boatload of ours is sailing for. */
+  onTarget: boolean;
+}
+
+/**
+ * The best thing this warship could shell from where it stands.
+ *
+ * `abilityTargets` is the same answer the interface draws for a player, so the
+ * AI cannot take a shot a player could not -- fog, peace, an empty magazine
+ * and the exactly-at-reach rule are all already in it.
+ *
+ * The order: the garrison of a town we are about to land at, then anybody else
+ * in a town, then whoever is nearest dead. Finishing something off is worth
+ * more than spreading damage, and a strike that costs nothing has no reason to
+ * prefer a safe target over a dangerous one.
+ */
+function shellTarget(state: GameState, ship: Unit, aims: Array<[number, number]>): Shot | null {
+  const shots = abilityTargets(state, ship, 'ranged');
+  if (shots.length === 0) return null;
+  const scored = shots.map((target) => {
+    const city = cityAt(state, target.x, target.y);
+    return {
+      target,
+      inTown: city !== undefined,
+      onTarget: aims.some(([x, y]) => x === target.x && y === target.y),
+    };
+  });
+  scored.sort(
+    (a, b) =>
+      Number(b.onTarget) - Number(a.onTarget) ||
+      Number(b.inTown) - Number(a.inTown) ||
+      a.target.hp - b.target.hp,
+  );
+  const best = scored[0];
+  return { target: best.target, onTarget: best.onTarget };
+}
+
+/** Take the shot. */
+function shell(state: GameState, ship: Unit, shot: Shot): boolean {
+  const out = useAbility(state, ship, 'ranged', shot.target);
+  if (!out.ok) return false;
+  NAVAL_TRACE.shellShots++;
+  NAVAL_TRACE.shellDamage += out.amount ?? 0;
+  if (out.killed) NAVAL_TRACE.shellKills++;
+  if (shot.onTarget) NAVAL_TRACE.shellAtTarget++;
+  return true;
+}
+
+/**
+ * Go and stand somewhere the town a boatload of ours is sailing for can be
+ * shelled from.
+ *
+ * The nearest water tile at exactly reach of it. Deliberately a search over
+ * the ring rather than a step toward the town: a warship that simply closes
+ * ends up **alongside**, where the one thing it cannot do is shell anything.
+ */
+function takeAimAtSea(state: GameState, ship: Unit, aims: Array<[number, number]>): boolean {
+  if (aims.length === 0 || ammoLeft(ship) <= 0) return false;
+  const near = unitType(ship.type).range;
+  const far = unitReach(ship);
+  if (far <= 1) return false;
+
+  let best: [number, number] | null = null;
+  let bestAway = Infinity;
+  for (const [tx, ty] of aims) {
+    for (let y = Math.max(0, ty - far); y <= Math.min(state.height - 1, ty + far); y++) {
+      for (let x = Math.max(0, tx - far); x <= Math.min(state.width - 1, tx + far); x++) {
+        const d = distance(x, y, tx, ty);
+        if (d < near || d > far) continue;
+        if (!isWater(state, x, y)) continue;
+        const here = x === ship.x && y === ship.y;
+        if (!here && unitAt(state, x, y)) continue;
+        const away = distance(ship.x, ship.y, x, y);
+        if (away >= bestAway) continue;
+        best = [x, y];
+        bestAway = away;
+      }
+    }
+  }
+  // Already standing on the best firing position and still here means there
+  // was nothing to shoot from it -- the garrison moved, or the fog closed.
+  if (!best || bestAway === 0) return false;
+  if (routeTo(state, ship, best[0], best[1]) === null) return false;
+  moveToward(state, ship, best[0], best[1]);
+  NAVAL_TRACE.shellAimed++;
+  return true;
+}
+
+/**
+ * An empty magazine goes home.
+ *
+ * Last of the warship's branches but one, so a dry ship still rams what is
+ * alongside and still hunts: a warship without missiles is not out of the
+ * fight, it is back to what it was before this section. Going home is what it
+ * does instead of wandering.
+ */
+function restockAtSea(state: GameState, ship: Unit): boolean {
+  if (ammoLeft(ship) > 0) return false;
+  if (resupplyBlocked(state, ship) === null) {
+    resupply(state, ship);
+    NAVAL_TRACE.shellRestocks++;
+    return true;
+  }
+  const port = playerCities(state, ship.owner)
+    .filter((c) => isCoastal(state, c))
+    .sort((a, b) => distance(ship.x, ship.y, a.x, a.y) - distance(ship.x, ship.y, b.x, b.y))[0];
+  if (!port) return false;
+  const alongside = DIRS8.map(([dx, dy]) => [port.x + dx, port.y + dy] as [number, number]).filter(
+    ([x, y]) => x >= 0 && y >= 0 && x < state.width && y < state.height && isWater(state, x, y),
+  );
+  const spot = reachable(state, ship, alongside);
+  if (!spot || (spot[0] === ship.x && spot[1] === ship.y)) return false;
+  moveToward(state, ship, spot[0], spot[1]);
+  return true;
+}
+
 function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
+  NAVAL_TRACE.shellTurns++;
   const viewer = state.players[ship.owner];
   const enemies = state.units.filter(
     (u) => u.owner !== ship.owner && viewer.visible[idx(u.x, u.y, state.width)],
@@ -964,6 +1179,18 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     tryStep(state, ship, adjacent.e.x, adjacent.e.y);
     return;
   }
+
+  // Section 223. The counters above the lever, so the control arm answers
+  // "was there ever a shot" without firing one.
+  const aims = landingsAhead(state, ship.owner);
+  const shot = shellTarget(state, ship, aims);
+  if (shot) NAVAL_TRACE.shellChances++;
+  if (ammoLeft(ship) <= 0) NAVAL_TRACE.shellDry++;
+  // A shot already in hand, taken before the hunt: steaming off after a hull
+  // we may not catch is worth less than damage that lands now and costs
+  // nothing. What is *alongside* still comes first, above -- that is a fight
+  // already judged won, and a warship cannot shell what it is touching.
+  if (NAVAL.bombard > 0 && shot && shell(state, ship, shot)) return;
 
   // A ship worth sinking within reach: carriers first, they are full of people.
   const prey = enemies
@@ -990,6 +1217,16 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     }
   }
 
+  // Section 223: go and get a shot at the town a boatload of ours is sailing
+  // for. Above the escort branch because this *is* escorting, usefully -- and
+  // below the hunt, so a carrier full of enemy soldiers is still the better
+  // prize. Firing on arrival mirrors the land AI, which aims and then shoots.
+  if (NAVAL.bombard > 0 && NAVAL.bombardAim > 0 && takeAimAtSea(state, ship, aims)) {
+    const now = shellTarget(state, ship, aims);
+    if (now) shell(state, ship, now);
+    return;
+  }
+
   // Keep a loaded carrier company.
   const convoy = carriers(state, ship.owner)
     .filter((c) => (c.cargo?.length ?? 0) > 0 && distance(c.x, c.y, ship.x, ship.y) <= NAVAL.huntRange)
@@ -1004,6 +1241,9 @@ function actWarship(state: GameState, ship: Unit, helpers: NavalHelpers): void {
     }
     return;
   }
+
+  // Section 223: nothing to do and nothing to do it with. Go and fill up.
+  if (NAVAL.bombard > 0 && restockAtSea(state, ship)) return;
 
   wander(state, ship);
 }

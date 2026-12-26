@@ -1476,6 +1476,34 @@ const buildArms = (): Arm[] => {
     ];
   }
 
+  /**
+   * Section 223: the warships shell the shore.
+   *
+   * `SWEEP_SHELL=1` lets a warship take a shot it already has.
+   * `SWEEP_SHELL=aim` also lets it **move** to get one, at the town a boatload
+   * of ours is sailing for -- which is section 118's actual sentence and the
+   * half that gives up the hunt and the escort to do it.
+   *
+   * As with the beach, the existence read comes free off any archipelago
+   * control: `chances` in the `shell` table counts the shots a warship had and
+   * is counted on every arm. If the control says a warship is never within two
+   * tiles of anything, neither arm below can reach, and the honest next move
+   * is to find out why rather than to turn the lever up.
+   */
+  if (process.env.SWEEP_SHELL) {
+    const aim = process.env.SWEEP_SHELL === 'aim' || process.env.SWEEP_SHELL === '2';
+    return [
+      research('archipelago', () => {
+        NEW_GAME.world = 'archipelago';
+      }),
+      research(aim ? 'shell, aimed' : 'shell', () => {
+        NEW_GAME.world = 'archipelago';
+        NAVAL.bombard = 1;
+        NAVAL.bombardAim = aim ? 1 : 0;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_FLEET) {
     const which = process.env.SWEEP_FLEET;
     const wait = Number(process.env.SWEEP_WAIT ?? 4);

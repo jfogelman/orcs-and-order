@@ -165,6 +165,10 @@ export const control = () => {
   // out of the six nearest coast tiles. Both off in the control.
   NAVAL.beachRoom = 0;
   NAVAL.beachWindow = 6;
+  // Section 223: the warships can shell the shore now and the AI has never
+  // once done it. Both off in the control, which is the game as played.
+  NAVAL.bombard = 0;
+  NAVAL.bombardAim = 0;
   RAIDER_TIERS.enabled = true;
   // Section 120 measured the chieftain's summons on and shipped them on, so a
   // control that left them off would be measuring a game nobody plays.
