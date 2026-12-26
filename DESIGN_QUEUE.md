@@ -25319,3 +25319,76 @@ honest question is about `ALT_VICTORY` rather than about boats.
 
 Headline, three games a cell and therefore not evidence: caps 18.0/17.7 ->
 21.3/18.0, fights 467/509 -> 535/508, party 1.56/1.54 -> 1.86/1.63.
+
+## 225. What actually ends a game
+
+Section 224's write-up ended on the observation that conquest endings were 0
+across twenty archipelago arms, and said the next honest question was about the
+endings rather than about boats. This is that read. **No code changed.** It is a
+tally of the headline ending columns in the sweep reports already on disk,
+restricted to **control arms only** -- the labels `archipelago`, `as shipped`
+and `control` -- so it describes the shipped game and not anybody's treatment.
+
+| ending | continent | archipelago |
+| --- | --- | --- |
+| conquest | **4 (1.2%)** | **0 (0.0%)** |
+| dominance | 70 (20.4%) | 16 (6.8%) |
+| points | 30 (8.7%) | 10 (4.3%) |
+| portal | 10 (2.9%) | 42 (17.9%) |
+| object | 60 (17.5%) | 72 (30.8%) |
+| hive | 131 (38.2%) | 72 (30.8%) |
+| circle | 2 (0.6%) | 0 |
+| party | 36 (10.5%) | 22 (9.4%) |
+| **built endings together** | **239 (69.7%)** | **208 (88.9%)** |
+
+468 continent games, 343 decided; 276 archipelago games, 234 decided. Shares are
+of *decided* games; the rest ran out the harness's turn cap (27% and 15%).
+
+**Conquest is not an archipelago problem. It is 1.2% of the whole game.** Five
+sections of naval work were measured against an outcome that happens four times
+in 343 games on a continent, where there is no water to cross at all. That is
+the context those five nulls belong in, and it was not visible from inside any
+one of them.
+
+**And it has a concrete consequence: a shipped lever's stated reasoning is
+three months out of date.** `DOMINANCE.share` is 0.75, and the comment above it
+says why -- that dominance should be a backstop rather than a routine ending,
+because *"since the AI learned to march, conquest ends thirty-five of fifty-four
+on its own"*. Sixty-five per cent. That lever was set on 2026-08-27 (#33).
+Section 110 shipped the Portal and the Object on 2026-09-14, the Hive's ending
+followed, and nobody re-derived it. Conquest now ends 1.2% of games and
+*dominance is carrying 20.4%* -- it is not a backstop, it is the second most
+common way a continent game ends, and the 108-game table in that comment
+measured a game that no longer exists.
+
+The comment is not wrong about what it measured. It is answering a question the
+game stopped asking.
+
+### What this does not say
+
+- **Not that the built endings are a mistake.** They were built in section 110
+  precisely so a game would end, and they do. 70% and 89% is them working.
+- **Not a controlled result.** It is a population read across five weeks and
+  many commits, and the two windows do not even overlap -- the continent rows
+  are 2026-12-07..23 and the archipelago rows 12-24..26. It is a good
+  description of the shipped game and it is not an experiment.
+- **Not an attribution.** That alt victories *ate* conquest is the obvious
+  story and this tally cannot prove it. The arm that would is `ALT_VICTORY.
+  enabled = false`, which the lever's own comment says is the pre-110 game.
+
+### Three questions worth asking, in the order I would ask them
+
+1. **Re-derive `DOMINANCE.share`.** It is the only shipped number here whose
+   justification is provably stale, and the measurement is the one its own
+   comment already specifies: 0.6 against 0.75 against off, which is now a
+   different question than when it was last run. Cheapest, and it is maintenance
+   rather than design.
+2. **Is a military game meant to be winnable?** Conquest at 1.2% means the
+   answer today is effectively no, and that is a design question for Jeremy and
+   not a number. If yes, the lever is `ALT_VICTORY.portalTurns` and
+   `objectTurns` -- both 15 -- or the ending works' costs, because a built
+   ending that lands around turn 200 finishes before an elimination can.
+3. **The Hive's ending is 38% of decided continent games**, the single most
+   common outcome in the game, and section 125 priced it by arrival turn rather
+   than against this. Worth knowing whether one faction's ending dominating is
+   intended before anything else is tuned.
