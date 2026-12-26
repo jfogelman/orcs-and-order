@@ -602,6 +602,9 @@ export interface Outcome {
   invasionDepartTimeout: number;
   invasionBerths: number;
   invasionStuck: number;
+  beachPicks: number;
+  beachRoomChosen: number;
+  beachRoomBest: number;
   /**
    * Spy units alive at the end, per side.
    *
@@ -756,6 +759,9 @@ const spyCounts = () => ({
   invasionDepartTimeout: NAVAL_TRACE.invasionDepartTimeout,
   invasionBerths: NAVAL_TRACE.invasionBerths,
   invasionStuck: NAVAL_TRACE.invasionStuck,
+  beachPicks: NAVAL_TRACE.beachPicks,
+  beachRoomChosen: NAVAL_TRACE.beachRoomChosen,
+  beachRoomBest: NAVAL_TRACE.beachRoomBest,
 });
 
 type SpyCounts = ReturnType<typeof spyCounts>;
@@ -1345,6 +1351,9 @@ export interface Summary {
   invasionDepartTimeout: number;
   invasionBerths: number;
   invasionStuck: number;
+  beachPicks: number;
+  beachRoomChosen: number;
+  beachRoomBest: number;
   /**
    * Section 158: treaties a game, kin against the rest. Reported as a pair
    * because either on its own is unreadable.
@@ -1527,6 +1536,9 @@ export function summarise(results: ArmResult[]): Summary[] {
     invasionDepartTimeout: mean(r.outcomes.map((o) => o.invasionDepartTimeout)),
     invasionBerths: mean(r.outcomes.map((o) => o.invasionBerths)),
     invasionStuck: mean(r.outcomes.map((o) => o.invasionStuck)),
+    beachPicks: mean(r.outcomes.map((o) => o.beachPicks)),
+    beachRoomChosen: mean(r.outcomes.map((o) => o.beachRoomChosen)),
+    beachRoomBest: mean(r.outcomes.map((o) => o.beachRoomBest)),
     // Pooled over the arm rather than averaged over per-game means, so a game
     // with one late find does not outweigh a game with nine early ones.
     spyFindTurn: (() => {
@@ -1772,6 +1784,35 @@ export function report(results: ArmResult[]): string {
         pad(per(r.invasionStuck, r.invasionLandings), 8),
     );
 
+  // ---- section 222: was there a roomier beach? ---------------------------
+  //
+  // One row, and the whole section turns on the gap between two of its
+  // numbers. `chosen` is the free land next to the beach the carrier actually
+  // sailed for; `best` is the most any candidate in the window offered.
+  //
+  // If `gap` is near zero the coast around a town is uniformly cramped, there
+  // was never a better beach to pick, and no lever here can reach anything.
+  // If it is a tile or more, the pick is leaving room on the table and
+  // `beachRoom` has something to take.
+  //
+  // `best` does not ask whether a ship could sail to the tile, so it is an
+  // upper bound and `gap` is the most a perfect chooser could win, not what
+  // one would win. A lever measured at less than `gap` is not thereby broken.
+  const beachHead =
+    `${'beach'.padEnd(18)}${'set'.padEnd(10)}${pad('picks', 9)}${pad('chosen', 9)}` +
+    `${pad('best', 9)}${pad('gap', 9)}`;
+  const beachBody = rows
+    .filter((r) => r.beachPicks > 0)
+    .map(
+      (r) =>
+        r.arm.padEnd(18) +
+        r.set.padEnd(10) +
+        pad(r.beachPicks.toFixed(1), 9) +
+        pad(per(r.beachRoomChosen, r.beachPicks), 9) +
+        pad(per(r.beachRoomBest, r.beachPicks), 9) +
+        pad(per(r.beachRoomBest - r.beachRoomChosen, r.beachPicks), 9),
+    );
+
   // ---- and then each side, one block apiece ------------------------------
   //
   // **A block rather than more columns.** The old row carried the Horde's and
@@ -1839,6 +1880,7 @@ export function report(results: ArmResult[]): string {
     ...(seaBody.length > 0 ? [seaHead, '-'.repeat(seaHead.length), ...seaBody, ''] : []),
     ...(fleetBody.length > 0 ? [fleetHead, '-'.repeat(fleetHead.length), ...fleetBody, ''] : []),
     ...(loadBody.length > 0 ? [loadHead, '-'.repeat(loadHead.length), ...loadBody, ''] : []),
+    ...(beachBody.length > 0 ? [beachHead, '-'.repeat(beachHead.length), ...beachBody, ''] : []),
     pairHead,
     '-'.repeat(pairHead.length),
     ...pairBody,
@@ -1948,6 +1990,9 @@ export function rawRows(results: ArmResult[]): string {
     ['invasionDepartTimeout', (o) => o.invasionDepartTimeout],
     ['invasionBerths', (o) => o.invasionBerths],
     ['invasionStuck', (o) => o.invasionStuck],
+    ['beachPicks', (o) => o.beachPicks],
+    ['beachRoomChosen', (o) => o.beachRoomChosen],
+    ['beachRoomBest', (o) => o.beachRoomBest],
   ];
   const cols = [
     'arm',

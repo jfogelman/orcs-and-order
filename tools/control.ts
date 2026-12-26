@@ -161,6 +161,10 @@ export const control = () => {
   // time and landed the moment they arrived. Both off in the control.
   NAVAL.sharedTarget = false;
   NAVAL.rendezvous = 0;
+  // Section 222: the beach has always been the one nearest the town, chosen
+  // out of the six nearest coast tiles. Both off in the control.
+  NAVAL.beachRoom = 0;
+  NAVAL.beachWindow = 6;
   RAIDER_TIERS.enabled = true;
   // Section 120 measured the chieftain's summons on and shipped them on, so a
   // control that left them off would be measuring a game nobody plays.

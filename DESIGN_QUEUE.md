@@ -24324,3 +24324,93 @@ the obvious thing to measure and the obvious thing to be suspicious of, and
 `invasionBerths` and `invasionStuck` are the columns that would catch it
 backfiring. Nothing here argues for `sharedTarget`, whose ceiling is still
 under one voyage a game.
+
+## 222. The archipelago war, piece three: a beach with room on it
+
+Section 221 decomposed a landing party of 1.65 soldiers and found the binding
+step at the shore: **1.99 free tiles against 2.49 aboard**. Two soldiers step
+off and the third has nowhere to stand, so the voyage needs a second landing
+and the "invasion" arrives in instalments.
+
+The beach is chosen in one line, `naval.ts`:
+
+```ts
+const landing = reachable(state, ship, coastOf(state, mass, target.x, target.y, …));
+```
+
+`coastOf` sorts the island's entire coast by distance to the town. `reachable`
+takes the first of the nearest **six** it can sail to. Nothing anywhere asks
+how many free land tiles that water tile touches. A carrier can be sent to a
+tile wedged in a cove touching one beach tile while a tile two steps along an
+open shore touches four.
+
+And `landingTiles` excludes any tile with a unit on it -- including the soldier
+who just landed -- which is why 2.49 aboard, 1.99 berths and 0.46 stuck line up
+as exactly as they do.
+
+### The existence question, which comes first
+
+**Is there a roomier beach to pick?** This is a hypothesis about the shape of
+maps, not a defect, and it is cheap to be wrong about. If the coast around a
+town is uniformly cramped there is nothing to choose between, and no lever here
+reaches anything.
+
+Three counters, on every arm including the control:
+
+- `beachPicks` -- invasion beaches chosen.
+- `beachRoomChosen` -- free land next to the beach actually sailed for, on the
+  target's own landmass.
+- `beachRoomBest` -- the most any candidate in the window offered.
+
+The report prints them as one row with the gap between the last two, because
+that gap is the entire section. **No arm is needed for this read**: any
+archipelago run's control arm already answers it.
+
+`beachRoomBest` does not test whether a ship could sail to the tile. Testing
+all six would cost five extra pathfinds a decision on every arm to answer a
+question that may well be "no", so the gap is an **upper** bound -- the most a
+perfect chooser could win, not what one would win. A lever measuring less than
+the gap is not thereby broken.
+
+`beachRoom` is the honest count where 221's `invasionBerths` was not: it asks
+which landmass a tile belongs to, because a beach touching two islands offers
+no way onto the one the town is on.
+
+### Slice 1: a floor, not a score (`NAVAL.beachRoom`, default 0)
+
+Jeremy's call. Nearest-first stays the rule; a beach is only skipped when it is
+genuinely cramped, and if no candidate clears the floor the nearest is taken
+regardless -- so the worst this can do is what happens now.
+
+The floor is capped at the soldiers actually aboard, so 3 reads as "room for
+the whole boatload" and a two-man load never walks north for room it has no use
+for. It is a number rather than a switch because a floor of one is worth
+something on an islet that can never take three: the tests pin a nearest beach
+with room for **nobody at all**, whose only land neighbour is the town itself.
+
+**Why not a score.** A beach scored on room against distance will land the wave
+a long walk from the town, and soldiers walking in one at a time are 221's
+piecemeal attack moved inland, where no counter is watching.
+
+### Slice 2: the window (`NAVAL.beachWindow`, default 6)
+
+Six is what the game has always considered and the control keeps it. It is a
+lever because it is the rival explanation: if the roomy beaches are mostly the
+seventh-nearest and further, `beachRoom` measures null for a reason that has
+nothing to do with room. Each extra tile costs a pathfind per decision, so
+widening is not free and waits on evidence.
+
+A test pins the trap directly -- at a window of three the existence read itself
+reports a gap of zero, because `best` is read over the window.
+
+### Arms
+
+`SWEEP_BEACH=<n>` sets the floor, `SWEEP_WINDOW=<n>` the width; either or both.
+Neither is worth paying for until the gap has shown itself.
+
+### No Orcpedia entry
+
+Nothing here is visible to a player. Both levers are off, the counters are
+sweep-only, and with the floor off the chooser returns exactly the tile it
+returned before. Bombardment remains the piece of this arc that is a real rule
+and ships with its entry.
