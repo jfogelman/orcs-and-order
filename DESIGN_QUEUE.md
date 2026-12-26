@@ -25457,3 +25457,54 @@ across a lever that did not bite.
 
 Nothing threw, which is the whole reason for spending six minutes before
 ninety-seven.
+
+### The 324: three quarters survives, three fifths is now the whole game
+
+324 games, 98 min, `SWEEP_DOM=1`. Control arms read against each other.
+
+| arm | set | unfin | turns | dom endings | con |
+| --- | --- | --- | --- | --- | --- |
+| as shipped | tuned | 14 | 261 | 11 | 0 |
+| as shipped | held-out | 9 | 241 | 10 | 0 |
+| share 0.6 | tuned | **1** | **159** | **52 of 54** | 0 |
+| share 0.6 | held-out | **0** | **169** | **47 of 54** | 0 |
+| dominance off | tuned | 17 | 270 | -- | 2 |
+| dominance off | held-out | 12 | 252 | -- | 2 |
+
+Wins a side, pooled over both sets (108 games an arm):
+
+| side | as shipped | share 0.6 | off |
+| --- | --- | --- | --- |
+| Orcs | 7 | 14 | 8 |
+| **Kingdom** | **34** | **64** | **27** |
+| **Hivekin** | **26** | **11** | **28** |
+| Wandering | 4 | 8 | 3 |
+| Unbound | 14 | 10 | 13 |
+
+**Three fifths is not a looser threshold any more, it is the ending.** 99 of
+216 games end on it, ninety turns early, and it hands the Kingdom nearly twice
+its wins (64 against 34, p < 0.0001) while halving the Hive's (11 against 26,
+p = 0.011). Section 23 wrote the warning itself -- a mechanic denominated in
+cities held favours whoever holds cities best -- and at five seats the margin
+it warned about is no longer the two games it was then. Decisively rejected.
+
+**Three quarters survives, and on its own merits rather than on the stale
+premise.** Against *off* it moves no balance: the Kingdom's 34 against 27 is
+p = 0.36 and no other seat moves at all. What it buys is the clock -- about ten
+turns sooner, and three games a set fewer left at the turn limit. That is a
+backstop doing a backstop's job. The number stays at 0.75; only the sentence
+explaining why it is needed had to be rewritten, because it is no longer
+catching stalled *conquests*, it is catching games where nobody's ending
+matures.
+
+**And one thing to not re-find later: conquest goes 0 to 4 of 216 with
+dominance off.** Dominance was pre-empting the last few eliminations. It is
+consistent on both sets and it is still four games (p = 0.12), so it is a note
+and not a finding -- but it does mean conquest's 1.2% is very slightly
+understated by the shipped ending rather than entirely by the AI.
+
+**Shipped: the comment, not the number.** `DOMINANCE.share` stays 0.75 and
+`DOMINANCE.enabled` stays on. The 108-game table from section 23 is replaced
+with this one. **No Orcpedia entry**, and the reason is the usual one: nothing
+a player can see has changed, and the in-game rule the pedia already describes
+-- hold most of the world for ten turns -- is still exactly the rule.
