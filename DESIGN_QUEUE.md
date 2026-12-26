@@ -24273,3 +24273,54 @@ Caps at three games a set are noise and are not quoted here.
 So the order changed: the rendezvous is worth an arm and the shared target is
 not, and both are behind a question about whether a boatload of 1.65 is the
 thing actually worth fixing.
+
+### Measured: why a boatload is 1.65
+
+The counters ran on the same 12 games, `SWEEP_FLEET=share SWEEP_PER_BASE=1`,
+2026-12-25. The control arm came back byte-identical on the figures the first
+smoke had already read -- 82 voyages, 98 landings, 162 soldiers landed, 1.65 a
+landing -- which is the check that the instrument did not change the game.
+
+Pooled over the control arm's six games:
+
+| counter | total | per |
+| --- | --- | --- |
+| voyages set | 82 | - |
+| soldiers aboard at departure | 204 | **2.49** of three seats |
+| sailed on the clock, not full | 30 | **37%** of voyages |
+| landings | 98 | **1.20** a voyage |
+| soldiers landed | 162 | **1.65** a landing |
+| free tiles at the beach | 195 | **1.99** a landing |
+| left aboard for want of a tile | 45 | **0.46** a landing |
+
+Both candidates are real, and neither is the whole of it. Three seats become
+1.65 soldiers in three roughly equal steps:
+
+1. **3.00 to 2.49** -- the boat sails part-loaded. Thirty-seven per cent of
+   voyages set out on the eight-turn clock rather than full. (The two fixtures
+   had already hinted at this for free: the `sailedWith` values they picked up
+   are 2, 3, 2, 3, mean 2.5.)
+2. **2.49 to 1.98 ashore a voyage** -- a fifth of the soldiers who boarded
+   never reach land inside the measured game. One game in six here ran to the
+   turn limit, so some of that is truncation rather than a real loss.
+3. **1.98 to 1.65 a landing** -- what does land arrives in instalments, 1.20
+   landings to a voyage.
+
+The step underneath all three is the last row of the table. **A three-seat
+carrier is arriving at a two-tile beach.** 1.99 free tiles against 2.49
+soldiers aboard means even a boat that sailed full could not put everyone
+ashore in one turn, so 0.46 stay aboard each landing and the voyage needs a
+second one. That reverses the order the two candidates were listed in: the
+part-loading is real but second, and `invasionWait` is not the lever to reach
+for first.
+
+`berths` counts every tile `landingTiles` will unload onto, without asking
+which landmass it belongs to, so 1.99 is an **upper** bound on useful berths.
+The constraint is at least this tight and may be tighter.
+
+What this does to the two levers of this section: a rendezvous that brings a
+second carrier alongside puts two boats on the same two-tile beach. It is now
+the obvious thing to measure and the obvious thing to be suspicious of, and
+`invasionBerths` and `invasionStuck` are the columns that would catch it
+backfiring. Nothing here argues for `sharedTarget`, whose ceiling is still
+under one voyage a game.
