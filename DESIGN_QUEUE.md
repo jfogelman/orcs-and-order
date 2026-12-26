@@ -24805,3 +24805,65 @@ conquest endings are **0 across 432 archipelago games**, and three sections
 have now priced an invasion improvement at nothing. The thing this run can
 still settle cheaply is the one the control answers -- whether a warship is
 ever in position to shell at all.
+
+### The smoke: it reaches easily, and spends itself on the wrong people
+
+`SWEEP_SHELL=aim SWEEP_PER_BASE=1`, 12 games, 5.2 min, 2026-12-26.
+
+| shell | set | turns | chances | shots | onTgt | dmg/shot | kills | aimed | dry | restock |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| control | tuned | 268.0 | **47.3** | 0.0 | 0.0 | - | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | held-out | 206.0 | **27.3** | 0.0 | 0.0 | - | 0.0 | 0.0 | 0.0 | 0.0 |
+| shell, aimed | tuned | 294.3 | 53.3 | **54.0** | 5.0 | 2.40 | 1.3 | 5.0 | **56.7** | 4.7 |
+| shell, aimed | held-out | 183.0 | 18.7 | **20.0** | **0.0** | 1.97 | 0.7 | 6.0 | **27.7** | 1.3 |
+
+**1. The existence question is answered yes, and emphatically.** On the control
+a warship has a legal shot on **47.3 and 27.3 turns a game** and takes none of
+them. That is roughly one turn in six, and it is the first lever in this arc
+whose opportunity is abundant before the lever is touched -- the opposite of
+203, 204 and 210, where reach was the thing that failed. Whatever this
+measures, it will not measure null for want of a chance.
+
+**2. And it is a coastal nuisance, not an invasion.** `onTgt` is **5 of 54
+shots** on the tuned base and **0 of 20** on the held-out one. Section 118's
+actual sentence -- soften the garrison the turn before a landing -- is
+happening at 9% and 0%. The column was put in the table to be able to say
+exactly this, and it is saying it on the first run.
+
+**3. The magazine is the binding constraint, and it is being spent on
+bystanders.** A warship begins its turn empty on **56.7 and 27.7 turns a
+game** -- on the tuned base, *more often than it has a shot*. Restocks are
+4.7 and 1.3. So the ship fires itself dry on whoever is standing about, and
+then spends something like a fifth of its turns as a weaker version of the
+warship it was before this section. `dry` is itself a lower bound: a turn that
+ends in the ram branch returns before the count.
+
+### Two candidate causes, and the counter that tells them apart
+
+`aimed` is only 5.0 and 6.0 a game, and on the held-out base six aiming moves
+produced **zero** on-target shots. Two explanations fit:
+
+- **The window is too short.** `landingsAhead` needs a loaded carrier with a
+  live `voyage` *and* a visible garrison in the town it is sailing for. A
+  voyage lasts a few turns; the warship spends them sailing. By the time it
+  reaches the ring the boat has landed, the voyage is cleared, and the shot it
+  finally takes is not on target. "The turn before a landing" may require the
+  warship to be there **already**, which is a different rule.
+- **The branch is starved.** Lining up sits below the hunt, and restocking sits
+  below the hunt and the escort, so a warship with any prey or any convoy in
+  range never goes home and never goes to the ring.
+
+Nothing in this run separates them. The honest instrument is a pair of counters
+on the aim branch -- attempts, and attempts that ended in an on-target shot --
+plus a count of dry turns that reached the restock branch at all. **That is
+cheaper than another sweep and it is what 204 and 222 both say to do before
+touching a number.**
+
+### What the headline did, and why it is not evidence
+
+`caps` 18.0/13.3 -> 19.7/19.7, fights 404/437 -> 479/525, landings 24.7/9.7 ->
+35.3/22.0, party 1.66/1.62 -> 1.74/1.68. Everything up on both bases, which is
+the direction the mechanism predicts -- and it is **three games a cell**. A
+five-game swing is inside chance at 108; at three it is not a number at all.
+Conquest endings are 0 in all four arms, as they have been in all twelve
+archipelago arms measured since section 220.
