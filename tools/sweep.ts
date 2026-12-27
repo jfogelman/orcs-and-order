@@ -39,7 +39,7 @@ import { PREY, RAIDED } from '../src/sim/barbarians';
 import { RUINS } from '../src/sim/ruins';
 import { HIVE_ENDING, HIVEKIN, QUEEN } from '../src/sim/hivekin';
 import { ARRIVALS } from '../src/sim/arrivals';
-import { TECHS_BY_ID } from '../src/model/techs';
+import { TECHS, TECHS_BY_ID } from '../src/model/techs';
 import { BURROW } from '../src/sim/burrow';
 import { PILLAGE, ROADS, connectedByRoad } from '../src/sim/roads';
 import { POSTS } from '../src/sim/posts';
@@ -50,7 +50,46 @@ import { SACKING } from '../src/sim/movement';
 import { BEAKERS_PER_TRADE } from '../src/sim/research';
 import { SPECIALS } from '../src/model/terrain';
 import { SPELL_TURNS } from '../src/sim/status';
-import { ALT_VICTORY } from '../src/sim/endings';
+import { ALT_VICTORY, endingFor, endingWorks, workStanding } from '../src/sim/endings';
+
+/**
+ * The advance that opens this faction's works, read off the tech table.
+ *
+ * Copied deliberately from `endingsprobe.run.test.ts` rather than imported
+ * from it: a probe importing the sweep is the direction this repo's
+ * dependencies run, and the reverse would make every sweep load a probe. It
+ * reads the advance off `endingWorks` and `TECHS`, so re-rooting an ending
+ * keeps both right without either being edited.
+ */
+function openingAdvance(faction: FactionId): string | null {
+  const kind = endingFor(faction);
+  if (!kind) return null;
+  const works = endingWorks(kind).map((w) => w.id);
+  return TECHS.find((x) => x.buildings.some((b) => works.includes(b)))?.id ?? null;
+}
+
+/**
+ * Whether this side has learned the advance that opens its own ending --
+ * `undefined` for a side that no longer holds a city.
+ *
+ * Exported so the rule can be tested without playing a game. The `undefined`
+ * is the entire point of the function and a test that cannot reach it is a
+ * test of `meanPerSide` instead, which is how the first version of this
+ * shipped green against code that did not have it.
+ */
+export function endingRoadOf(state: GameState, id: number): number | undefined {
+  if (playerCities(state, id).length === 0) return undefined;
+  const advance = openingAdvance(state.players[id].faction);
+  return advance && state.players[id].techs.includes(advance) ? 1 : 0;
+}
+
+/** How many of this side's works stand; `undefined` once it holds no city. */
+export function endingWorksOf(state: GameState, id: number): number | undefined {
+  if (playerCities(state, id).length === 0) return undefined;
+  const kind = endingFor(state.players[id].faction);
+  if (!kind) return 0;
+  return endingWorks(kind).filter((w) => workStanding(state, id, w.id)).length;
+}
 import { DOMINANCE, REGEN, SCORE_WEIGHTS, beginPlayerTurn, endPlayerTurn } from '../src/sim/turn';
 import { FOLLIES } from '../src/sim/follyEffects';
 import { TERRAFORM } from '../src/sim/terraform';
@@ -406,6 +445,24 @@ export interface Outcome {
   population: PerSide;
   units: PerSide;
   techs: PerSide;
+  /**
+   * Section 227: whether this side learned the advance that opens its own
+   * ending, and how many of its three works are standing at the end.
+   *
+   * The split section 154 named and `endingsprobe` already reports -- a side
+   * that never learns the advance is stopped by **the road**, one that learns
+   * it and builds none is stopped by **the price**. It lives here because the
+   * probe cannot answer it: at nine seeds a set the Wandering Folk and the
+   * Unbound both read 3/18 learned and 0/18 built, while the sweep's 108 games
+   * say one of them converts ten endings and the other none. The discriminating
+   * signal is in this file's sample size, not the probe's.
+   *
+   * Computed exactly as `endingsprobe` computes it, off `endingWorks` and the
+   * tech table rather than a hard-coded list, so re-rooting an ending does not
+   * silently stop this counting.
+   */
+  endRoad: PerSide;
+  endWorks: PerSide;
   ladder: PerSide;
   /** How it ended, or null for a game still going when the half-turns ran out. */
   victory: VictoryKind | null;
@@ -990,6 +1047,18 @@ export function playGame(
   /** A measure taken for every side that was in the game, keyed by seat. */
   const each = (f: (id: number) => number): PerSide =>
     Object.fromEntries(contending.map((p) => [seat(p.id), f(p.id)]));
+  /**
+   * Section 227: the same, for a column that is only defined for some sides.
+   *
+   * A seat whose value is `undefined` is left out of the row entirely rather
+   * than written as a zero, because `meanPerSide` divides by the values it
+   * saw -- so leaving it out is what makes a mean conditional, and writing a
+   * zero is what would quietly make it wrong.
+   */
+  const eachWhere = (f: (id: number) => number | undefined): PerSide =>
+    Object.fromEntries(
+      contending.map((p) => [seat(p.id), f(p.id)]).filter(([, v]) => v !== undefined),
+    );
   const winnerSeat = state.winner;
   return {
     seed,
@@ -1004,6 +1073,18 @@ export function playGame(
     population: each((id) => playerCities(state, id).reduce((n, c) => n + c.size, 0)),
     units: each((id) => playerUnits(state, id).length),
     techs: each((id) => state.players[id].techs.length),
+    // Both of these are **conditional on the side still holding a city**, and
+    // emit `undefined` otherwise -- `meanPerSide` skips those and divides by
+    // what it saw, so the mean reads "of the games it was still in".
+    //
+    // Section 227 built them as flat means over every game and that was wrong.
+    // Section 185 measured these sides bimodal: survivors finish largest on
+    // the board, eliminated games peak at one town. A flat road of 0.17 is
+    // then either "a sixth of survivors learn it" or "every survivor learns it
+    // and only a sixth survive", and those want opposite fixes. The `gone`
+    // column sits in the same row and is the denominator for both.
+    endRoad: eachWhere((id) => endingRoadOf(state, id)),
+    endWorks: eachWhere((id) => endingWorksOf(state, id)),
     ladder: each((id) => deepestGroup(per(id))),
     victory: state.victory ?? null,
     // Every side that was raided gets a key, and one that never was gets a
@@ -1322,6 +1403,10 @@ export interface Summary {
   population: PerSide;
   units: PerSide;
   techs: PerSide;
+  /** Section 227: share of games the side learned its ending advance in. */
+  endRoad: PerSide;
+  /** And how many of its three works stand at the end, on average. */
+  endWorks: PerSide;
   combats: number;
   captures: number;
   /**
@@ -1532,6 +1617,8 @@ export function summarise(results: ArmResult[]): Summary[] {
     population: meanPerSide(r.outcomes, (o) => o.population),
     units: meanPerSide(r.outcomes, (o) => o.units),
     techs: meanPerSide(r.outcomes, (o) => o.techs),
+    endRoad: meanPerSide(r.outcomes, (o) => o.endRoad),
+    endWorks: meanPerSide(r.outcomes, (o) => o.endWorks),
     combats: mean(r.outcomes.map((o) => o.combats)),
     captures: mean(r.outcomes.map((o) => o.captures)),
     routes: countBy(r.outcomes.map((o) => o.victory ?? 'unfinished')),
@@ -1986,7 +2073,7 @@ export function report(results: ArmResult[]): string {
   const blocks = sides.map((f) => {
     const subhead =
       `${label(f).padEnd(18)}${'set'.padEnd(10)}${pad('wins', 6)}${pad('cities', 8)}${pad('pop', 8)}` +
-      `${pad('gone', 6)}${pad('units', 8)}${pad('techs', 8)}${pad('sacked', 8)}${pad('joined', 8)}${pad('routes', 8)}${pad('routeG', 8)}` +
+      `${pad('gone', 6)}${pad('units', 8)}${pad('techs', 8)}${pad('road', 7)}${pad('works', 7)}${pad('sacked', 8)}${pad('joined', 8)}${pad('routes', 8)}${pad('routeG', 8)}` +
       `${pad('gold', 8)}${pad('paid', 7)}${pad('got', 7)}${pad('billed', 8)}${pad('took', 7)}` +
       `${pad('bought', 8)}${pad('sold', 7)}${pad('agents', 8)}${pad('aGone', 7)}`;
     const lines = rows.map(
@@ -1999,6 +2086,8 @@ export function report(results: ArmResult[]): string {
         pad(r.wipedOut[f] ?? '-', 6) +
         pad(cell(r.units, f, 1), 8) +
         pad(cell(r.techs, f, 1), 8) +
+        pad(cell(r.endRoad, f, 0, true), 7) +
+        pad(cell(r.endWorks, f, 1), 7) +
         pad(cell(r.sacks, f, 1), 8) +
         pad(cell(r.joined, f, 0, true), 8) +
         pad(cell(r.links, f, 1), 8) +
@@ -2076,6 +2165,8 @@ export function rawRows(results: ArmResult[]): string {
     ['Pop', (o) => o.population],
     ['Units', (o) => o.units],
     ['Techs', (o) => o.techs],
+    ['EndRoad', (o) => o.endRoad],
+    ['EndWorks', (o) => o.endWorks],
     ['Ladder', (o) => o.ladder],
     ['Sacked', (o) => o.sacks],
     ['Joined', (o) => o.joined],

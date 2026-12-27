@@ -25575,3 +25575,160 @@ a player can see, and the pedia already reads the ending prices off the data.
 
 **No sweep was run for this section, and none should be.** The measurement
 exists, it is two months old, and section 225's run reproduced it.
+
+## 227. The Wandering Folk, after the arc that fixed everything but the wins
+
+Section 226 left them as the only seat the field can distinguish from an even
+share: **4 wins of 108, p = 0.0002**. Sections 185-192 closed every candidate
+by measurement -- map and lateness, arrival package, protection, chooser
+priorities, settler price, the shield economy -- and section 192 shipped the
+real one, a clearance check blind to Hive towns. **Eliminations fell 63 to 40
+and the wins did not move at all.** So they survive now, they finish with the
+largest empire on the board in the games they survive (7.7 and 6.9 cities,
+section 185, ahead of the Kingdom's 7.4), and they win one game in
+twenty-seven.
+
+### What is already known, before anything is run
+
+- **Their ending essentially never fires.** `circle` was **0 of 108** in
+  section 225's control arm, against the Unbound's `party` at 10 and the Hive's
+  at 25 -- on *identical* works: 300/300/400 for both, no `requires`, no
+  faction discount. The Unbound's road is longer (1035 against 700) and they
+  learned the advance *less* often in section 171's table, 3/18 against 4/18,
+  and still convert. So whatever separates them sits after the road.
+- **The road is a weak prior and has been measured once.** Section 169 found
+  "how often a side learns its ending advance" monotone in the road's cost and
+  read it as the explanation; **section 172 moved that number alone across 324
+  games and found it does nothing** -- not monotone, sets disagreeing, the Hive
+  reaching its ending at every setting. `ENDING_ROAD` is all 1s on purpose, and
+  Jeremy's "Hivekin lengthen to match the others more closely" was answered by
+  that measurement rather than left undone.
+- **Their faction premium is real but is a units rule**, not a buildings one:
+  `differs` says a quarter more for soldiers and the Wanderer settler costs 25
+  against everyone's 20. The three works are the empires' flat 1000. The
+  advance itself is 200, the same as the Kingdom's and the Unbound's.
+
+### The instrument exists, and section 226's lesson says use it
+
+`tools/endingsprobe.run.test.ts` (`npm run endingsprobe`) already splits
+exactly this question per side -- *games, learned the advance, built every
+work, works standing* -- with its own words for it: a side that never learns it
+is stopped by **the road**, one that learns it and builds none is stopped by
+**the price**. It is the instrument section 171's table came from, it has not
+been run since **section 192 changed where latecomers are put down**, and it
+takes 9 games a set, **about 6 minutes, up to 12 for both**.
+
+**Pre-registered read**, against section 171's table (4/18 learned, for the
+Wandering Folk) on the same 18-game denominator:
+
+- **Primary: `learned the advance`.** Risen, with `built every work` still near
+  zero, means the road was a survival artefact and the gate is the price or the
+  clock. Still ~4/18 means the road is the gate after all and section 172's
+  null did not generalise off the Hive.
+- **Secondary: the Unbound's row**, which is the control for the whole
+  argument. They have the longer road and the same works and they convert; if
+  their row looks like the Wandering Folk's here, then the probe's 18 games
+  cannot see what the sweep's 108 can and the read is the wrong size.
+- **Confound on the record**: 9 seeds a set is a direction check and not a
+  measurement. Nothing ships off it. It chooses which of road, price and clock
+  gets the 216-game arm.
+
+No new column, no new instrument, nothing written for this section yet.
+
+### The probe answered "I cannot tell", which is what it was asked
+
+Both seed sets, 18 games, clean. Against section 171's table:
+
+| side | learned the advance | §171 had | built every work | works standing |
+| --- | --- | --- | --- | --- |
+| hivekin | 17/18 | 18/18 | 7/18 | 1.6 / 1.2 |
+| human | 11/18 | 10/18 | 2/18 | 0.4 / 0.8 |
+| orc | 7/18 | 5/18 | 1/18 | 0.4 / 0.8 |
+| **unbound** | **3/18** | 3/18 | **0/18** | 0.2 / 0.0 |
+| **wandering** | **3/18** | 4/18 | **0/18** | 0.4 / 0.0 |
+
+**The pre-registered secondary fired.** The Unbound -- the control for the
+whole argument -- read identically to the Wandering Folk, 3/18 learned and
+0/18 built, while the sweep's 108 games say the Unbound fire ten `party`
+endings and win 14 against a `circle` that fires none. The eighteen games hold
+zero of either ending, and at the sweep's rate about 1.7 were expected, so
+seeing none says nothing. **This probe cannot separate the two factions**, and
+running it again at nine seeds a set cannot change that.
+
+Weakly worth one line: the road figure did not move after section 192 put
+latecomers down somewhere survivable (4/18 to 3/18) while eliminations fell 63
+to 40 per 108. So "they never learn it because they die" gains no support --
+at n=18 that is suggestive and nothing more, and nothing here leans on it.
+
+### Shipped instead: the split moves into the sweep
+
+`endRoad` and `endWorks`, per side, in every per-side block as `road` and
+`works` -- a share and a mean of three. Computed exactly as `endingsprobe`
+computes it, off `endingWorks` and the tech table rather than a hard-coded
+list, so re-rooting an ending cannot silently stop either counting. The helper
+is copied into `sweep.ts` rather than imported from the probe, because the
+probes import the sweep and not the other way round.
+
+Eight threading sites, the seven in `sweep.ts` and the hand-built `outcome()`
+fixture in `tests/sweep-report.test.ts`. Three tests, all three failing
+against the old sweep: the header carries both columns, the road reads as a
+percentage and the works as a mean, and a side that learns the advance every
+game while building nothing reads 100% beside zero -- which is the price case
+stated as a row, and the whole point of carrying the pair.
+
+**Nothing was measured by this change and no sweep was run for it.** The next
+216- or 324-game run on any question answers section 227's for free, at six
+times the probe's sample, which is the only sample that has ever been able to
+see the difference. **No Orcpedia entry**: a sweep column is an instrument and
+a player cannot see it.
+
+### The column was wrong, and the question "what would the measurement be?" found it
+
+Asked what the arm would actually be, the answer turned out to be *not yet*,
+because the column could not have answered it.
+
+**`endRoad` was a flat mean over every game.** Section 185 measured these
+sides bimodal -- survivors finish largest on the board, eliminated games peak
+at one town -- so a road of 0.17 is either *a sixth of survivors learn it* or
+*every survivor learns it and only a sixth survive*. **Those want opposite
+fixes**, and a flat mean reports the same number for both. It is section 226's
+denominator again, one section later, on a column written in this one. This
+time it was caught before the run rather than after.
+
+Both columns are now **conditional on the side still holding a city**, via a
+new `eachWhere` beside `each`: a seat with no city is left out of the row, and
+`meanPerSide` divides by what it saw. `gone` is already in the same row and is
+the denominator.
+
+**And the first test of that fix was green against code that did not have the
+fix.** `tests/sweep-report.test.ts` hand-builds outcomes, so it exercises
+`meanPerSide` -- which already skipped `undefined` -- and never runs the
+capture where the change lives. The house rule caught it: run a new test
+against the old code and watch it fail, or it is not testing what its name
+says. The logic is now two exported functions, `endingRoadOf` and
+`endingWorksOf`, with `tests/endingColumns.test.ts` against them --
+**five tests, all five failing against the old sweep** -- including the one
+that states the distinction outright: eliminated reads `undefined`, alive and
+never-researched reads a real zero. The report test is relabelled as the
+contract test it actually is.
+
+### So what would the measurement be?
+
+Two paths, and the harness refuses the cheap one outright: *"A sweep needs at
+least two arms; one arm is a measurement of nothing."* So a read of the
+shipped game alone is not something this harness will do.
+
+1. **Free.** The next 216- or 324-game run on any question carries `road` and
+   `works` on its control arm. That is 108 games -- six times the probe -- and
+   costs nothing extra. It diagnoses road against price without a run of its
+   own.
+2. **Dedicated: 216 games, about 65 minutes.** Only worth it paired with a
+   treatment, and **the treatment is exactly what is not yet known.** Road
+   means `ENDING_ROAD.wandering`; price means a cost lever on the works; clock
+   means the fifteen-turn hold or the arrival turn. Picking one now is
+   guessing at the mechanism, which is what sections 186, 187, 188 and 169
+   each did before being corrected by a measurement.
+
+**The recommendation is 1.** Ship the columns, spend nothing, and let the
+question be answered by whatever sweep runs next -- then the arm is chosen by
+a number instead of by a story.
