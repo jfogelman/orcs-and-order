@@ -25575,3 +25575,62 @@ a player can see, and the pedia already reads the ending prices off the data.
 
 **No sweep was run for this section, and none should be.** The measurement
 exists, it is two months old, and section 225's run reproduced it.
+
+## 227. The Wandering Folk, after the arc that fixed everything but the wins
+
+Section 226 left them as the only seat the field can distinguish from an even
+share: **4 wins of 108, p = 0.0002**. Sections 185-192 closed every candidate
+by measurement -- map and lateness, arrival package, protection, chooser
+priorities, settler price, the shield economy -- and section 192 shipped the
+real one, a clearance check blind to Hive towns. **Eliminations fell 63 to 40
+and the wins did not move at all.** So they survive now, they finish with the
+largest empire on the board in the games they survive (7.7 and 6.9 cities,
+section 185, ahead of the Kingdom's 7.4), and they win one game in
+twenty-seven.
+
+### What is already known, before anything is run
+
+- **Their ending essentially never fires.** `circle` was **0 of 108** in
+  section 225's control arm, against the Unbound's `party` at 10 and the Hive's
+  at 25 -- on *identical* works: 300/300/400 for both, no `requires`, no
+  faction discount. The Unbound's road is longer (1035 against 700) and they
+  learned the advance *less* often in section 171's table, 3/18 against 4/18,
+  and still convert. So whatever separates them sits after the road.
+- **The road is a weak prior and has been measured once.** Section 169 found
+  "how often a side learns its ending advance" monotone in the road's cost and
+  read it as the explanation; **section 172 moved that number alone across 324
+  games and found it does nothing** -- not monotone, sets disagreeing, the Hive
+  reaching its ending at every setting. `ENDING_ROAD` is all 1s on purpose, and
+  Jeremy's "Hivekin lengthen to match the others more closely" was answered by
+  that measurement rather than left undone.
+- **Their faction premium is real but is a units rule**, not a buildings one:
+  `differs` says a quarter more for soldiers and the Wanderer settler costs 25
+  against everyone's 20. The three works are the empires' flat 1000. The
+  advance itself is 200, the same as the Kingdom's and the Unbound's.
+
+### The instrument exists, and section 226's lesson says use it
+
+`tools/endingsprobe.run.test.ts` (`npm run endingsprobe`) already splits
+exactly this question per side -- *games, learned the advance, built every
+work, works standing* -- with its own words for it: a side that never learns it
+is stopped by **the road**, one that learns it and builds none is stopped by
+**the price**. It is the instrument section 171's table came from, it has not
+been run since **section 192 changed where latecomers are put down**, and it
+takes 9 games a set, **about 6 minutes, up to 12 for both**.
+
+**Pre-registered read**, against section 171's table (4/18 learned, for the
+Wandering Folk) on the same 18-game denominator:
+
+- **Primary: `learned the advance`.** Risen, with `built every work` still near
+  zero, means the road was a survival artefact and the gate is the price or the
+  clock. Still ~4/18 means the road is the gate after all and section 172's
+  null did not generalise off the Hive.
+- **Secondary: the Unbound's row**, which is the control for the whole
+  argument. They have the longer road and the same works and they convert; if
+  their row looks like the Wandering Folk's here, then the probe's 18 games
+  cannot see what the sweep's 108 can and the read is the wrong size.
+- **Confound on the record**: 9 seeds a set is a direction check and not a
+  measurement. Nothing ships off it. It chooses which of road, price and clock
+  gets the 216-game arm.
+
+No new column, no new instrument, nothing written for this section yet.
