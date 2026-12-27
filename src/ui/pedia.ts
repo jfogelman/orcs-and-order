@@ -18,6 +18,7 @@ import { LEGION, RAIDER_GRUNT } from '../sim/wilds';
 import { RUINS, WARDENS } from '../sim/ruins';
 import { COWED } from '../sim/status';
 import { HIVE_ENDING, HIVEKIN, QUEEN } from '../sim/hivekin';
+import { CAPITULATION_TURN, DOMINANCE, SCORE_WEIGHTS, dominanceShare } from '../sim/turn';
 import { BURROW, burrows } from '../sim/burrow';
 import { DIFFICULTIES, difficultyOf } from '../sim/difficulty';
 import { MOODS, PEACE, STANDING, TRIBUTE } from '../sim/diplomacy';
@@ -1856,6 +1857,42 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
           the council asks which piece to add. They do <em>nothing</em> whatsoever: no yields, no
           defence, no upkeep. The capital is a picture of how the game has gone, and the city view
           draws it.
+        </p>` },
+      { title: 'The four ways a game is won', body: `<p class="flavor">
+          <strong>Building a work is one of four, and the other three are not announced
+          anywhere until they happen.</strong> They are listed here because a route nobody is
+          told about is not a challenge, it is a secret.
+        </p>
+        <table class="pedia-table"><tbody>
+          <tr><td><strong>Last one standing</strong></td><td>Everybody else is gone. A side is
+            finished once it holds no settlement &mdash; stray soldiers do not count, though a
+            side that has only just arrived is given ${CAPITULATION_TURN} turns to put something
+            down. <em>This is the hard one.</em> Between sides played by the machine it almost
+            never happens, because somebody's ending usually matures first; against a player who
+            sets out to do it, it is simply a long war.</td></tr>
+          <tr><td><strong>Most of the world</strong></td><td>${
+            DOMINANCE.enabled
+              ? `Hold ${Math.round(dominanceShare(FACTION_IDS.length) * 100)}% of every
+            settlement on the map &mdash; the share asked is higher with fewer sides left in,
+            and is ${Math.round(dominanceShare(2) * 100)}% when only one rival remains &mdash;
+            for ${DOMINANCE.turns} turns together. Not before turn ${DOMINANCE.notBefore}, and
+            not until there are ${DOMINANCE.minCities} settlements in the world, because
+            winning the opening is not winning. Lose the share for one turn and the count
+            starts again from nothing. <em>Everybody is told the moment somebody's count
+            begins</em>, including you.`
+              : 'Turned off in this game.'
+          }</td></tr>
+          <tr><td><strong>A work of your own</strong></td><td>Three buildings, the last held for
+            ${ALT_VICTORY.portalTurns} turns. The topic below is about these.</td></tr>
+          <tr><td><strong>Ahead on points</strong></td><td>If turn
+            ${state.settings.maxTurns} arrives and nobody has done any of the above, the highest
+            score wins: ${SCORE_WEIGHTS.population} a citizen,
+            ${SCORE_WEIGHTS.advance} an advance, ${SCORE_WEIGHTS.building} a standing building.
+            Exactly level is a draw, which everyone finds even less satisfying.</td></tr>
+        </tbody></table>
+        <p class="flavor">
+          Winning does not force you to stop. You will be asked, and carrying on is allowed
+          &mdash; nobody will declare it again afterwards.
         </p>` },
       { title: 'Three works end the game', body: `${
           ALT_VICTORY.enabled

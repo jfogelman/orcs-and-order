@@ -492,7 +492,7 @@ export function prideDue(state: GameState, playerId: number): boolean {
  * turn ninety with a Grub and nowhere to put it. They were eliminated on the
  * first check after emerging, every seed, having never founded anything.
  */
-const CAPITULATION_TURN = 15;
+export const CAPITULATION_TURN = 15;
 
 /**
  * Winning by being obviously in front, rather than by wiping anybody out.
