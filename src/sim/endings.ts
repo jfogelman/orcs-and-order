@@ -231,9 +231,19 @@ export function endingTurnsLeft(state: GameState, city: City): number | null {
   const built = endingIn(city);
   if (!built || city.endingSince === undefined) return null;
   // Section 146: a fourth road, and the same wait as every other. The works
-  // are dearer for the Wandering Folk -- 1000 shields against the Hive's 600
+  // are dearer for the Wandering Folk -- 1000 shields against the Hive's 800
   // -- and that is where their premium is paid, not in holding the place
   // longer once it stands.
+  //
+  // Section 225 corrected the figure. This said 600, which was section 125's
+  // price and had already stopped being charged when this was written: section
+  // 153's staggered arrival made turn ninety unreachable, so `hiveEndingScale`
+  // was lerping it to 735-915, and section 161 then lifted the shipped price
+  // to 800. The *point* of the comment survives all of that -- the Wandering
+  // Folk pay in shields rather than in waiting -- but the gap it names is 1000
+  // against 800-and-scaled, not 1000 against 600. `HIVE_ENDING` in
+  // sim/hivekin.ts is the number that governs; this is a cross-reference and
+  // should read as one.
   const wait =
     built.victory === 'portal' ? ALT_VICTORY.portalTurns : ALT_VICTORY.objectTurns;
   return Math.max(0, wait - (state.turn - city.endingSince));
