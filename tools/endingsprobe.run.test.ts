@@ -27,6 +27,15 @@ declare const process: { env: Record<string, string | undefined> };
  * Kept rather than thrown away because it needs no instrumentation -- it reads
  * the advance off the tech table and the works off `endingWorks`, so it stays
  * right if an ending is ever re-rooted. `npm run endingsprobe`.
+ *
+ * **Section 229: this is a whole-game check, not a per-side comparison.** Nine
+ * seeds a set cannot order the factions. Measured against 216 games it does
+ * not merely blur them -- the Wandering Folk read 4/18 here against the
+ * Unbound's 3/18, and the sweep says 25% against 59%, the other way round.
+ * Section 171 built a table on that ordering and it was quoted for two months.
+ * The comparison belongs to the sweep's `road` and `works` columns; what this
+ * still answers on its own is the prior question it was written for, which is
+ * whether games reach an ending at all.
  */
 
 /** The advance that opens this faction's works, read off the tech table. */
@@ -104,6 +113,15 @@ describe('endings', () => {
       'finishing them once it is learned. A side that never learns it is',
       'stopped by the road; one that learns it and builds none is stopped by',
       'the price.',
+      '',
+      '**Do not read one side against another off this table.** Section 229',
+      'measured the same split across 216 games and got the Wandering Folk at',
+      '25% against the Unbound at 59%; at nine seeds a set this probe has',
+      'reported the reverse. It is not a small sample of the right ordering,',
+      'it is the wrong ordering, and section 171 quoted it for two months.',
+      'The sweep carries `road` and `works` in every per-side block now, at',
+      '108 games an arm. Use those to compare sides; use this to see whether',
+      'anybody is reaching an ending at all.',
       '',
       '| side | games | learned the advance | built every work | works standing |',
       '|---|---|---|---|---|',

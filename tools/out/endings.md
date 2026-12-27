@@ -2,11 +2,11 @@
 
 ## how each game actually ended
 - hivekin by hive: **4** of 9
-- nobody — the clock ran out: **1** of 9
-- human by object: **1** of 9
-- unbound by party: **1** of 9
 - human by dominance: **1** of 9
-- orc by points: **1** of 9
+- wandering by points: **1** of 9
+- orc by dominance: **1** of 9
+- unbound by dominance: **1** of 9
+- nobody — the clock ran out: **1** of 9
 
 ## road against price, by side
 
@@ -17,8 +17,8 @@ the price.
 
 | side | games | learned the advance | built every work | works standing |
 |---|---|---|---|---|
-| hivekin | 9 | **9/9** | **4/9** | 1.7 of 3 |
-| human | 9 | **4/9** | **1/9** | 0.9 of 3 |
-| orc | 9 | **1/9** | **0/9** | 0.0 of 3 |
-| unbound | 9 | **3/9** | **1/9** | 0.8 of 3 |
-| wandering | 9 | **1/9** | **1/9** | 0.3 of 3 |
+| hivekin | 9 | **8/9** | **4/9** | 1.6 of 3 |
+| human | 9 | **4/9** | **0/9** | 0.4 of 3 |
+| orc | 9 | **3/9** | **0/9** | 0.4 of 3 |
+| unbound | 9 | **3/9** | **0/9** | 0.2 of 3 |
+| wandering | 9 | **3/9** | **0/9** | 0.4 of 3 |

@@ -25800,3 +25800,19 @@ section 210's shape again -- coverage reached, and paid nothing.
 - **Unasked and unmeasured**: whether the Unbound's 59% against the Wandering
   Folk's 25% on a *longer* road is about research economy or about the AI's
   choice of what to study. That is the next question and it has a column now.
+
+### And the probe is marked so it cannot be quoted that way again
+
+The failure this section found is not only about the Wandering Folk: a
+nine-seed probe reported a **reversed** faction ordering and section 171 built
+a table on it that was quoted for two months. The probe itself now says so, in
+its own doc comment and in **the report it prints**, naming the 216-game
+figures against its own and pointing at the sweep's `road` and `works`
+columns for any comparison between sides. What it still answers alone is the
+prior question it was written for: whether games reach an ending at all.
+
+`tools/out/endings.md` and `endings-held-out.md` are refreshed from this
+section's run, so the committed data is current rather than section 154's.
+**The printed warning is not in those two files**, because putting it there
+means re-running the probe -- twelve minutes of CPU -- and that was neither
+asked for nor approved. The next run emits it.
