@@ -34,12 +34,19 @@
 // what `nobody fielded an Archon: 0/12` looked like before section 152 moved
 // two entries up, and what sections 164 and 194 each wrote down in turn.
 //
-// The census tests below pass today and exist so that a sixth faction cannot
-// repeat it quietly. The two mechanism tests are a matched pair on purpose:
-// the same engine, the same turn, one side whose list names its ending and
-// one whose list does not. **Both will fail the moment the Wandering Folk's
-// list is fixed**, which is the point -- the fix is a balance change and wants
-// a sweep, so it is not made here.
+// The census tests below exist so that a sixth faction cannot repeat it
+// quietly: the set of sides whose list omits its own ending is asserted
+// *exactly*, so adding one fails here and somebody reads this note.
+//
+// The two mechanism tests are a matched pair: the same engine, the same turn,
+// one side whose list names its ending and one whose list does not.
+//
+// **They describe the list, not the game as it now plays.** Jeremy's ruling
+// was a situational branch over two more list entries, so the Wandering Folk
+// do now reach their ending -- `ENDING_FOCUS` in `src/sim/endings.ts`, tested
+// in `endingFocus.test.ts`. These boards hold **one** town, below that rule's
+// floor of three, which is what keeps the list itself visible here. The
+// census still holds because the list was never edited.
 import { describe, expect, it } from 'vitest';
 import { PERSONALITIES } from '../src/ai/ai';
 import { FACTION_IDS } from '../src/model/factions';

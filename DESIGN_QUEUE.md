@@ -25989,8 +25989,87 @@ the Unbound's own precedent -- both entries at roughly their position, late
 but inside reach -- against as shipped, on the pre-registered reads of
 `road`, `works` and `cir`. Not run: not asked for.
 
-The open question underneath it is whether that is even the right fix, or
-whether a sixth situational branch in `chooseResearch` -- *my ending is
-reachable and nobody has won yet* -- is better than a sixth hand-kept list
-entry, given that five sections in a row have now found a hand-kept list
-stale. That is a design question and it is Jeremy's.
+The open question underneath it was whether that is even the right fix, or
+whether a situational branch in `chooseResearch` -- *my ending is reachable
+and nobody has won yet* -- is better than a sixth hand-kept list entry, given
+that five sections in a row have now found a hand-kept list stale. **Jeremy
+took the branch**, and the rest of this section is it.
+
+### The fourth situational branch
+
+Jeremy's rulings of 2026-12-27, given the two options and then the two design
+choices inside the one he took:
+
+- **a branch, not two list entries** -- `ENDING_FOCUS` in `src/sim/endings.ts`,
+  asked in `chooseResearch` after the boat, the exorcist and the agent;
+- **it fires for every side**, which is what the other three branches do, and
+  not only for a side whose list omits its ending. So no list is consulted and
+  a sixth faction is covered the day it has an `ending`-flagged advance rather
+  than the day somebody remembers;
+- **gated on a town floor**, `minCities`, starting at three. The three works
+  cost 800 to 1200 shields between them and *none of them exists before the
+  advance*, so works standing cannot be the gate; without any gate a one-town
+  side about to be eliminated spends its last forty turns on a 200-beaker
+  advance it could never have built, which is section 164's own argument.
+
+`missingEndingTech` walks to the first step whose prerequisites are all in,
+rather than naming the goal. That is not a refinement: section 194 found that
+a helper returning an unreachable unlock makes the branch look in
+`researchableTechs`, miss, and fall through -- so the rule would fire only for
+a side that had already got most of the way there by accident.
+
+Deliberately **not** conditioned on whether a rival is close to winning. That
+needs the AI to read other empires' works, and section 206 is the standing
+argument against a rule priced off knowledge the side has not paid for.
+
+### It ships off, and the fixtures are why
+
+`tests/fixtures.test.ts` searches twenty-five seeds for a game reaching turn
+299 with both original empires still standing. Measured both ways:
+
+| | seeds tried | reaches turn 299 | run time |
+| --- | --- | --- | --- |
+| branch off | 1 | **yes, the first one** | 35s |
+| branch on, floor 3 | **all 25** | **none** | 255s |
+
+The baseline was run as well as the treatment, because a red fixture after a
+change is not evidence the change caused it -- it could have been red already.
+It was not: 10 of 10 green with zero drift.
+
+That is not a verdict. Games stopping short of the turn limit are what the
+sweep's `unfin` warning counts and fewer of them is the thing endings are
+*for*. But the step from "the first seed" to "none of twenty-five" is a large
+dose, and section 184's lesson is that a threshold set off an instrument built
+for something else is set wrongly -- so the floor is **not** being tuned until
+the fixture goes green again. The rule ships inert, the game is byte-identical
+to section 229's, and `SWEEP_FOCUS` prices it. Section 221 shipped both its
+levers the same way.
+
+Consequence worth stating plainly: with the lever off there is **zero fixture
+drift** and every number measured from section 229 back is still a number
+about the game as it stands.
+
+### The arm, pre-registered
+
+`SWEEP_FOCUS=1`, three arms and a ladder rather than one dose -- no dose, half
+of it, all of it:
+
+- `as shipped` (the branch off, which is both the control and the shipped game)
+- `floor 5` -- only a side with a real empire qualifies
+- `floor 3` -- anything that is not dying qualifies
+
+Sides end a game holding 2.7 to 7.9 towns and the Wandering Folk 3.4, so the
+two rungs sit either side of that median. Reads, in order: `cir` (the
+Wandering ending, **0 of 216** before this), then `road` and `works` per side,
+then wins per side.
+
+**The secondary that would kill it**: the Kingdom's and the Horde's endings
+move forward too, since their lists ask at 27 of 30 and 30 of 35. If `obj` and
+`por` climb while `poi` collapses, the rule has flattened the midgame into a
+works race and the floor wants to go up rather than down. The fixture result
+above is the first hint that this is the live risk rather than a formality.
+
+**No Orcpedia entry**, for the same reason as the rest of section 230 and as
+sections 164 and 194 before it: this changes what the AI studies, not a rule
+the player meets. The Orcpedia says nothing about research priorities at all,
+and section 228 shipped the player-facing half of this arc.

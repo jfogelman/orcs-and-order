@@ -20,7 +20,7 @@ import { TRADE } from '../src/sim/trade';
 import { PILLAGE } from '../src/sim/roads';
 import { POSTS } from '../src/sim/posts';
 import { SPECIALS } from '../src/model/terrain';
-import { ALT_VICTORY } from '../src/sim/endings';
+import { ALT_VICTORY, ENDING_FOCUS } from '../src/sim/endings';
 import { GOBLIN_SCOUT } from '../src/model/units';
 import { NAVAL } from '../src/ai/naval';
 import { INTIMIDATE, LEGION, RAIDER_TIERS } from '../src/sim/wilds';
@@ -342,6 +342,14 @@ export const control = () => {
   ALT_VICTORY.enabled = true;
   ALT_VICTORY.portalTurns = 15;
   ALT_VICTORY.objectTurns = 15;
+  // Section 230: the fourth situational branch in `chooseResearch` -- a side
+  // with towns enough to build its works goes and learns how. **Off**, which
+  // is what shipped: at a floor of three it ends every game in the fixture
+  // search before turn 299, so it is inert until a sweep prices it. Pinned
+  // anyway, because a lever left unpinned is a lever a probe and a sweep can
+  // disagree about.
+  ENDING_FOCUS.enabled = false;
+  ENDING_FOCUS.minCities = 3;
   // Section 111's follies ship too, so the game being measured has them.
   FOLLIES.enabled = true;
   AI_TUNING.sharedFollyFirst = true;

@@ -6,6 +6,7 @@ import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep'
 import { NAVAL } from '../src/ai/naval';
 import { DOMINANCE } from '../src/sim/turn';
 import { ENDING_ROAD } from '../src/sim/research';
+import { ENDING_FOCUS } from '../src/sim/endings';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1564,6 +1565,44 @@ const buildArms = (): Arm[] => {
    * then expected to do nothing -- which is a result and not a wasted arm. Low
    * is **road**, and the treatment arm is already in the same run.
    */
+  /*
+   * Section 230: the fourth situational branch, and its dose.
+   *
+   * The branch ships **off**, so `as shipped` is both the control and the game
+   * every number from section 229 back was measured on, and the treatments
+   * switch it on. It ships off because the fixture search says the dose is
+   * large: without it the first of twenty-five seeds gives a turn-299 board,
+   * with it at floor 3 none of the twenty-five does.
+   *
+   * Three arms because section 229's lesson is that one dose cannot be read,
+   * and these three are a ladder: no dose, then half of it, then all of it.
+   * The floor is the lever -- at **5** only a side with a real empire
+   * qualifies, at **3**, the shipping guess, anything that is not dying does.
+   * Sides end a game holding 2.7 to 7.9 towns and the Wandering Folk 3.4, so
+   * the two rungs sit either side of that median rather than crowding one end
+   * of it, and the rule's reach should tercile cleanly against its own counter.
+   *
+   * Pre-registered reads, in order: `cir` (the Wandering ending, **0 of 216**
+   * before this), then `road` and `works` per side, then wins per side. The
+   * secondary that would kill it: the Kingdom's and the Horde's endings move
+   * forward too -- their lists ask at 27 of 30 and 30 of 35 -- so if `obj` and
+   * `por` climb while `poi` collapses, the rule has flattened the midgame into
+   * a works race and the floor wants to go up rather than down.
+   */
+  if (process.env.SWEEP_FOCUS) {
+    return [
+      research('as shipped', () => {}),
+      research('floor 5', () => {
+        ENDING_FOCUS.enabled = true;
+        ENDING_FOCUS.minCities = 5;
+      }),
+      research('floor 3', () => {
+        ENDING_FOCUS.enabled = true;
+        ENDING_FOCUS.minCities = 3;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_WROAD) {
     const road = Number(process.env.SWEEP_WROAD) || 0.25;
     return [

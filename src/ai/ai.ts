@@ -98,7 +98,13 @@ import { rankBonus } from '../sim/combat';
 import { COWED, hasStatus } from '../sim/status';
 import { RUINS, expectedGuard, isWarden, standingRuins } from '../sim/ruins';
 import { faceAnUnbound, missingExorcismTech } from '../sim/exorcism';
-import { endingOpen, hasEndingPiece, isEndingPiece } from '../sim/endings';
+import {
+  endingOpen,
+  hasEndingPiece,
+  isEndingPiece,
+  missingEndingTech,
+  wantsItsEnding,
+} from '../sim/endings';
 import { HARD_TARGET, townHardness } from './hardness';
 import { anyUnitAt, playerCities, playerUnits, unitAt, withRng } from '../sim/gamestate';
 import { buyUpgrade, upgradeBlocked, upgradeFee } from '../sim/upgrading';
@@ -3095,6 +3101,29 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
   // the Unbound has a more pressing problem than a full purse.
   if (wantsAnAgentBadly(state, player)) {
     const needed = missingAgentTech(player);
+    const match = needed ? options.find((t) => t.id === needed) : undefined;
+    if (match) {
+      setResearch(state, player, match.id);
+      return;
+    }
+  }
+
+  // Section 230: it holds the towns to build its works and does not yet know
+  // how. **Fourth situational branch, and the last of them for a reason.**
+  //
+  // The other three are about being unable to do something: cross water, fight
+  // what is on the map, spend a hoard. This one is about winning, which is
+  // less urgent than any of them -- a side that cannot answer the Unbound has
+  // a more pressing problem than its own ending, and the comment on the gold
+  // branch above says the same thing one rung up.
+  //
+  // It is a branch rather than two more entries in the Wandering Folk's list
+  // because section 230 found the list is what gates an ending -- theirs names
+  // neither its last stop nor the one before -- and because five sections
+  // running have found a hand-kept list stale. `missingEndingTech` reads the
+  // `ending` flag, so a sixth faction is covered on arrival.
+  if (wantsItsEnding(state, player)) {
+    const needed = missingEndingTech(player);
     const match = needed ? options.find((t) => t.id === needed) : undefined;
     if (match) {
       setResearch(state, player, match.id);
