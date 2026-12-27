@@ -12,6 +12,12 @@ import type { TechDef } from '../src/model/techs';
 import type { FactionId } from '../src/model/types';
 import { unitType } from '../src/model/units';
 import { TECH_ESCALATION } from '../src/sim/research';
+// Section 230: the AI walks `researchOrder(techPriority)`, not `techPriority`.
+// Reading the raw field put every ending that sits past `SPY.aiListAt` two
+// places too early, because section 195 hoists the two espionage advances to
+// position 5 -- which is exactly how far out the first draft of this table
+// was. Asking the same function the AI asks cannot drift.
+import { researchOrder } from '../src/sim/spying';
 
 /**
  * Writes `docs/TECH_TREE.md`: both tech trees as they stand in `model/techs.ts`,
@@ -28,17 +34,26 @@ const SIDE_NAME: Record<FactionId, string> = {
   wandering: 'Wandering Folk',
   unbound: 'Unbound',
 };
-const ENDING: Record<FactionId, string> = {
-  orc: 'somebody-knocked',
-  human: 'do-not-touch',
-  hivekin: 'all-is-the-hive',
-  wandering: 'nowhere-left-but-up',
-  // Section 152: not built yet, for the reason section 142 gave about the
-  // Wandering Folk's -- `arrangement-permanent` arrives with the three works
-  // it unlocks, and an advance that unlocks nothing would be an empty box in
-  // the tree this tool draws.
-  unbound: '',
-};
+/**
+ * Each side's ending advance, read off the `ending` flag rather than kept by
+ * hand. Section 230.
+ *
+ * This was a hand-written map, and it had `unbound: ''` with a note saying the
+ * advance was not built yet -- true when section 152 wrote it and false from
+ * the moment `arrangement-permanent` landed. Nothing failed: the empty id made
+ * `road('')` walk a node that is not in the tree, so regenerating this
+ * reference threw, and the committed copy predates the Wandering Folk, so the
+ * road-to-each-ending table below names **three** sides in a five-sided game.
+ * Section 169's own table of all five was therefore not produced by this tool.
+ *
+ * The flag is the same thing `techCost` reads for `ENDING_ROAD`, so a sixth
+ * faction appears here the moment it has an ending, which is the fifth time
+ * section 161's lesson has been written down. See `FACTION_IDS` above for the
+ * same fix applied to the loops.
+ */
+const ENDING: Record<FactionId, string> = Object.fromEntries(
+  FACTION_IDS.map((f) => [f, TECHS.find((t) => t.faction === f && t.flags.includes('ending'))?.id ?? '']),
+) as Record<FactionId, string>;
 
 const nameOf = (id: string) => TECHS_BY_ID[id]?.name ?? id;
 const nodeId = (id: string) => id.replace(/[^a-zA-Z0-9]/g, '_');
@@ -51,12 +66,17 @@ function depthOf(t: TechDef, memo = new Map<string, number>()): number {
   return d;
 }
 
-/** Every advance needed to learn this one, itself included. */
+/**
+ * Every advance needed to learn this one, itself included. An id that is not in
+ * the tree -- a side with no ending advance -- is an empty road rather than a
+ * throw, so one unbuilt faction cannot stop the other four being written down.
+ */
 function road(id: string): TechDef[] {
   const seen = new Map<string, TechDef>();
   const walk = (at: string) => {
     if (seen.has(at)) return;
     const t = TECHS_BY_ID[at];
+    if (!t) return;
     seen.set(at, t);
     for (const p of t.prereqs) walk(p);
   };
@@ -146,23 +166,37 @@ it('writes docs/TECH_TREE.md', () => {
   lines.push(
     'Everything a side must learn to reach its section 110 ending advance, in the order a ' +
       'straight run at it would take, and what that costs from a standing start with the markup ' +
-      'applied. The AI does not take a straight run: the last column counts the advances its ' +
-      'research list asks for first.',
+      'applied. The AI does not take a straight run: the last columns say what its research list ' +
+      'asks for instead.',
     '',
-    '| Side | Ending advance | Advances on the road | Base cost | Straight run, marked up | Asked for first by the AI list | Their base cost |',
-    '|---|---|---|---|---|---|---|',
+    'Section 230 added the three list columns. The road is only half of what gates an ending: a ' +
+      'side reaches an advance when its own `techPriority` list asks for it, and an advance the ' +
+      'list never names is reached only once the list runs out, or by the cheapest-available ' +
+      'fallback at the end of `chooseResearch`. **Where the ending sits** is its place in the ' +
+      "list; **road advances unlisted** counts the stops on its own road that the side's list "+
+      'never asks for at all.',
+    '',
+    '| Side | Ending advance | Advances on the road | Base cost | Straight run, marked up | Where the ending sits | Road advances unlisted | Asked for first, not on the road | Their base cost |',
+    '|---|---|---|---|---|---|---|---|---|',
   );
   for (const faction of FACTION_IDS) {
     const id = ENDING[faction];
     const path = road(id);
     const base = path.reduce((n, t) => n + t.cost, 0);
-    const list = PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i);
+    const list = researchOrder(
+      PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+    );
     const at = list.indexOf(id);
     const ahead = (at < 0 ? list : list.slice(0, at)).map((x) => TECHS_BY_ID[x]).filter(Boolean);
     const aheadNotOnRoad = ahead.filter((t) => !path.some((p) => p.id === t.id));
+    // The advances a side starts with cost nothing and are never researched, so
+    // they are not a gap in the list.
+    const unlisted = path.filter((t) => t.cost > 0 && !list.includes(t.id));
     lines.push(
       `| ${SIDE_NAME[faction]} | ${nameOf(id)} | ${path.length} | ${base} | ${escalatedCost(path)} | ` +
-        `${aheadNotOnRoad.length} not on the road | ${aheadNotOnRoad.reduce((n, t) => n + t.cost, 0)} |`,
+        `${at < 0 ? '**not listed**' : `${at + 1} of ${list.length}`} | ` +
+        `${unlisted.length ? `**${unlisted.length}** (${unlisted.map((t) => t.name).join(', ')})` : '0'} | ` +
+        `${aheadNotOnRoad.length} | ${aheadNotOnRoad.reduce((n, t) => n + t.cost, 0)} |`,
     );
   }
   lines.push('');
@@ -190,7 +224,9 @@ it('writes docs/TECH_TREE.md', () => {
   const needed = new Set(TECHS.flatMap((t) => t.prereqs));
   lines.push('## Dead ends', '');
   lines.push('Advances nothing else depends on.', '');
-  for (const group of ['both', 'orc', 'human'] as const) {
+  // Section 230: this said `['both', 'orc', 'human']`, the same stale literal
+  // the header comment describes, so two sides' dead ends went unlisted.
+  for (const group of ['both', ...FACTION_IDS] as const) {
     const leaves = TECHS.filter((t) => t.faction === group && !needed.has(t.id));
     const label = group === 'both' ? 'Shared' : SIDE_NAME[group];
     lines.push(`- **${label}:** ${leaves.map((t) => t.name).join(', ') || '--'}`);
@@ -203,10 +239,19 @@ it('writes docs/TECH_TREE.md', () => {
       'advance it can research, and falls back to the cheapest available once the list is ' +
       'exhausted. Advances on the road to its ending are marked.',
     '',
+    'Listed in the order the AI really walks -- `researchOrder` (`src/sim/spying.ts`), which ' +
+      "lifts section 195's two espionage advances out and splices them back in at `SPY.aiListAt`, " +
+      'so everything below that point sits two places deeper than the source field reads. Three ' +
+      'situational branches at the top of `chooseResearch` can pre-empt the whole list: a boat ' +
+      'when somebody is stranded, an exorcism advance when there is an Unbound to answer, and ' +
+      'the way to an agent when a side has a hoard it cannot spend.',
+    '',
   );
   for (const faction of FACTION_IDS) {
     const onRoad = new Set(road(ENDING[faction]).map((t) => t.id));
-    const list = PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i);
+    const list = researchOrder(
+      PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+    );
     lines.push(`**${SIDE_NAME[faction]}**`, '');
     list.forEach((id, i) => {
       lines.push(`${i + 1}. ${nameOf(id)} (${TECHS_BY_ID[id]?.cost ?? '?'})${onRoad.has(id) ? ' — *on the road to its ending*' : ''}`);

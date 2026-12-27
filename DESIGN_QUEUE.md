@@ -25870,3 +25870,127 @@ section's run, so the committed data is current rather than section 154's.
 **The printed warning is not in those two files**, because putting it there
 means re-running the probe -- twelve minutes of CPU -- and that was neither
 asked for nor approved. The next run emits it.
+
+## 230. It was never the economy. It is the list.
+
+Section 229 left one question: why a side with a **longer** road learns its
+ending advance more than twice as often. Two candidates were named and they
+are separable -- the research economy, and the AI's choice of what to study.
+
+**It is the second, and the first is ruled out by data already on disk.**
+
+### The economy is not the cause
+
+From section 229's own control arm, advances learned a game beside the share
+of games a side reached its ending advance in:
+
+| side | advances a game | eliminated /108 | reaches its ending advance |
+| --- | --- | --- | --- |
+| hivekin | 18.2 / 19.7 | 25 | 98% / 100% |
+| human | 29.3 / 29.4 | 8 | 62% / 62% |
+| unbound | 17.9 / **14.7** | 44 | 68% / **52%** |
+| orc | 26.5 / 25.0 | 31 | 46% / 34% |
+| wandering | 16.6 / **17.4** | 44 | 33% / **18%** |
+
+The pair that matters is the bottom two, and they are matched on the thing
+that would otherwise confound this: **44 eliminations each per 108 games**. On
+the held-out set the Unbound learn **14.7** advances a game against the
+Wandering Folk's **17.4** -- they are the *poorer* side of the pair -- and they
+reach their ending advance 52% of the time against 18%. A longer road, less
+research, three times the reach. Income cannot be the explanation.
+
+(The advances column is captured with `each` rather than section 227's
+`eachWhere`, so it is not conditional on holding a city and reads low for a
+side that dies often. That is why the argument rests on the matched pair and
+not on the five-way ordering, which is confounded by exactly that.)
+
+### What differs is where each side's own list asks for it
+
+| side | ending advance sits at | road advances its list never names |
+| --- | --- | --- |
+| hivekin | 3 of 32 | 0 |
+| unbound | 20 of 30 | 0 |
+| human | 27 of 30 | 1 (See the World) |
+| orc | 30 of 35 | 0 |
+| **wandering** | **not listed** | **2** (Somewhere To Ask From, Nowhere Left But Up) |
+
+The Wandering Folk's `techPriority` does not contain `nowhere-left-but-up`,
+and does not contain `caravan-building` either -- the stop immediately before
+the last one. It asks for the other eight stops, `wall-building` at 12 and
+`signature-champion` at 14, and then stops. They reach the ending advance only
+when the list is exhausted and the cheapest-available fallback at the foot of
+`chooseResearch` works its way up to it -- and at 200 base it is the dearest
+thing on their tree, so it is last in that queue every time.
+
+This is the fifth time this shape has been written down here: section 125 for
+the Hivekin, 142 for the Wandering Folk's list existing at all, 152 for the
+Unbound's own ending sitting at the bottom until a probe came back `ever
+fielded an Archon: 0/12`, 164 for the exorcism advances, 194 for the agent.
+The Unbound's two were **measured and moved**; the Wandering Folk's were never
+added.
+
+It also squares the two halves of section 229: the road is a real gate, a
+near-maximal discount on it bought nothing, and **zero `circle` endings in 216
+games** -- because the discount cheapened an advance the AI was never going to
+ask for. The Unbound, on the longer road, took their ending **10 times** in
+the same 216.
+
+### The reference that could not be regenerated
+
+`docs/TECH_TREE.md` is generated from the tree so it cannot drift. It named
+**three** sides in a five-sided game, and the road-to-each-ending table that
+section 169 quotes was therefore not produced by it.
+
+The cause: the generator kept a hand-written map of each side's ending
+advance, with `unbound: ''` and a note from section 152 saying the advance was
+not built yet -- true when it was written and false from the moment
+`arrangement-permanent` landed. The empty id made the road walk a node that is
+not in the tree, so **regenerating threw**
+(`TypeError: Cannot read properties of undefined (reading 'prereqs')`), and
+whoever last tried stopped there. The dead-ends section had the same stale
+literal, `['both', 'orc', 'human']`.
+
+Fixed by reading the `ending` flag -- the same field `techCost` reads for
+`ENDING_ROAD` -- so a sixth faction appears the moment it has an ending, and
+by making an unknown id an empty road rather than a throw, so one unbuilt
+faction cannot stop the other four being written down.
+
+### A second thing the first draft of this table got wrong
+
+The list columns first read `personality.techPriority`. The AI walks
+`researchOrder(techPriority)`, which lifts section 195's two espionage
+advances out and splices them back in at `SPY.aiListAt` -- so every entry
+below position 5 sits **two places deeper** than the source field reads. The
+Unbound's ending is at raw 18 and effective **20 of 30**.
+
+Found by the test, not by reading: the Unbound mechanism test below learned
+the seventeen entries the raw field said were ahead of the ending and the side
+studied `someone-elses-business` instead. Both the generator and the test now
+ask the function the AI asks.
+
+### What ships, and what does not
+
+Shipped: the generator fix, the regenerated reference with three new columns,
+and `tests/endingPriority.test.ts` -- a census asserting that the set of sides
+whose list omits its own ending is **exactly** `['wandering']`, so a sixth
+faction cannot repeat it quietly, plus a matched pair of mechanism tests on
+the same engine and the same turn: the Unbound take their ending the moment
+the list gets down to it, and the Wandering Folk pass over theirs with their
+entire list learned and the advance researchable in front of them.
+
+**No Orcpedia entry.** Nothing here is a rule a player meets: a designers'
+reference, a generator, and tests. The player-facing half of this arc already
+shipped as section 228's *The four ways a game is won*.
+
+**Not shipped: the fix.** Adding `caravan-building` and `nowhere-left-but-up`
+to the Wandering Folk's list changes what that side researches in every game
+it appears in, which is a balance change and wants a sweep. The obvious arm is
+the Unbound's own precedent -- both entries at roughly their position, late
+but inside reach -- against as shipped, on the pre-registered reads of
+`road`, `works` and `cir`. Not run: not asked for.
+
+The open question underneath it is whether that is even the right fix, or
+whether a sixth situational branch in `chooseResearch` -- *my ending is
+reachable and nobody has won yet* -- is better than a sixth hand-kept list
+entry, given that five sections in a row have now found a hand-kept list
+stale. That is a design question and it is Jeremy's.
