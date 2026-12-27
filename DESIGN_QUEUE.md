@@ -25778,3 +25778,95 @@ draw is mentioned, and so is playing on after winning.
 Six tests in `tests/ui/winning.test.ts`, all six failing against the old book,
 asserting against the constants rather than copied numbers. `CAPITULATION_TURN`
 is now exported for it.
+
+## 229. Measuring it: the road is a real gate, and not enough
+
+Section 227 set this up and left the arm unchosen on purpose. Jeremy picked
+the 216-game pair. **This is its own section rather than more of 227 because
+the commits, the pull request and the note all call it 229** -- the write-up
+below was first appended as subsections of 227, which is where a merge found
+it.
+
+### The 216: the road is real, and it is not enough
+
+216 games, 2 arms, 66 min. Control arm reproduces section 225's control to the
+decimal -- 261/241 turns, 14/9 unfinished, the same ending counts -- which is
+the canary.
+
+**The diagnosis, from the control arm alone.** Share of the games a side was
+still alive in that it learned its own ending advance, with the works standing
+beside it:
+
+| side | learns it | works (of 3) | gone /108 | wins /108 |
+| --- | --- | --- | --- | --- |
+| hivekin | **99%** | 1.5 | 25 | 26 |
+| human | 62% | 1.1 | 8 | 34 |
+| unbound | 59% | 1.2 | 44 | 14 |
+| orc | 39% | 0.6 | 31 | 7 |
+| **wandering** | **25%** | **0.2** | 44 | **4** |
+
+**The Wandering Folk learn their own ending advance least often of anybody,
+and the comparator settles the argument.** The Unbound have the *longer* road
+-- 1035 beakers against 700 -- the identical works, and the same 44 games
+gone, and they learn theirs **59%** against the Wandering Folk's 25%.
+**p = 0.00015.** Same road length, same works, same survival, less than half
+the reach.
+
+**And this flatly reverses section 171's probe**, which put the two at 3/18
+and 4/18 with the Wandering Folk *ahead*. Eighteen games did not merely fail
+to separate them, as section 227 concluded -- it ordered them backwards. The
+conclusion "the probe cannot see this" was right and generous: the probe
+**misinformed**, and section 171's table has been quoted for two months.
+
+**The treatment: the lever reached, and bought nothing.** `ENDING_ROAD` at a
+quarter, roughly 30% off their whole road:
+
+| | control | road x0.25 |
+| --- | --- | --- |
+| learns it | 25% | 36% |
+| works standing | 0.2 | 0.35 |
+| `circle` endings | **0 of 108** | **0 of 108** |
+| wins | 4 | 3 |
+
+Both seed sets move the same way on `road` (33→40, 18→32) and on `works`
+(0.3→0.5, 0.1→0.2), and `gone` is unchanged at 24/20 in both arms, so the two
+populations are the same people. On the usual bar the mechanism moved. On
+its own the road shift is p = 0.25 and would not be believed alone; it is
+believed because both sets agree and `works` moves with it.
+
+**It converts into nothing.** Zero `circle` endings in either arm, wins 4 to 3
+(p = 1.0). Taking a third off the road moves them a third of the way toward
+the Unbound's reach and leaves them with 0.35 of three works standing. This is
+section 210's shape again -- coverage reached, and paid nothing.
+
+### What this says, and what it does not
+
+- **The road is a real gate and a partial one.** Section 172's null does not
+  generalise off the Hive: here the lever plainly bites. But the dose was
+  near-maximal and the ending still never fires, so the road cannot be the
+  whole account.
+- **It is not only the road**, because even reaching 36% leaves the works at
+  0.35 of three. Something after the advance is also stopping them, and
+  `works` is now the column that says so.
+- **Do not ship the quarter.** It is a buff that produces no endings and no
+  wins, and the arc's rule holds: a lever that reaches and pays nothing is
+  not shipped because it reached.
+- **Unasked and unmeasured**: whether the Unbound's 59% against the Wandering
+  Folk's 25% on a *longer* road is about research economy or about the AI's
+  choice of what to study. That is the next question and it has a column now.
+
+### And the probe is marked so it cannot be quoted that way again
+
+The failure this section found is not only about the Wandering Folk: a
+nine-seed probe reported a **reversed** faction ordering and section 171 built
+a table on it that was quoted for two months. The probe itself now says so, in
+its own doc comment and in **the report it prints**, naming the 216-game
+figures against its own and pointing at the sweep's `road` and `works`
+columns for any comparison between sides. What it still answers alone is the
+prior question it was written for: whether games reach an ending at all.
+
+`tools/out/endings.md` and `endings-held-out.md` are refreshed from this
+section's run, so the committed data is current rather than section 154's.
+**The printed warning is not in those two files**, because putting it there
+means re-running the probe -- twelve minutes of CPU -- and that was neither
+asked for nor approved. The next run emits it.
