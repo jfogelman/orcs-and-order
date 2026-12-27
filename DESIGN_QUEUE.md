@@ -25733,6 +25733,60 @@ shipped game alone is not something this harness will do.
 question be answered by whatever sweep runs next -- then the arm is chosen by
 a number instead of by a story.
 
+## 228. Keeping the military win, and telling the player it exists
+
+Section 225 measured conquest at **1.2% of decided games** and left the
+question open. Jeremy's ruling: *"I'm fine with keeping the win, even if it's
+rare and difficult, a challenge for players is still worth keeping even if
+it's very tough."* So conquest stays exactly as it is, and **no balance lever
+was touched.**
+
+One correction to how section 225 framed it, which that ruling exposes: 1.2%
+is an **AI-against-AI** figure. It says the machine does not pursue conquest,
+not that a player cannot achieve it, and those were allowed to blur together
+across two sections.
+
+### The gap that ruling opened
+
+**Three of the four routes were in the game and in no entry anywhere.** The
+Orcpedia had *Three works end the game* for the built endings and nothing at
+all for conquest, dominance or points. Dominance announces itself only once
+somebody's count has already started -- which is section 23's own bug report,
+a countdown nobody can see, solved for the side that is winning and nobody
+else.
+
+A route nobody is told about is not a challenge, it is a secret. So the ruling
+ships with the entry, the way a rule is supposed to.
+
+### What the entry says
+
+New topic, *The four ways a game is won*, beside the works topic it
+cross-references: last one standing, most of the world, a work of your own,
+ahead on points. **Every number in it is read from the live constants** --
+`CAPITULATION_TURN`, `DOMINANCE.turns` / `notBefore` / `minCities`,
+`dominanceShare` scaled by the size of the field, `ALT_VICTORY.portalTurns`,
+`SCORE_WEIGHTS`, `settings.maxTurns` -- so the entry cannot drift from the
+rule the way `DOMINANCE`'s own comment did for three months. It prints the
+*scaled* share, 43% for a full field, and says it rises to 75% against a last
+rival, because the raw 0.75 is not the number any live game checks.
+
+It is also honest about the thing Jeremy decided to keep: conquest is named
+**the hard one**, said to almost never happen between sides played by the
+machine, and said to be a long war for a player who sets out to do it. The
+draw is mentioned, and so is playing on after winning.
+
+Six tests in `tests/ui/winning.test.ts`, all six failing against the old book,
+asserting against the constants rather than copied numbers. `CAPITULATION_TURN`
+is now exported for it.
+
+## 229. Measuring it: the road is a real gate, and not enough
+
+Section 227 set this up and left the arm unchosen on purpose. Jeremy picked
+the 216-game pair. **This is its own section rather than more of 227 because
+the commits, the pull request and the note all call it 229** -- the write-up
+below was first appended as subsections of 227, which is where a merge found
+it.
+
 ### The 216: the road is real, and it is not enough
 
 216 games, 2 arms, 66 min. Control arm reproduces section 225's control to the
