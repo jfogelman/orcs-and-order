@@ -50,7 +50,13 @@ import { SACKING } from '../src/sim/movement';
 import { BEAKERS_PER_TRADE } from '../src/sim/research';
 import { SPECIALS } from '../src/model/terrain';
 import { SPELL_TURNS } from '../src/sim/status';
-import { ALT_VICTORY, endingFor, endingWorks, workStanding } from '../src/sim/endings';
+import {
+  ALT_VICTORY,
+  ENDING_FOCUS,
+  endingFor,
+  endingWorks,
+  workStanding,
+} from '../src/sim/endings';
 
 /**
  * The advance that opens this faction's works, read off the tech table.
@@ -274,6 +280,17 @@ export const LEVERS: Record<string, object> = {
    * refused to catch.
    */
   ENDING_ROAD,
+  /**
+   * Section 230: the fourth situational branch, and its town floor.
+   *
+   * **The smoke caught this missing.** Registered after the arms were written,
+   * which meant the identity guard read all three as the same settings and
+   * refused the run in 1.6 seconds -- the `SWEEP_FOCUS` ladder moves nothing
+   * else, so without this entry it is one arm run three times. Exactly what
+   * the guard is for, and the second time this arc has been handed the answer
+   * by an eighteen-game smoke before paying for the real thing.
+   */
+  ENDING_FOCUS,
   /**
    * Section 176: whether what a city can build arrives in cost order or in the
    * order its advances did. Registered with the lever, as everything above is

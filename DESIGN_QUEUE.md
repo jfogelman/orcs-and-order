@@ -26073,3 +26073,49 @@ above is the first hint that this is the live risk rather than a formality.
 sections 164 and 194 before it: this changes what the AI studies, not a rule
 the player meets. The Orcpedia says nothing about research priorities at all,
 and section 228 shipped the player-facing half of this arc.
+
+### The plumbing smoke, and what the guard caught first
+
+`SWEEP_FOCUS=1 SWEEP_PER_BASE=1`, 18 games. The harness's own estimate: *"about
+5 minutes (3-7, depending on how many run to the turn limit) -- but a run this
+short pays all of the warm-up, measured at 26-39s a game, so budget up to 12
+minutes."* Done in **3.8 min**, exit 0.
+
+**The first attempt was refused in 1.6 seconds**, and correctly:
+
+> Arms "as shipped" and "floor 5" leave every setting the same, so they are the
+> same arm run twice. This is the section 59 trap.
+
+`ENDING_FOCUS` was not in `LEVERS`, and the ladder moves nothing else, so the
+fingerprint read three identical arms. Registered, and the entry says so. This
+is the second time in this arc an eighteen-game smoke has handed over the
+answer before anything expensive was paid for -- section 229's was an arm label
+two characters too wide for the column.
+
+**The plumbing is sound and the lever reaches hard.** `road`, the share of
+games a side still holding a town learned its own ending advance:
+
+| side | as shipped | floor 5 | floor 3 |
+| --- | --- | --- | --- |
+| orc | 50% / 67% | 100% / 100% | 100% / 100% |
+| human | 67% / 67% | 100% / 100% | 100% / 100% |
+| hivekin | 67% / 100% | 100% / 100% | 100% / 100% |
+| **wandering** | **0% / 0%** | **100% / 100%** | 50% / 100% |
+
+The Wandering Folk's `works` goes 0.0/0.0 to 2.0/1.7, and **one `cir` ending
+fired** -- the first in this project, against 0 in section 229's 216 games.
+Turns fall with the dose, 226/252 to 194/206, and `unfin` goes to zero in every
+treatment cell, which is the fixture search saying the same thing in the
+sweep's own units.
+
+**Three games a cell. None of that is a result** -- not the win counts, not the
+Wandering Folk's 50% on one tuned cell against 100% on the other three, and not
+the ending mix. What the smoke establishes is that the arms differ, the columns
+populate, the labels fit their width and nothing throws.
+
+The signal it does carry is a warning: every side's `road` goes to 100%. The
+pre-registered secondary -- the Kingdom's and the Horde's endings moving
+forward, `dom` and `poi` giving way to `obj` and `por` -- is visible even here,
+with `dom` at 2 in the control and 0 in all four treatment cells. The 324-game
+run is what decides whether that is the rule working or the midgame being
+flattened into a works race.
