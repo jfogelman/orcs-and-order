@@ -5,6 +5,7 @@ import type { Arm } from './sweep';
 import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep';
 import { NAVAL } from '../src/ai/naval';
 import { DOMINANCE } from '../src/sim/turn';
+import { ENDING_ROAD } from '../src/sim/research';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1533,6 +1534,48 @@ const buildArms = (): Arm[] => {
    *
    * Three arms, so this is 324 games rather than 216.
    */
+  /**
+   * Section 229: is the Wandering Folk's ending stopped by the road?
+   *
+   * They survive now -- section 192 took their eliminations from 63 of 108 to
+   * 40 -- they finish with the largest empire on the board in the games they
+   * survive, and they win **4 of 108**, the only seat the field can tell from
+   * an even share (p = 0.0002). Their `circle` ending fired **0 times in 108**
+   * against the Unbound's 10 on identical works.
+   *
+   * **The control arm is the measurement here and the treatment is the spare
+   * seat.** Section 227 put `road` and `works` in every per-side block, so the
+   * control diagnoses road-against-price by itself -- but the harness refuses
+   * a one-arm run, correctly, so a second arm costs nothing that could have
+   * been kept. This is the one worth spending it on: `ENDING_ROAD` is already
+   * registered in `LEVERS`, so it needs no plumbing.
+   *
+   * **The dose is deliberately near-maximal.** `ENDING_ROAD` reaches only
+   * advances flagged `ending`, which for this side is `nowhere-left-but-up` at
+   * 200 base -- the largest single item on a road whose other five sit at
+   * 75-85, and the last learned, so escalation weights it further. A quarter
+   * takes roughly 30% off their whole road, which is close to all this lever
+   * can do. A small dose that measured nothing would not separate "the road is
+   * not the gate" from "the dose was too small", and section 172's null on the
+   * Hive was measured on the *Hive* and never shown to generalise.
+   *
+   * Pre-registered read, control arm first: `road` for `wandering`. High with
+   * `works` near zero is **price or clock**, not road, and the treatment arm is
+   * then expected to do nothing -- which is a result and not a wasted arm. Low
+   * is **road**, and the treatment arm is already in the same run.
+   */
+  if (process.env.SWEEP_WROAD) {
+    const road = Number(process.env.SWEEP_WROAD) || 0.25;
+    return [
+      research('as shipped', () => {}),
+      // Short enough for the 18-wide arm column: the smoke printed
+      // `wandering road x0.25tuned` with no gap where the set should start.
+      research(`road x${road}`, () => {
+        ENDING_ROAD.wandering = road;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_DOM) {
     return [
       research('as shipped', () => {}),
