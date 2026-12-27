@@ -37,6 +37,10 @@ function outcome(over: Partial<Outcome> & { sides: string[] }): Outcome {
     population: flat(40),
     units: flat(20),
     techs: flat(25),
+    // Section 227: a share and a count, so the defaults are a side that
+    // learned its ending advance and has nothing standing yet.
+    endRoad: flat(1),
+    endWorks: flat(0),
     ladder: flat(3),
     victory: 'conquest',
     sacks: flat(0),
@@ -720,6 +724,43 @@ describe('the shell table, section 223', () => {
     expect(row[8], 'turns begun empty').toBe('30.0');
     expect(row[9], 'of those, turns that got as far as going home').toBe('4.0');
     expect(row[10], 'of those, turns that ended full').toBe('1.0');
+  });
+});
+
+describe('the ending road columns, section 227', () => {
+  it('prints road and works in every per-side block', () => {
+    const text = report([arm('a', [outcome({ sides: ['orc', 'wandering'] })])]);
+    const head = text.split('\n').find((l) => l.includes('wins') && l.includes('techs'));
+    expect(head, 'the per-side block header').toBeDefined();
+    expect(head).toContain('road');
+    expect(head).toContain('works');
+  });
+
+  it('reads the road column as a share and the works column as a count', () => {
+    const sides = ['orc', 'wandering'];
+    const text = report([
+      arm('a', [
+        outcome({ sides, endRoad: { orc: 1, wandering: 1 }, endWorks: { orc: 3, wandering: 3 } }),
+        outcome({ sides, endRoad: { orc: 0, wandering: 0 }, endWorks: { orc: 0, wandering: 0 } }),
+      ]),
+    ]);
+    // Half the games learned it, and the works average 1.5 of three.
+    expect(text, 'a half-and-half road reads as a percentage').toMatch(/50%/);
+    expect(text, 'and the works as a mean').toMatch(/1\.5/);
+  });
+
+  it('separates the road from the works, which is the whole point of the pair', () => {
+    // A side that learns the advance every game and builds nothing is stopped
+    // by the price; the columns have to be able to say that separately.
+    const sides = ['wandering'];
+    const text = report([
+      arm('a', [
+        outcome({ sides, endRoad: { wandering: 1 }, endWorks: { wandering: 0 } }),
+        outcome({ sides, endRoad: { wandering: 1 }, endWorks: { wandering: 0 } }),
+      ]),
+    ]);
+    const row = text.split('\n').find((l) => l.startsWith('a ') && l.includes('100%'));
+    expect(row, 'the road reads 100% while the works read zero').toBeDefined();
   });
 });
 

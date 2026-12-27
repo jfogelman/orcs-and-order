@@ -25634,3 +25634,50 @@ Wandering Folk) on the same 18-game denominator:
   gets the 216-game arm.
 
 No new column, no new instrument, nothing written for this section yet.
+
+### The probe answered "I cannot tell", which is what it was asked
+
+Both seed sets, 18 games, clean. Against section 171's table:
+
+| side | learned the advance | §171 had | built every work | works standing |
+| --- | --- | --- | --- | --- |
+| hivekin | 17/18 | 18/18 | 7/18 | 1.6 / 1.2 |
+| human | 11/18 | 10/18 | 2/18 | 0.4 / 0.8 |
+| orc | 7/18 | 5/18 | 1/18 | 0.4 / 0.8 |
+| **unbound** | **3/18** | 3/18 | **0/18** | 0.2 / 0.0 |
+| **wandering** | **3/18** | 4/18 | **0/18** | 0.4 / 0.0 |
+
+**The pre-registered secondary fired.** The Unbound -- the control for the
+whole argument -- read identically to the Wandering Folk, 3/18 learned and
+0/18 built, while the sweep's 108 games say the Unbound fire ten `party`
+endings and win 14 against a `circle` that fires none. The eighteen games hold
+zero of either ending, and at the sweep's rate about 1.7 were expected, so
+seeing none says nothing. **This probe cannot separate the two factions**, and
+running it again at nine seeds a set cannot change that.
+
+Weakly worth one line: the road figure did not move after section 192 put
+latecomers down somewhere survivable (4/18 to 3/18) while eliminations fell 63
+to 40 per 108. So "they never learn it because they die" gains no support --
+at n=18 that is suggestive and nothing more, and nothing here leans on it.
+
+### Shipped instead: the split moves into the sweep
+
+`endRoad` and `endWorks`, per side, in every per-side block as `road` and
+`works` -- a share and a mean of three. Computed exactly as `endingsprobe`
+computes it, off `endingWorks` and the tech table rather than a hard-coded
+list, so re-rooting an ending cannot silently stop either counting. The helper
+is copied into `sweep.ts` rather than imported from the probe, because the
+probes import the sweep and not the other way round.
+
+Eight threading sites, the seven in `sweep.ts` and the hand-built `outcome()`
+fixture in `tests/sweep-report.test.ts`. Three tests, all three failing
+against the old sweep: the header carries both columns, the road reads as a
+percentage and the works as a mean, and a side that learns the advance every
+game while building nothing reads 100% beside zero -- which is the price case
+stated as a row, and the whole point of carrying the pair.
+
+**Nothing was measured by this change and no sweep was run for it.** The next
+216- or 324-game run on any question answers section 227's for free, at six
+times the probe's sample, which is the only sample that has ever been able to
+see the difference. **No Orcpedia entry**: a sweep column is an instrument and
+a player cannot see it.
