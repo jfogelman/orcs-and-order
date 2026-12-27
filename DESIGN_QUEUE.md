@@ -26119,3 +26119,91 @@ forward, `dom` and `poi` giving way to `obj` and `por` -- is visible even here,
 with `dom` at 2 in the control and 0 in all four treatment cells. The 324-game
 run is what decides whether that is the rule working or the midgame being
 flattened into a works race.
+
+### The 324, and the secondary that killed it
+
+The harness's own estimate: *"324 games, about 97 minutes (58-126, depending on
+how many run to the turn limit)."* Done in **73.9 min**, exit 0. The control arm
+reproduces section 229's control to the decimal -- 261/241 turns, 527/482
+fights, the same per-side blocks -- which is the bit-reproducibility check, and
+it says the lever shipping off really did leave the game alone.
+
+**Read one, pre-registered first: the rule reaches, and it unlocks the ending
+it was built for.** Per 108 games:
+
+| | as shipped | floor 5 | floor 3 |
+| --- | --- | --- | --- |
+| `cir`, the Wandering ending | **0** | **9** | **6** |
+| their `road` | 25% | 88% | 82% |
+| their `works` /3 | 0.2 | 1.1 | 0.9 |
+
+`cir` 0 against 15 of 216, **p = 0.005**, and both seed sets agree in both
+treatments. The first circling caravans this project has ever produced.
+
+**Read two: it rewrote the game.** Every one of these is both sets agreeing,
+with a second column moving alongside:
+
+| | as shipped | both treatments /216 | p |
+| --- | --- | --- | --- |
+| points endings | 10 | **1** | <0.0001 |
+| object endings | 16 | **80** | <0.0001 |
+| portal endings | 3 | **37** | 0.0002 |
+| unfinished games | 23 | **12** | <0.0001 |
+| Kingdom wins | 34 | **98** | 0.017 |
+| Horde wins | 7 | **38** | 0.006 |
+| Hive wins | 26 | **30** | 0.022 |
+| Wandering wins | 4 | 17 | 0.15 |
+| Unbound wins | 14 | 21 | 0.38 |
+
+Turns fall from 251 to 224 and fights from 505 to 397 a game. **This is exactly
+the secondary that was pre-registered to kill it**: `obj` and `por` climb while
+`poi` collapses, so the midgame is a works race. It was written down before the
+run and it fired, which is the only reason that sentence is worth anything.
+
+And it does not even pay the side it was for. The Wandering Folk's wins double,
+4 to 17 of 216, at **p = 0.15** -- and the tuned set does not move at all at
+floor 3 (3 to 3). Meanwhile the Kingdom takes sixteen extra games at p = 0.017
+and the Horde triples at p = 0.006. The rule's clearest beneficiaries are the
+two sides that already had their endings in their lists, and its clearest
+victim is the Hive, whose 99% road was its one structural advantage and is now
+everybody's.
+
+**So: not shipped on, at either floor.** It was already off; it stays off.
+
+### The floor is a latch, not a filter
+
+The two rungs are indistinguishable -- Kingdom 48 against 50, `cir` 9 against
+6, `poi` 1 against 0 -- which looked wrong, because sides average 3.3 to 8.1
+towns and a floor of five should exclude most of the Horde's, the Hive's, the
+Wandering Folk's and the Unbound's games outright.
+
+It does not, because **the gate is asked once per decision and the advance is
+learned for ever.** A side that touches five towns on any turn it has nothing
+to study starts up the road, and `missingEndingTech` goes null the moment it
+arrives and never speaks again. So the floor does not hold a side back; it
+delays it until the first window, and nearly every side gets one.
+
+That is why the dose-response is flat, and it is the real finding under the
+null: **the town floor is not the lever.** Raising it to seven would move
+little and would make the rule arbitrary rather than weaker.
+
+### The arm that this points at, untested
+
+Not a gate on the branch but a **position** for it. The whole of section 230's
+diagnosis is that the Wandering Folk's list *runs out* and the cheapest-
+available fallback then takes the dearest advance on their tree last. The
+Kingdom's and the Horde's lists do not run out -- they ask for their endings at
+27 of 30 and 30 of 35, inside and just outside their reach.
+
+So: ask for the ending road **after the list is exhausted and before the
+cheapest-available fallback**, rather than before the list. A side whose list
+still has something researchable is untouched -- which is the Kingdom and the
+Horde, the two this run broke -- and a side whose list has run dry goes up its
+own road instead of buying the cheapest thing on the shelf. One move of one
+block in `chooseResearch`, and the lever is already built.
+
+**Unmeasured, and it may well not fire at all**: a list "runs out" when no
+entry is *researchable*, not when every entry is learned, and whether the
+Wandering Folk reach that state often enough is the thing to instrument before
+paying for another 324. The counter wants to be *how often each side reaches
+the fallback at all*, which no column has ever reported.
