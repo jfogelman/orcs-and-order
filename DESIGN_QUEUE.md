@@ -25508,3 +25508,70 @@ understated by the shipped ending rather than entirely by the AI.
 with this one. **No Orcpedia entry**, and the reason is the usual one: nothing
 a player can see has changed, and the in-game rule the pedia already describes
 -- hold most of the world for ten turns -- is still exactly the rule.
+
+## 226. The Hive's 38%, which is not 38%
+
+Section 225 ended with three questions and this was the third: the Hive's
+ending is the single most common outcome in the game, and section 125 priced it
+by arrival turn rather than against the other endings. **Answered without a
+sweep.** The answer is that the premise was mine and it was wrong twice over.
+
+**First, the denominator.** 38.2% was hive endings as a share of *decided*
+games. About a fifth of games never finish, so every ending's share is inflated
+by that denominator, and the number that balance is actually argued in -- the
+one section 161 used -- is a share of *all* games. On section 225's own 324-game
+run, control arm, 108 games:
+
+| | of decided (85) | of all games (108) |
+| --- | --- | --- |
+| hive endings | 29% | 23% |
+| Hivekin wins | 31% | **24%** |
+
+Even share at five seats is 20%.
+
+**Second, this was already done.** Section 161 repriced the Hive's works for
+five sides on 2026-10-28, at 324 games, and shipped 800 -- measuring the Hive
+at **21% against an even 20%**, and measuring 1000 overshooting: the Hive falls
+to 15% and *the Kingdom* inherits the runaway at 37%. Section 225's run puts it
+at 24%, which against 21% is the same arm. **Hivekin 26 of 108 against an even
+20% is p = 0.62.** There is nothing here to fix.
+
+And the population figure was not even in conflict: 131/343 against 25/85 is
+**p = 0.17**. Two reads of the same thing, and I treated the noisier one as the
+headline because it was the bigger number.
+
+**The real outlier is at the other end of the table.** Wins of all 108 games,
+control arm:
+
+| side | wins | share | vs even 20% |
+| --- | --- | --- | --- |
+| Kingdom | 34 | 31% | p = 0.087 |
+| Hivekin | 26 | 24% | p = 0.62 |
+| Unbound | 14 | 13% | -- |
+| Horde | 7 | 6.5% | -- |
+| **Wandering Folk** | **4** | **3.7%** | **p = 0.0002** |
+| (unfinished) | 23 | 21% | -- |
+
+The Wandering Folk are the only seat the field can distinguish from even, and
+they are already the open item in the queue. The Hive looked like the problem
+because it has a *named* ending with a big number attached; the seat that wins
+one game in twenty-seven has no headline at all.
+
+**Also wrong: "800 against everyone else's 1000".** The Hive's works are not a
+flat 800. Section 136 scales them by arrival and section 153 made the anchor
+turn unreachable, so a Normal-difficulty Hive pays **735-915**, and a Hive
+present from turn one pays 1333 -- more than the Kingdom's 1200. A nominal
+price comparison across these five roads is not a comparison.
+
+### Shipped: one stale number
+
+`endingTurnsLeft`'s comment said the Wandering Folk pay "1000 shields against
+the Hive's 600". The Hive has not paid 600 since section 153, and section 161
+says so in `HIVE_ENDING` -- the cross-reference was just never updated. The
+comment's *point* is intact (the Wandering premium is paid in shields, not in
+waiting); the figure is now 800-and-scaled, with a pointer to the object that
+governs it. **No Orcpedia entry**: a comment correcting itself changes nothing
+a player can see, and the pedia already reads the ending prices off the data.
+
+**No sweep was run for this section, and none should be.** The measurement
+exists, it is two months old, and section 225's run reproduced it.
