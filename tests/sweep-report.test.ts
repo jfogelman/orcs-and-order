@@ -749,6 +749,26 @@ describe('the ending road columns, section 227', () => {
     expect(text, 'and the works as a mean').toMatch(/1\.5/);
   });
 
+  it('averages the road over the games that carry it, which the capture relies on', () => {
+    // A **contract** test, not a change test: `meanPerSide` already divided by
+    // the values it saw, and this passes against the sweep as it was. It is
+    // kept because section 227's conditional columns depend on exactly that
+    // and would break silently if it ever became "divide by every game".
+    // What the conditional itself does is in `tests/endingColumns.test.ts`,
+    // which cannot be written here -- this file hand-builds outcomes and so
+    // never runs the capture.
+    const sides = ['wandering'];
+    const text = report([
+      arm('a', [
+        outcome({ sides, endRoad: { wandering: 1 }, endWorks: { wandering: 2 } }),
+        // Eliminated: no city, so the capture emits nothing for either column.
+        outcome({ sides, cities: { wandering: 0 }, endRoad: {}, endWorks: {} }),
+      ]),
+    ]);
+    const row = text.split('\n').find((l) => l.startsWith('a ') && l.includes('100%'));
+    expect(row, 'the road is a share of the games it was still in').toBeDefined();
+  });
+
   it('separates the road from the works, which is the whole point of the pair', () => {
     // A side that learns the advance every game and builds nothing is stopped
     // by the price; the columns have to be able to say that separately.

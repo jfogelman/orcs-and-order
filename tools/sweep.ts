@@ -67,6 +67,29 @@ function openingAdvance(faction: FactionId): string | null {
   const works = endingWorks(kind).map((w) => w.id);
   return TECHS.find((x) => x.buildings.some((b) => works.includes(b)))?.id ?? null;
 }
+
+/**
+ * Whether this side has learned the advance that opens its own ending --
+ * `undefined` for a side that no longer holds a city.
+ *
+ * Exported so the rule can be tested without playing a game. The `undefined`
+ * is the entire point of the function and a test that cannot reach it is a
+ * test of `meanPerSide` instead, which is how the first version of this
+ * shipped green against code that did not have it.
+ */
+export function endingRoadOf(state: GameState, id: number): number | undefined {
+  if (playerCities(state, id).length === 0) return undefined;
+  const advance = openingAdvance(state.players[id].faction);
+  return advance && state.players[id].techs.includes(advance) ? 1 : 0;
+}
+
+/** How many of this side's works stand; `undefined` once it holds no city. */
+export function endingWorksOf(state: GameState, id: number): number | undefined {
+  if (playerCities(state, id).length === 0) return undefined;
+  const kind = endingFor(state.players[id].faction);
+  if (!kind) return 0;
+  return endingWorks(kind).filter((w) => workStanding(state, id, w.id)).length;
+}
 import { DOMINANCE, REGEN, SCORE_WEIGHTS, beginPlayerTurn, endPlayerTurn } from '../src/sim/turn';
 import { FOLLIES } from '../src/sim/follyEffects';
 import { TERRAFORM } from '../src/sim/terraform';
@@ -1024,6 +1047,18 @@ export function playGame(
   /** A measure taken for every side that was in the game, keyed by seat. */
   const each = (f: (id: number) => number): PerSide =>
     Object.fromEntries(contending.map((p) => [seat(p.id), f(p.id)]));
+  /**
+   * Section 227: the same, for a column that is only defined for some sides.
+   *
+   * A seat whose value is `undefined` is left out of the row entirely rather
+   * than written as a zero, because `meanPerSide` divides by the values it
+   * saw -- so leaving it out is what makes a mean conditional, and writing a
+   * zero is what would quietly make it wrong.
+   */
+  const eachWhere = (f: (id: number) => number | undefined): PerSide =>
+    Object.fromEntries(
+      contending.map((p) => [seat(p.id), f(p.id)]).filter(([, v]) => v !== undefined),
+    );
   const winnerSeat = state.winner;
   return {
     seed,
@@ -1038,15 +1073,18 @@ export function playGame(
     population: each((id) => playerCities(state, id).reduce((n, c) => n + c.size, 0)),
     units: each((id) => playerUnits(state, id).length),
     techs: each((id) => state.players[id].techs.length),
-    endRoad: each((id) => {
-      const advance = openingAdvance(state.players[id].faction);
-      return advance && state.players[id].techs.includes(advance) ? 1 : 0;
-    }),
-    endWorks: each((id) => {
-      const kind = endingFor(state.players[id].faction);
-      if (!kind) return 0;
-      return endingWorks(kind).filter((w) => workStanding(state, id, w.id)).length;
-    }),
+    // Both of these are **conditional on the side still holding a city**, and
+    // emit `undefined` otherwise -- `meanPerSide` skips those and divides by
+    // what it saw, so the mean reads "of the games it was still in".
+    //
+    // Section 227 built them as flat means over every game and that was wrong.
+    // Section 185 measured these sides bimodal: survivors finish largest on
+    // the board, eliminated games peak at one town. A flat road of 0.17 is
+    // then either "a sixth of survivors learn it" or "every survivor learns it
+    // and only a sixth survive", and those want opposite fixes. The `gone`
+    // column sits in the same row and is the denominator for both.
+    endRoad: eachWhere((id) => endingRoadOf(state, id)),
+    endWorks: eachWhere((id) => endingWorksOf(state, id)),
     ladder: each((id) => deepestGroup(per(id))),
     victory: state.victory ?? null,
     // Every side that was raided gets a key, and one that never was gets a

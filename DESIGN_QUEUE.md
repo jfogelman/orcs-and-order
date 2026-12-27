@@ -25681,3 +25681,54 @@ stated as a row, and the whole point of carrying the pair.
 times the probe's sample, which is the only sample that has ever been able to
 see the difference. **No Orcpedia entry**: a sweep column is an instrument and
 a player cannot see it.
+
+### The column was wrong, and the question "what would the measurement be?" found it
+
+Asked what the arm would actually be, the answer turned out to be *not yet*,
+because the column could not have answered it.
+
+**`endRoad` was a flat mean over every game.** Section 185 measured these
+sides bimodal -- survivors finish largest on the board, eliminated games peak
+at one town -- so a road of 0.17 is either *a sixth of survivors learn it* or
+*every survivor learns it and only a sixth survive*. **Those want opposite
+fixes**, and a flat mean reports the same number for both. It is section 226's
+denominator again, one section later, on a column written in this one. This
+time it was caught before the run rather than after.
+
+Both columns are now **conditional on the side still holding a city**, via a
+new `eachWhere` beside `each`: a seat with no city is left out of the row, and
+`meanPerSide` divides by what it saw. `gone` is already in the same row and is
+the denominator.
+
+**And the first test of that fix was green against code that did not have the
+fix.** `tests/sweep-report.test.ts` hand-builds outcomes, so it exercises
+`meanPerSide` -- which already skipped `undefined` -- and never runs the
+capture where the change lives. The house rule caught it: run a new test
+against the old code and watch it fail, or it is not testing what its name
+says. The logic is now two exported functions, `endingRoadOf` and
+`endingWorksOf`, with `tests/endingColumns.test.ts` against them --
+**five tests, all five failing against the old sweep** -- including the one
+that states the distinction outright: eliminated reads `undefined`, alive and
+never-researched reads a real zero. The report test is relabelled as the
+contract test it actually is.
+
+### So what would the measurement be?
+
+Two paths, and the harness refuses the cheap one outright: *"A sweep needs at
+least two arms; one arm is a measurement of nothing."* So a read of the
+shipped game alone is not something this harness will do.
+
+1. **Free.** The next 216- or 324-game run on any question carries `road` and
+   `works` on its control arm. That is 108 games -- six times the probe -- and
+   costs nothing extra. It diagnoses road against price without a run of its
+   own.
+2. **Dedicated: 216 games, about 65 minutes.** Only worth it paired with a
+   treatment, and **the treatment is exactly what is not yet known.** Road
+   means `ENDING_ROAD.wandering`; price means a cost lever on the works; clock
+   means the fifteen-turn hold or the arrival turn. Picking one now is
+   guessing at the mechanism, which is what sections 186, 187, 188 and 169
+   each did before being corrected by a measurement.
+
+**The recommendation is 1.** Ship the columns, spend nothing, and let the
+question be answered by whatever sweep runs next -- then the arm is chosen by
+a number instead of by a story.
