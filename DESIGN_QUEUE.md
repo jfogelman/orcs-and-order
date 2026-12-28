@@ -26361,3 +26361,35 @@ the Horde's wins**. The first arm moved every one of those and that is what
 refused it. The honest expectation is a *partial* fix -- two unlisted stops
 against 1.8 to 3.0 chances a game from a 25% baseline -- so a `road` that goes
 to 100% would mean the position is not doing what the trace says it does.
+
+### The position arm's smoke: it fires, and almost nothing else moves
+
+`SWEEP_FOCUS=1 SWEEP_PER_BASE=1`, 12 games. The harness's own estimate: *"about
+4 minutes (2-5, depending on how many run to the turn limit) -- but a run this
+short pays all of the warm-up, measured at 26-39s a game, so budget up to 8
+minutes."* Done in **3.9 min**, exit 0.
+
+**The tuned cell is byte-identical between the arms.** Every column, both
+blocks: the rule never found a qualifying moment in those three games. On
+held-out it fired once -- the Wandering Folk's `road` goes **0% to 33%** --
+and the only other columns that move at all are that set's `fights` 583 to 585
+and `caps` 14.0 to 14.3. The Kingdom is identical on both sets. The ending mix
+is identical on both sets.
+
+That is the shape the trace predicted and the opposite of the first arm's
+smoke, where every side's `road` went to 100% and `dom` emptied in all four
+treatment cells. Three games a cell, so none of it is a result; what it
+establishes is that the arms differ, the labels fit and nothing throws.
+
+**A power problem it surfaces, worth saying before the run rather than after.**
+A rule this quiet may not be measurable in `cir` at 216 games. The first arm
+produced 9 and 6 circling caravans per 108; a partial fix might produce three
+or four, and 0 against 4 of 108 is p = 0.12 -- a null that means *underpowered*
+rather than *inert*, which is the worst kind of result to pay an hour for.
+
+So the primary read moves: **`road` and `works` per side carry this run**, not
+`cir`. Section 229 separated 16 of 64 from 38 of 64 at p = 0.00015 on those
+columns, and they are per-side shares over every game rather than a count of a
+rare event. `cir` stays pre-registered as a secondary, and a zero in it will be
+reported as what it is -- not enough games to tell -- rather than as the rule
+failing.
