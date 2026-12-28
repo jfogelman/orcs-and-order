@@ -26247,3 +26247,73 @@ denominator that includes it.
 The list walk was rewritten from a `for...of` to an indexed loop to carry the
 position. Behaviour-identical, and checked rather than asserted: the fixture
 canary is 10 of 10 with **zero drift**.
+
+### What decides research: the list, 80 to 100% of the time
+
+18 games a set, both sets, exit 0. `tools/out/research.md` and
+`research-held-out.md`. Decisions a game, share in brackets, every game:
+
+| side | advances | decisions | boat | exorcist | agent | list | cheapest | list depth |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| orc | 27.9 / 27.3 | 27.8 / 27.1 | · | 1% / 1% | · | **98% / 98%** | 2% / 2% | 15.0 / 14.5 |
+| human | 29.2 / 29.3 | 28.6 / 28.7 | · | 2% / 3% | · | **94% / 93%** | 4% / 4% | 14.5 / 14.5 |
+| hivekin | 19.8 / 20.3 | 19.7 / 20.2 | 1% / · | 2% / 2% | · | **97% / 97%** | 1% / 1% | 11.8 / 12.0 |
+| unbound | 19.4 / 14.0 | 19.2 / 13.6 | 1% / 0% | · | · | **98% / 100%** | 1% / · | 12.9 / 10.7 |
+| wandering | 17.0 / 19.9 | 16.6 / 19.6 | 1% / · | 8% / 9% | · | **81% / 84%** | 10% / 7% | 11.3 / 12.0 |
+
+**The priority lists are the research AI.** They answer four decisions in five
+at worst and virtually all of them for three sides. The `ending` column is
+empty on both sets, which is the control canary passing -- `ENDING_FOCUS` is
+pinned off and reads off.
+
+**And sides answer in the middle of their own lists, never near the end.** List
+depth is 10.7 to 16.2 against lists of 30 to 35 entries. That is the whole of
+section 230 in one column: an ending asked for at 20, 27 or 30 is asked for
+past where its side ever gets, and the Hive's at 3 is asked for every game.
+
+### Two things I said before the run that the run contradicts
+
+- **`boat` is not a real share of early decisions.** I wrote that after the
+  trace tests found a fresh side on grass studying `mapmaking` off the boat
+  branch. In a real game it is **0 to 1%**. The test board -- a fresh side with
+  no `mapmaking` and no water -- is not a state a real game spends time in, and
+  a prediction from a unit-test board is worth what this one was.
+- **`agent` is zero on every side in both sets**, and that is not section 194's
+  branch being dead. `SPY.aiResearches` **ships off**, and `control()` pins it
+  off. Checked before it was written down, because "the branch never fires" and
+  "the branch is switched off" read identically in a report and mean opposite
+  things.
+
+### The fallback-position arm: the reach is where it needs to be
+
+`cheapest` is the column the arm lives on, and it is rare -- 1 to 4% for four
+sides. For the Wandering Folk it is the highest in the table, and splitting by
+outcome sharpens it:
+
+| | tuned | held-out |
+| --- | --- | --- |
+| Wandering, games they survived | **3.0 a game (12%)** | **1.8 a game (7%)** |
+| Wandering, games they were eliminated | **0** | **0** |
+| the other four, games they survived | 0.1 to 1.4 | 0.1 to 1.4 |
+
+Both sets agree on the ordering; the magnitude is soft, 3.0 against 1.8.
+
+Three things follow:
+
+1. **The arm discriminates**, which the 324 did not. It would reach the
+   Wandering Folk two to seven times as often as anybody else, where asking
+   before the list reached everybody equally and handed the Kingdom sixteen
+   games.
+2. **The position subsumes the town floor.** The fallback share is already
+   **zero** in the games a side is eliminated, on both sets -- a dying side
+   never gets near the end of its list (depth 3.9, 4.9 advances). So the rule
+   cannot waste a dying side's research, and `minCities` becomes an unmeasured
+   number the arm does not need.
+3. **It is thin.** Two stops on the Wandering road are unlisted, and the arm
+   offers 1.8 to 3.0 chances a game against a 25% baseline. It should raise
+   their road materially and will not take it to the Hive's 99%.
+
+That is a pre-registered read before it is run: `road` and `works` for the
+Wandering Folk up, `cir` above 0, and **no movement at all** in the Kingdom's
+and the Horde's endings -- which, unlike the 324's arm, this one has a
+mechanism for leaving alone.
