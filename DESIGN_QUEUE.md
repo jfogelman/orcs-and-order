@@ -26207,3 +26207,43 @@ entry is *researchable*, not when every entry is learned, and whether the
 Wandering Folk reach that state often enough is the thing to instrument before
 paying for another 324. The counter wants to be *how often each side reaches
 the fallback at all*, which no column has ever reported.
+
+### The counter the next arm needs, built and unrun
+
+`RESEARCH_TRACE` in `src/ai/ai.ts`, `PRODUCTION_TRACE`'s shape for
+`PRODUCTION_TRACE`'s reason: the question is a distribution, and
+`chooseResearch` is an ordered list where the first thing that answers wins.
+Every decision is tagged with whatever answered -- `boat`, `exorcist`, `agent`,
+`ending`, `list`, `cheapest` -- and **the tags sum to the decisions**, so there
+is no residual for a future branch to hide in. Sections 193 and 196 are both
+cases of a share divided by something that had stopped being the denominator,
+and a test asserts the sum rather than trusting it.
+
+`listDepth` rides alongside as a running sum of one-based list positions, so
+the probe can divide it by `list` and say how deep into its own priorities a
+side is answering. Against the 30-to-35-entry lists in `docs/TECH_TREE.md`,
+that is the number which says whether "the list runs dry" is a thing that
+happens or a thing I inferred.
+
+`tools/researchprobe.run.test.ts`, `npm run research`. Off by default, so
+ordinary play pays nothing; `control()` pins the levers, so it plays the
+sweep's game -- including `ENDING_FOCUS` **off**, which means the `ending` tag
+should read zero in the report and a non-zero one is a drifted control.
+
+**Writing the tests found a wrong belief of mine.** The boards in
+`endingFocus.test.ts` are solid grass with no water, and I had written that
+this meant "nothing to sail to", so the boat branch was shut. It is not: a
+fresh side on that board answers **`boat`** and studies `mapmaking`, because
+`passageWanted` is about somewhere it wants to reach rather than about water it
+can see. The list tag read zero and the test failed, which is how it surfaced.
+What actually shuts the branch in those tests is that their boards have already
+learned `mapmaking`. The comment is corrected and the trace tests switch
+`NAVAL` off instead.
+
+That is also a result in advance of the run: **`boat` is going to be a real
+share of early decisions**, and the fallback share has to be read against a
+denominator that includes it.
+
+The list walk was rewritten from a `for...of` to an indexed loop to carry the
+position. Behaviour-identical, and checked rather than asserted: the fixture
+canary is 10 of 10 with **zero drift**.

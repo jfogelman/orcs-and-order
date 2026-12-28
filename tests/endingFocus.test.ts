@@ -65,9 +65,14 @@ function road(id: string): string[] {
 }
 
 /**
- * A side alone on grass with `towns` towns, nothing to sail to, nobody to
- * exorcise and no money -- so the three branches above this one stay shut and
- * only the ending branch and the list are deciding.
+ * A side alone on grass with `towns` towns, nobody to exorcise and no money.
+ *
+ * **Not "nothing to sail to".** Section 230's trace found that a fresh side on
+ * a board of solid grass still answers `boat` and studies `mapmaking`, because
+ * `passageWanted` is about somewhere it wants to reach rather than about water
+ * it can see. What shuts that branch in these tests is that every board below
+ * has already learned `mapmaking`, so no carrier advance is left to find.
+ * `tests/researchTrace.test.ts` switches `NAVAL` off instead and says why.
  */
 function board(
   faction: FactionId,

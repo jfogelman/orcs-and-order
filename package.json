@@ -32,6 +32,7 @@
     "room": "vitest run --config vitest.sweep.config.ts tools/roomprobe.run.test.ts",
     "settlers": "vitest run --config vitest.sweep.config.ts tools/settlerprobe.run.test.ts",
     "builds": "vitest run --config vitest.sweep.config.ts tools/buildchoiceprobe.run.test.ts",
+    "research": "vitest run --config vitest.sweep.config.ts tools/researchprobe.run.test.ts",
     "shields": "vitest run --config vitest.sweep.config.ts tools/shieldprobe.run.test.ts",
     "neighbours": "vitest run --config vitest.sweep.config.ts tools/neighbourprobe.run.test.ts",
     "agents": "vitest run --config vitest.sweep.config.ts tools/agentprobe.run.test.ts",
