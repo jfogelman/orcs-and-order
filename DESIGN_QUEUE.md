@@ -26393,3 +26393,61 @@ columns, and they are per-side shares over every game rather than a count of a
 rare event. `cir` stays pre-registered as a secondary, and a zero in it will be
 reported as what it is -- not enough games to tell -- rather than as the rule
 failing.
+
+### The 216: below the list, the branch is inert
+
+216 games, harness estimate *"about 65 minutes (39-84…)"*, **done in 66.0 min**,
+exit 0.
+
+The pre-registered primary, the Wandering Folk's `road` -- a 0/1 per side that
+still holds a city, so the denominator is survivors, not games:
+
+| set | survivors | as shipped | after list | p |
+|---|---|---|---|---|
+| tuned | 30 | 10 (33%) | 12 (40%) | 0.79 |
+| held-out | 34 | 6 (18%) | 11 (32%) | 0.26 |
+| **pooled** | **64** | **16** | **23** | **0.249** |
+
+Both sets move the same way and neither moves far enough to believe. `works`
+goes 0.3 to 0.5 on tuned and does not move at all on held-out, so the standing
+rule -- both sets agree *and* a second column moves with it -- is half met.
+
+**`cir` is 0 in all four cells.** In front of the list the same branch produced
+9 and 6 circling caravans per 108. Below the list it produced none, in 216
+games, while still lifting the advance by seven survivors of 64. So the rule
+reaches, a few more sides learn the stop, and not one of them builds.
+
+Everything else is flat, which was the point of asking for the position:
+Kingdom wins 34 to 33 of 108 (p = 1.0), Hive 26 to 26, Horde 7 to 8, Unbound
+14 to 14, Wandering 4 to 4 (p = 1.0). Turns 261 and 241 in both arms to the
+integer. `unfin` 23 to 23. The ending mix differs by one `obj` and one `poi`.
+The collateral the 324 measured is entirely gone, and so is the effect.
+
+**Position was the whole effect, and that is the finding.** The branch pays only
+where it preempts the list, and preempting the list buys a different game --
+`obj` 16 to 80, `por` 3 to 37, turns 251 to 224, the Kingdom's wins tripled.
+Behind the list it is too late to matter, because a list of thirty advances is
+never dry; the trace said so in advance (`cheapest` answers 1.8 to 3.0 decisions
+a game) and the run agrees.
+
+**One thing the run raises and does not answer.** Seven more sides learned the
+advance and `cir` stayed at zero, so learning it late is not the same as
+building. Whether that is a clock problem (the advance arrives around turn 240
+and the works need longer) or something else is not measured here -- there is
+no turn-learned column -- and it should not be asserted.
+
+### Where section 230 leaves the branch
+
+Built, measured twice, refused twice: once for the collateral in front of the
+list, once for inertness behind it. `ENDING_FOCUS.enabled` ships `false` and
+the code stays in as a documented dead end with both measurements on it.
+
+The diagnosis the branch was built to act on still stands, and the branch was
+always a way to route *around* the list. The direct reading of the diagnosis is
+to fix the list: **name `caravan-building` and `nowhere-left-but-up` in the
+Wandering Folk's `techPriority`**, which is a data change, needs no situational
+branch, and puts their ending where every other faction's already sits -- the
+Hive's at effective 3 of 32 reaching 98-100%, the Unbound's at 20 of 30
+reaching 52%. That is the next section, and it changes `tests/endingPriority.ts`'s
+`expect(missing).toEqual(['wandering'])`, which was written to fail when
+somebody fixes this.
