@@ -349,6 +349,7 @@ export const control = () => {
   // anyway, because a lever left unpinned is a lever a probe and a sweep can
   // disagree about.
   ENDING_FOCUS.enabled = false;
+  ENDING_FOCUS.afterList = true;
   ENDING_FOCUS.minCities = 3;
   // Section 111's follies ship too, so the game being measured has them.
   FOLLIES.enabled = true;

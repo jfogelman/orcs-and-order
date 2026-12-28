@@ -1566,39 +1566,50 @@ const buildArms = (): Arm[] => {
    * is **road**, and the treatment arm is already in the same run.
    */
   /*
-   * Section 230: the fourth situational branch, and its dose.
+   * Section 230: the ending branch, asked below the list.
    *
-   * The branch ships **off**, so `as shipped` is both the control and the game
-   * every number from section 229 back was measured on, and the treatments
-   * switch it on. It ships off because the fixture search says the dose is
-   * large: without it the first of twenty-five seeds gives a turn-299 board,
-   * with it at floor 3 none of the twenty-five does.
+   * **The second arm of this section, and the first one's result is why it is
+   * shaped like this.** Asked in front of the list, at town floors of 5 and 3,
+   * the branch reached -- the Wandering ending went from 0 of 108 to 15 of 216,
+   * p = 0.005 -- and rewrote the game around it: points endings 10 to 1, object
+   * 16 to 80, portal 3 to 37, the Kingdom up sixteen games at p = 0.017, the
+   * Hive down four at p = 0.022, fights down a fifth. That was the secondary
+   * pre-registered to kill it. It also failed to pay the Wandering Folk, whose
+   * wins moved at p = 0.15. And the two floors were indistinguishable, because
+   * the floor is a latch rather than a filter: a side that touches it on any
+   * turn it has nothing to study starts up the road and never asks again.
    *
-   * Three arms because section 229's lesson is that one dose cannot be read,
-   * and these three are a ladder: no dose, then half of it, then all of it.
-   * The floor is the lever -- at **5** only a side with a real empire
-   * qualifies, at **3**, the shipping guess, anything that is not dying does.
-   * Sides end a game holding 2.7 to 7.9 towns and the Wandering Folk 3.4, so
-   * the two rungs sit either side of that median rather than crowding one end
-   * of it, and the rule's reach should tercile cleanly against its own counter.
+   * So the floor is not the lever and is not swept again. **The position is.**
+   * `RESEARCH_TRACE` (36 games) measured how often each side's list runs dry,
+   * which is exactly how often this position can reach it: 0-1% of decisions
+   * for the Hive and the Unbound, 2% for the Horde, 4-5% for the Kingdom, and
+   * **7-12% for a surviving Wandering Folk** -- 1.8 to 3.0 decisions a game,
+   * against **0 on both sets** in the games they are eliminated.
    *
-   * Pre-registered reads, in order: `cir` (the Wandering ending, **0 of 216**
-   * before this), then `road` and `works` per side, then wins per side. The
-   * secondary that would kill it: the Kingdom's and the Horde's endings move
-   * forward too -- their lists ask at 27 of 30 and 30 of 35 -- so if `obj` and
-   * `por` climb while `poi` collapses, the rule has flattened the midgame into
-   * a works race and the floor wants to go up rather than down.
+   * Two arms, not three, because there is no dose to ladder: the position is
+   * on or off. The floor stays at 3 and is not varied, since the fallback share
+   * is already zero for a dying side -- the position subsumes the gate, and
+   * varying a lever the mechanism has made redundant is section 207's mistake.
+   *
+   * Pre-registered reads, in order: the Wandering Folk's `road` and `works`
+   * up, `cir` above 0, and -- this is the one that matters -- **no movement in
+   * `obj`, `por`, `poi` or in the Kingdom's and the Horde's wins.** The first
+   * arm moved all of those and that is what refused it. This arm has a
+   * mechanism for leaving them alone, and if they move anyway the mechanism is
+   * not what I think it is.
+   *
+   * The honest expectation: a *partial* fix. Two stops on the Wandering road
+   * are unlisted and this offers 1.8 to 3.0 chances a game from a 25%
+   * baseline, so their road should rise materially and nowhere near the Hive's
+   * 99%. A `road` that goes to 100% would mean the position is not doing what
+   * the trace says it does.
    */
   if (process.env.SWEEP_FOCUS) {
     return [
       research('as shipped', () => {}),
-      research('floor 5', () => {
+      research('after list', () => {
         ENDING_FOCUS.enabled = true;
-        ENDING_FOCUS.minCities = 5;
-      }),
-      research('floor 3', () => {
-        ENDING_FOCUS.enabled = true;
-        ENDING_FOCUS.minCities = 3;
+        ENDING_FOCUS.afterList = true;
       }),
     ];
   }

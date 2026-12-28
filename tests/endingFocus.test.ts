@@ -43,6 +43,7 @@ const WAS = { ...ENDING_FOCUS };
 // different game.
 beforeEach(() => {
   ENDING_FOCUS.enabled = true;
+  ENDING_FOCUS.afterList = true;
   ENDING_FOCUS.minCities = 3;
 });
 afterEach(() => Object.assign(ENDING_FOCUS, WAS));
@@ -107,12 +108,14 @@ function board(
   return { state, them };
 }
 
+/** The order the AI really walks, section 195's hoist included. */
+const listOf = (faction: FactionId) =>
+  researchOrder(PERSONALITIES[faction].techPriority);
+
 /** Their whole priority list and their whole road bar the last stop. */
 function allBarTheEnding(faction: FactionId): string[] {
   const id = endingOf(faction).id;
-  return [...researchOrder(PERSONALITIES[faction].techPriority), ...road(id)].filter(
-    (x) => x !== id,
-  );
+  return [...listOf(faction), ...road(id)].filter((x) => x !== id);
 }
 
 describe('the ending branch, section 230', () => {
@@ -154,6 +157,9 @@ describe('the ending branch, section 230', () => {
     // asserted off the captured copy so this says what `endings.ts` says.
     expect(WAS.enabled).toBe(false);
     expect(WAS.minCities).toBe(3);
+    // Below the list is the only version worth measuring, so it is the
+    // shape the field ships in; `enabled` is what holds it back.
+    expect(WAS.afterList).toBe(true);
 
     const knows = allBarTheEnding('wandering');
     const { state, them } = board('wandering', knows);
@@ -181,17 +187,40 @@ describe('the ending branch, section 230', () => {
 
 describe('what the branch asks for, section 230', () => {
   it('names the stop before the last one when that is what is missing', () => {
-    // Everything on the road except `caravan-building` and the ending: the
-    // ending is two steps off, so asking for it would name something
-    // `researchableTechs` will not offer and the branch would fall through --
-    // which is section 194's bug, and the reason for the walk.
-    const knows = road('nowhere-left-but-up').filter(
+    // Everything on their list, and everything on the road except
+    // `caravan-building` and the ending: the list is dry, so the branch is
+    // reached, and the ending is two steps off -- asking for it would name
+    // something `researchableTechs` will not offer and the branch would fall
+    // through, which is section 194's bug and the reason for the walk.
+    const knows = [...listOf('wandering'), ...road('nowhere-left-but-up')].filter(
       (x) => x !== 'caravan-building' && x !== 'nowhere-left-but-up',
     );
     const { state, them } = board('wandering', knows);
     expect(missingEndingTech(them)).toBe('caravan-building');
     runAiTurn(state, them.id);
     expect(them.researching).toBe('caravan-building');
+  });
+
+  it('is the position, not the branch, that decides who it reaches', () => {
+    // The matched pair the whole section comes down to, on one board and one
+    // turn. The side's list still has `tier-slinger` to offer, which is the
+    // state four sides in five are in for nearly every decision they make.
+    const knows = road('nowhere-left-but-up').filter((x) => x !== 'nowhere-left-but-up');
+
+    // Below the list: the list answers and the ending waits. This is the arm.
+    ENDING_FOCUS.afterList = true;
+    const below = board('wandering', knows);
+    runAiTurn(below.state, below.them.id);
+    expect(below.them.researching).not.toBe('nowhere-left-but-up');
+    expect(listOf('wandering')).toContain(below.them.researching!);
+
+    // In front of the list: the branch answers and the list waits. This is the
+    // version measured over 324 games, which reached every side equally and
+    // took sixteen games to the Kingdom.
+    ENDING_FOCUS.afterList = false;
+    const front = board('wandering', knows);
+    runAiTurn(front.state, front.them.id);
+    expect(front.them.researching).toBe('nowhere-left-but-up');
   });
 
   it('walks a side with nothing learned to a step it can start today', () => {

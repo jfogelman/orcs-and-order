@@ -182,9 +182,10 @@ export function workStanding(state: GameState, playerId: number, id: string): bo
  * list asks 3rd; the Kingdom's and the Horde's endings move substantially
  * forward, and that is the part the sweep has to price.
  *
- * **It ships off.** See `enabled` below: at a floor of three it ends every
- * game in the fixture search before turn 299, which is a large enough dose
- * that it wants measuring before it is the game.
+ * **It ships off**, and where it is asked is now the live question rather
+ * than the floor: see `afterList`. In front of the list it was measured over
+ * 324 games and refused; below the list it reaches a side only as often as
+ * that side's list runs dry, which is the arm `SWEEP_FOCUS` now holds.
  */
 export const ENDING_FOCUS = {
   /**
@@ -192,22 +193,26 @@ export const ENDING_FOCUS = {
    * and `BEAKERS_PER_TRADE` so an arm can switch it without a stashed edit,
    * which is section 59's rule.
    *
-   * **Off, and the fixtures are why.** `tests/fixtures.test.ts` searches
-   * twenty-five seeds for a game that reaches turn 299 with both original
-   * empires still standing. Without this rule the *first* seed gives one, in
-   * 35 seconds. With it at a floor of three, **all twenty-five are exhausted
-   * and none reaches turn 299** -- the run takes 255 seconds to find that out.
-   * Measured both ways rather than assumed, because a red fixture after a
-   * change is not evidence the change caused it until the baseline is run.
+   * **Off until a sweep prices it**, which is what section 221 did with both
+   * of its levers. The 324-game run of the in-front-of-the-list version is in
+   * `afterList` below; it was refused on its own pre-registered secondary.
    *
-   * That is not by itself a verdict. Games that stop short of the turn limit
-   * are what the sweep's `unfin` warning counts, and fewer of them is the
-   * thing endings are for. But the step from "the first seed" to "none of
-   * twenty-five" is a large dose, the pre-registered secondary in
-   * `SWEEP_FOCUS` is exactly this, and section 184's lesson is that a
-   * threshold set off an instrument built for something else is a threshold
-   * set wrongly. So the rule ships inert and the sweep decides, which is what
-   * section 221 did with both of its levers.
+   * The cheap instrument on both versions is `tests/fixtures.test.ts`, which
+   * searches twenty-five seeds for a game reaching turn 299 with both original
+   * empires still standing. It separates them completely:
+   *
+   * | | seeds tried | reaches turn 299 | run |
+   * |---|---|---|---|
+   * | off | 1 | yes, the first one | 35s |
+   * | on, in front of the list | **all 25** | **none** | 255s |
+   * | on, below the list | 1 | yes, the first one | 39s |
+   *
+   * Measured all three ways rather than assumed: a red fixture after a change
+   * is not evidence the change caused it until the baseline is run, and a
+   * green one is not evidence of nothing until the other arm is. Two of the
+   * three late fixtures still drift below the list, so the rule does change
+   * games -- it does not abolish the long ones, which is exactly what
+   * `RESEARCH_TRACE`'s 7-12% said it should do.
    */
   enabled: false,
   /**
@@ -228,6 +233,37 @@ export const ENDING_FOCUS = {
    * obvious thing to sweep, and section 229's lesson is that a lever wants a
    * dose-response rather than one arm.
    */
+  /**
+   * Whether the branch is asked **after** the priority list rather than in
+   * front of it. Section 230, and the thing that section's whole arc comes
+   * down to.
+   *
+   * In front of the list it is the fourth situational branch and it reaches
+   * every side equally. Measured over 324 games: the Wandering ending went
+   * from 0 of 108 to 15 of 216 (p = 0.005) and the game went with it -- points
+   * endings 10 to 1, object 16 to 80, portal 3 to 37, the Kingdom up sixteen
+   * games (p = 0.017), the Hive down four (p = 0.022), and fights down a fifth.
+   * The pre-registered secondary was exactly that, so it was refused.
+   *
+   * Below the list it sits between a list that has run dry and the
+   * cheapest-available fallback, and it reaches a side only as often as that
+   * side's list runs dry. `RESEARCH_TRACE` measured that over 36 games:
+   *
+   * | side | share of decisions at the fallback |
+   * |---|---|
+   * | hivekin, unbound | 0-1% |
+   * | orc | 2% |
+   * | human | 4-5% |
+   * | **wandering, games it survived** | **7-12%, 1.8 to 3.0 a game** |
+   * | **wandering, games it was eliminated** | **0 on both sets** |
+   *
+   * So this position discriminates, which the other does not -- two to seven
+   * times the reach on the one side whose list omits its ending -- and the
+   * zero in the bottom row means it cannot spend a dying side's research
+   * either. **True**, because that is the only version of this rule worth
+   * measuring; `enabled` is what decides whether it runs at all.
+   */
+  afterList: true,
   minCities: 3,
 };
 

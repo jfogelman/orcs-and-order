@@ -99,6 +99,7 @@ import { COWED, hasStatus } from '../sim/status';
 import { RUINS, expectedGuard, isWarden, standingRuins } from '../sim/ruins';
 import { faceAnUnbound, missingExorcismTech } from '../sim/exorcism';
 import {
+  ENDING_FOCUS,
   endingOpen,
   hasEndingPiece,
   isEndingPiece,
@@ -3159,28 +3160,32 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
   }
 
   // Section 230: it holds the towns to build its works and does not yet know
-  // how. **Fourth situational branch, and the last of them for a reason.**
-  //
-  // The other three are about being unable to do something: cross water, fight
-  // what is on the map, spend a hoard. This one is about winning, which is
-  // less urgent than any of them -- a side that cannot answer the Unbound has
-  // a more pressing problem than its own ending, and the comment on the gold
-  // branch above says the same thing one rung up.
+  // how.
   //
   // It is a branch rather than two more entries in the Wandering Folk's list
   // because section 230 found the list is what gates an ending -- theirs names
   // neither its last stop nor the one before -- and because five sections
   // running have found a hand-kept list stale. `missingEndingTech` reads the
   // `ending` flag, so a sixth faction is covered on arrival.
-  if (wantsItsEnding(state, player)) {
+  //
+  // **Where it is asked is the whole question, and it is a lever.** Asked here,
+  // in front of the list like the other three branches, it reaches every side
+  // equally: measured over 324 games it took the Wandering ending from 0 of 108
+  // to 15 of 216 and rewrote the game around it -- points endings 10 to 1,
+  // object 16 to 80, the Kingdom up sixteen games at p = 0.017. Asked below the
+  // list instead it reaches a side only as often as that side's list runs dry,
+  // which `RESEARCH_TRACE` measured at 1 to 4% of decisions for four sides and
+  // 7 to 12% for a surviving Wandering Folk. See `ENDING_FOCUS.afterList`.
+  const askEnding = (): boolean => {
+    if (!wantsItsEnding(state, player)) return false;
     const needed = missingEndingTech(player);
     const match = needed ? options.find((t) => t.id === needed) : undefined;
-    if (match) {
-      researchStep(player, 'ending');
-      setResearch(state, player, match.id);
-      return;
-    }
-  }
+    if (!match) return false;
+    researchStep(player, 'ending');
+    setResearch(state, player, match.id);
+    return true;
+  };
+  if (!ENDING_FOCUS.afterList && askEnding()) return;
 
   // Section 195: the walk reads the list through `researchOrder`, which is the
   // identity until `SPY.aiListAt` says otherwise.
@@ -3196,8 +3201,15 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
       return;
     }
   }
-  // Section 230: the list had nothing researchable to say. This is the share
-  // the fallback-position arm lives or dies on.
+
+  // The list had nothing researchable to say.
+  //
+  // Section 230's position arm sits exactly here: between a list that has run
+  // dry and a fallback that buys the cheapest thing on the shelf. A side whose
+  // list still has something to say never gets this far, which is why this
+  // position discriminates where the one above does not.
+  if (ENDING_FOCUS.afterList && askEnding()) return;
+
   researchStep(player, 'cheapest');
   const cheapest = options.reduce((a, b) => (techCost(player, a) <= techCost(player, b) ? a : b));
   setResearch(state, player, cheapest.id);

@@ -26317,3 +26317,47 @@ That is a pre-registered read before it is run: `road` and `works` for the
 Wandering Folk up, `cir` above 0, and **no movement at all** in the Kingdom's
 and the Horde's endings -- which, unlike the 324's arm, this one has a
 mechanism for leaving alone.
+
+### The position arm, built
+
+`ENDING_FOCUS.afterList`, shipping **true** as the shape of the rule, with
+`enabled` still **false** as what holds it back. In `chooseResearch` the ending
+ask is now a closure called from one of two places: in front of the list, which
+is the version 324 games refused, or between a list that has run dry and the
+cheapest-available fallback, which is the arm.
+
+The floor stays at 3 and is **not** swept again. It was measured as a latch
+rather than a filter, and the fallback share is already zero for a dying side,
+so the position subsumes the gate -- varying a lever the mechanism has made
+redundant is section 207's mistake.
+
+Two arms rather than three, because there is no dose to ladder: the position is
+on or off.
+
+### The fixture canary separates the two positions completely
+
+The same twenty-five-seed search that condemned the first arm, run on all three
+states rather than two:
+
+| | seeds tried | reaches turn 299 | run |
+| --- | --- | --- | --- |
+| off | 1 | yes, the first one | 35s |
+| on, in front of the list | **all 25** | **none** | 255s |
+| on, **below** the list | 1 | **yes, the first one** | 39s |
+
+Two of the three late fixtures still drift below the list, so the rule does
+change games. It does not abolish the long ones, which is what
+`RESEARCH_TRACE`'s 7 to 12% said it should do and is the first independent
+confirmation that the trace is measuring the thing it claims to.
+
+A green canary is not evidence of nothing, any more than a red one was evidence
+of cause -- it is one cheap instrument agreeing with another, before anything
+expensive is paid for. The flip was temporary and reverted; the lever ships off
+and the committed fixtures are untouched.
+
+**Pre-registered, before the run**: the Wandering Folk's `road` and `works` up,
+`cir` above 0, and **no movement in `obj`, `por`, `poi`, or in the Kingdom's and
+the Horde's wins**. The first arm moved every one of those and that is what
+refused it. The honest expectation is a *partial* fix -- two unlisted stops
+against 1.8 to 3.0 chances a game from a 25% baseline -- so a `road` that goes
+to 100% would mean the position is not doing what the trace says it does.
