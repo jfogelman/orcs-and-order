@@ -26863,3 +26863,29 @@ of significance at 17 of 108. Rung 14 touches four, doubles the effect, pulls
 the Horde to 22 of 108 -- between the Unbound's 15 and the Hive's 26 -- and
 charges a quarter of the Horde's army plus a possible six of the Wandering
 Folk's twelve wins for it.
+
+### Shipped at rung 20
+
+Jeremy's call. `ENDING_HOIST.at` is **20** by default, `control()` pins 20, and
+`null` stays as the control cell of the ladder -- the identity test keeps
+`toBe(list)` so that cell remains the claim it is, that the lever off is the
+game as section 231 left it. Rung 14 stays in the sweep as the next rung up if
+the Horde ever needs more; it was not taken because it touches four sides
+instead of two, charges the Horde a quarter of its army, and carries the run's
+one directional cost on the side section 231 had just lifted.
+
+`docs/TECH_TREE.md` is regenerated, and the diff is exactly the two sides the
+dose table said would move: the Horde's ending goes from list position 30 of 35
+to 23, the Kingdom's from 27 of 30 to 24, three and four stops rise, and the
+Hive, the Wandering Folk and the Unbound are untouched to the byte. The
+generator also gained a paragraph saying the printed positions are *after* the
+hoist and what they were before it, because a reference that silently reported
+a different order than the one section 230 documented would be the trap this
+file keeps finding.
+
+**No Orcpedia entry, for the third section running.** The hoist changes the
+order the AI studies in and nothing a player can see, choose or counter: there
+is no new rule, no new cost and no new option on any screen. An entry would be
+a note about the opponent's internals, which is the design queue's job. The
+visible consequence -- that the Horde finishes its portal more often -- is
+already covered by section 110's ending entries.

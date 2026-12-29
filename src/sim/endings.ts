@@ -351,8 +351,32 @@ export const ENDING_LIST = {
  * section 231 could say "four sides provably flat" and this cannot, so the
  * read is the whole field.
  *
- * `null` ships, and is off: `researchOrder` returns the list untouched, which
- * is the identity `control()` relies on.
+ * **Rung 20 ships, measured over 324 games across three arms.** `null` is off:
+ * `researchOrder` returns the list untouched, which is the identity the arm's
+ * control cell relies on. The ladder, per 108 games pooled over both seed sets:
+ *
+ * | Horde | off | **20** | 14 |
+ * |---|---|---|---|
+ * | `road`, of survivors | 31/75 | **51/80**, p = 0.0063 | 60/72, p = 2.1e-07 |
+ * | `works` | 0.8 / 0.5 | **1.3 / 1.0** | 1.5 / 1.3 |
+ * | `por`, their ending | 4 | **16**, p = 0.0083 | 21, p = 0.00044 |
+ * | wins | 8 | **17**, p = 0.087 | 22, p = 0.0096 |
+ *
+ * Every column rose at 20 and rose further at 14 on both sets independently,
+ * which is the dose-response the arm was built to show. The pre-registered
+ * refusal did not fire: Kingdom wins are 32 -> 29 -> 32 (p = 0.76, p = 1.0)
+ * even though the Kingdom moves four stops at 20 and five at 14.
+ *
+ * **Why 20 and not 14, which measured better.** At 20 only the Horde and the
+ * Kingdom move a stop at all, so the other three sides are a guard in their
+ * own right, and they read as pure redistribution (Hive 26 -> 23, Wandering
+ * 12 -> 9, Unbound 15 -> 13; p = 0.75, 0.65, 0.84). At 14 all of them but the
+ * Hive move stops, the Horde pays about a quarter of its army and a tenth of
+ * its advances for the extra effect, and the run's one directional cost sits
+ * on the Wandering Folk -- 12 -> 6 wins and `cir` 11 -> 5 (p = 0.22, p = 0.19),
+ * on the side section 231 had just taken from 4 to 12. Inside chance, but not
+ * worth buying five more Horde wins with when 20 is free of it. Rung 14 is
+ * kept in the sweep as the next rung up if the Horde needs more later.
  */
 export const ENDING_HOIST = {
   /**
@@ -362,7 +386,7 @@ export const ENDING_HOIST = {
    * `docs/TECH_TREE.md` prints 1-based positions, so an `at` of 14 puts the
    * hoisted stops at the reference's 15 and down.
    */
-  at: null as number | null,
+  at: 20 as number | null,
 };
 
 /**

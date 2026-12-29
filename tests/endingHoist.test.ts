@@ -87,8 +87,14 @@ describe('the road a hoist would move, section 232', () => {
     }
   });
 
-  it('ships off, and off it is the identity', () => {
-    expect(ENDING_HOIST.at).toBeNull();
+  it('ships at rung 20, and off is still the identity', () => {
+    // The shipped rung is pinned here rather than left to `control()`, because
+    // it is the one number the 324-game ladder bought and a later edit to it
+    // should have to come past a failing test. Off has to stay the exact
+    // identity -- `toBe`, not `toEqual` -- because the control cell of that
+    // ladder is the claim that the lever off is the game before the section.
+    expect(ENDING_HOIST.at).toBe(20);
+    ENDING_HOIST.at = null;
     for (const faction of FACTION_IDS) {
       const list = PERSONALITIES[faction].techPriority;
       expect(hoistEndingRoad(list, faction)).toBe(list);

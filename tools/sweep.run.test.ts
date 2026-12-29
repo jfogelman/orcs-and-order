@@ -1706,10 +1706,24 @@ const buildArms = (): Arm[] => {
    * closing, and if Kingdom wins rise while the Horde's do not, this is
    * refused however good the Horde's `road` column looks. The three sides
    * that do not move at 20 are the check on whether anything is leaking.
+   *
+   * **Measured, and rung 20 ships.** The Horde's `road` went 31/75 survivors
+   * off to 51/80 at 20 (p = 0.0063) to 60/72 at 14 (p = 2.1e-07), `por` 4 to
+   * 16 to 21 per 108, wins 8 to 17 to 22, every column rising on both seed
+   * sets independently. The refusal did not fire -- Kingdom wins 32, 29, 32.
+   * Rung 14 measured better and was not taken: it moves stops on four sides
+   * instead of two, costs the Horde about a quarter of its army, and carries
+   * the run's one directional cost (Wandering 12 -> 6 wins, `cir` 11 -> 5,
+   * p = 0.22) on the side section 231 had just lifted.
+   *
+   * **The labels now read the other way round.** `no deeper than 20` is the
+   * shipped game and `off` is the control, so a later reader of this arm is
+   * measuring *against* the default rather than towards it; the arm is kept
+   * because rung 14 is the next step up if the Horde ever needs more.
    */
   if (process.env.SWEEP_HOIST) {
     return [
-      research('as shipped', () => {
+      research('off', () => {
         ENDING_HOIST.at = null;
       }),
       research('no deeper than 20', () => {

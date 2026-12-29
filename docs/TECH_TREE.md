@@ -17,10 +17,12 @@ Everything a side must learn to reach its section 110 ending advance, in the ord
 
 Section 230 added the three list columns. The road is only half of what gates an ending: a side reaches an advance when its own `techPriority` list asks for it, and an advance the list never names is reached only once the list runs out, or by the cheapest-available fallback at the end of `chooseResearch`. **Where the ending sits** is its place in the list; **road advances unlisted** counts the stops on its own road that the side's list never asks for at all.
 
+Section 232 then put a ceiling on how deep that can sink. `ENDING_HOIST.at` ships at 20: any stop on a side's own ending road that its list would otherwise leave past position 20 is pulled up to 20, in dependency order. The positions printed below are after that hoist, because they are the order the AI really walks -- off the lever, the Horde's ending sits at 30 of 35 and the Kingdom's at 27 of 30. The other three sides have nothing that deep and are untouched.
+
 | Side | Ending advance | Advances on the road | Base cost | Straight run, marked up | Where the ending sits | Road advances unlisted | Asked for first, not on the road | Their base cost |
 |---|---|---|---|---|---|---|---|---|
-| Horde | Somebody Knocked | 7 | 430 | 480 | 30 of 35 | 0 | 24 | 1982 |
-| Kingdom | Do Not Touch That | 12 | 965 | 1199 | 27 of 30 | **1** (See the World) | 17 | 1456 |
+| Horde | Somebody Knocked | 7 | 430 | 480 | 23 of 35 | 0 | 17 | 1070 |
+| Kingdom | Do Not Touch That | 12 | 965 | 1199 | 24 of 30 | **1** (See the World) | 14 | 1156 |
 | Hive | All Is The Hive | 4 | 165 | 174 | 3 of 32 | 0 | 0 | 0 |
 | Wandering Folk | Nowhere Left But Up | 10 | 700 | 839 | 18 of 28 | 0 | 9 | 665 |
 | Unbound | The Arrangement Became Permanent | 10 | 1035 | 1230 | 20 of 30 | 0 | 11 | 675 |
@@ -888,16 +890,16 @@ Listed in the order the AI really walks -- `researchOrder` (`src/sim/spying.ts`)
 18. The Next Level of Stupid (85)
 19. Happiness (105)
 20. Asking Around (85)
-21. A Word In The Wrong Ear (120)
-22. Nobody In Particular (160)
-23. Insanity (150)
-24. Axes Make You Crazy (80) — *on the road to its ending*
-25. Beyond Stupid (105)
-26. My Little Friend (95)
-27. Improvements to the Club (150)
-28. Not Just Stupid Anymore (132)
-29. The Dead are Messed Up (130) — *on the road to its ending*
-30. Somebody Knocked (100) — *on the road to its ending*
+21. Axes Make You Crazy (80) — *on the road to its ending*
+22. The Dead are Messed Up (130) — *on the road to its ending*
+23. Somebody Knocked (100) — *on the road to its ending*
+24. A Word In The Wrong Ear (120)
+25. Nobody In Particular (160)
+26. Insanity (150)
+27. Beyond Stupid (105)
+28. My Little Friend (95)
+29. Improvements to the Club (150)
+30. Not Just Stupid Anymore (132)
 31. And Stupidity for All (168)
 32. Full of Fire (185)
 33. Setting Things Alight (165)
@@ -926,13 +928,13 @@ Listed in the order the AI really walks -- `researchOrder` (`src/sim/spying.ts`)
 18. Nobody In Particular (160)
 19. Pointed Ears Anyone? (65)
 20. 10 Heads are Better than One (128)
-21. Let us Ride! (85)
-22. Arrows to Glory (90)
-23. We'll Run You Through! (125)
-24. Rumbling Voice (100) — *on the road to its ending*
-25. Lordship (150) — *on the road to its ending*
-26. Insanity (150) — *on the road to its ending*
-27. Do Not Touch That (200) — *on the road to its ending*
+21. Rumbling Voice (100) — *on the road to its ending*
+22. Lordship (150) — *on the road to its ending*
+23. Insanity (150) — *on the road to its ending*
+24. Do Not Touch That (200) — *on the road to its ending*
+25. Let us Ride! (85)
+26. Arrows to Glory (90)
+27. We'll Run You Through! (125)
 28. Setting Things Alight (165)
 29. The Cold Shoulder (180)
 30. The Argument With The Sky (70)
