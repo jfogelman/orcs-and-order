@@ -45,13 +45,18 @@ function board(): { state: GameState; them: Player } {
   return { state, them };
 }
 
+// Section 232 made `researchOrder`'s second argument required. Every call in
+// this file passes `null` on purpose: these are tests of section 195's splice,
+// and `null` says the list is being read as a list rather than as some side's
+// own. A faction here would make them quietly depend on `ENDING_HOIST` too,
+// and a hoist arm would start failing tests that are not about it.
 describe('the espionage pair in the priority lists', () => {
   it('is the written list when the lever is off, by identity', () => {
     // `null` is no longer the default -- 5 shipped after the 324-game ladder --
     // so this says so out loud. It is still the escape hatch an arm uses to
     // ask for the written order, and it has to cost nothing when it does.
     for (const p of Object.values(PERSONALITIES)) {
-      const same = withLevers({ aiListAt: null }, () => researchOrder(p.techPriority));
+      const same = withLevers({ aiListAt: null }, () => researchOrder(p.techPriority, null));
       expect(same).toBe(p.techPriority);
     }
   });
@@ -59,7 +64,7 @@ describe('the espionage pair in the priority lists', () => {
   it('ships at five, which is as low as the prerequisite allows', () => {
     expect(SPY.aiListAt).toBe(5);
     for (const [name, p] of Object.entries(PERSONALITIES)) {
-      const moved = researchOrder(p.techPriority);
+      const moved = researchOrder(p.techPriority, null);
       expect(moved.indexOf(SINK_PAIR[0]), `${name} at the shipped position`).toBe(5);
       expect(moved.indexOf(SINK_PAIR[1]), `${name} keeps the licence second`).toBe(6);
       // And `mapmaking` is still ahead of them, or the walk steps over both.
@@ -82,7 +87,7 @@ describe('the espionage pair in the priority lists', () => {
 
   it('moves both, keeps them adjacent, and keeps the licence second', () => {
     for (const p of Object.values(PERSONALITIES)) {
-      const moved = withLevers({ aiListAt: 6 }, () => researchOrder(p.techPriority));
+      const moved = withLevers({ aiListAt: 6 }, () => researchOrder(p.techPriority, null));
       expect(moved.indexOf(SINK_PAIR[0])).toBe(6);
       expect(moved.indexOf(SINK_PAIR[1])).toBe(7);
       expect(moved).toHaveLength(p.techPriority.length);
@@ -92,14 +97,14 @@ describe('the espionage pair in the priority lists', () => {
 
   it('leaves the rest of the list in its own order', () => {
     const list = PERSONALITIES.hivekin.techPriority;
-    const moved = withLevers({ aiListAt: 4 }, () => researchOrder(list));
+    const moved = withLevers({ aiListAt: 4 }, () => researchOrder(list, null));
     const others = (xs: string[]) => xs.filter((id) => !SINK_PAIR.includes(id));
     expect(others(moved)).toEqual(others(list));
   });
 
   it('clamps a position past the end instead of dropping the pair', () => {
     const list = PERSONALITIES.wandering.techPriority;
-    const moved = withLevers({ aiListAt: 999 }, () => researchOrder(list));
+    const moved = withLevers({ aiListAt: 999 }, () => researchOrder(list, null));
     expect(moved).toHaveLength(list.length);
     expect(moved.slice(-2)).toEqual(SINK_PAIR);
   });
@@ -116,7 +121,7 @@ describe('the espionage pair in the priority lists', () => {
     // position meaningless.
     for (const [name, p] of Object.entries(PERSONALITIES)) {
       const prereq = withLevers({ aiListAt: null }, () =>
-        researchOrder(p.techPriority),
+        researchOrder(p.techPriority, null),
       ).indexOf('mapmaking');
       expect(prereq, `${name} should list mapmaking`).toBeGreaterThan(-1);
       expect(prereq, `${name} keeps mapmaking early`).toBeLessThan(5);

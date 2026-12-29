@@ -20,7 +20,7 @@ import { TRADE } from '../src/sim/trade';
 import { PILLAGE } from '../src/sim/roads';
 import { POSTS } from '../src/sim/posts';
 import { SPECIALS } from '../src/model/terrain';
-import { ALT_VICTORY, ENDING_FOCUS, ENDING_LIST } from '../src/sim/endings';
+import { ALT_VICTORY, ENDING_FOCUS, ENDING_HOIST, ENDING_LIST } from '../src/sim/endings';
 import { GOBLIN_SCOUT } from '../src/model/units';
 import { NAVAL } from '../src/ai/naval';
 import { INTIMIDATE, LEGION, RAIDER_TIERS } from '../src/sim/wilds';
@@ -356,6 +356,10 @@ export const control = () => {
   // before that section, which is what the control arm needs.
   ENDING_LIST.enabled = true;
   ENDING_LIST.ids = ['caravan-building', 'nowhere-left-but-up'];
+  // Section 232. Rung 20 ships, measured over 324 games: a side's ending road
+  // may not sink past position 20 of its own list. `null` is off and returns
+  // the list untouched, which is what the control arm of the ladder needs.
+  ENDING_HOIST.at = 20;
   // Section 111's follies ship too, so the game being measured has them.
   FOLLIES.enabled = true;
   AI_TUNING.sharedFollyFirst = true;

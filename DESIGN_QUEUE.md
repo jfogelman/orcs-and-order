@@ -26640,3 +26640,252 @@ thousand shields and 280 beakers on an ending instead of on an army, and it is
 worth it: eight more wins against five more deaths. That is the shape a victory
 condition is supposed to have, and it is the first time in this arc that a side
 has paid for one.
+
+## 232. How deep a side may let its own ending road sink
+
+Section 231 moved the Wandering Folk from the one seat the field could
+distinguish -- 4 wins of 108, p = 0.0002 -- to inside chance at 12. Reading its
+treatment arm, the field now sits:
+
+| side | wins per 108 | against the field |
+|---|---|---|
+| Kingdom | 32 | p = 0.008 |
+| Hive | 26 | p = 0.17 |
+| Unbound | 15 | p = 0.46 |
+| Wandering Folk | 12 | p = 0.18 |
+| **Horde** | **8** | **p = 0.016** |
+
+That is one arm rather than a fresh measurement and is quoted as such, but it is
+what picked this section.
+
+### What I got wrong recommending it, corrected before anything was built
+
+I proposed the Horde as "section 231 again" off the `30 of 35` figure alone.
+That was wrong, and reading their list says so: every stop on their road is
+listed, and `somebody-knocked` was already placed deliberately -- "straight
+after its own line's prerequisite" -- which section 110 measured and moved it
+to. Their road is also the cheapest in the game bar the Hive's: **480 beakers
+marked up, against the Kingdom's 1199 and the Unbound's 1230.**
+
+The problem is depth, not naming. The tail of the road is interleaved with
+everything else:
+
+| their road | list position |
+|---|---|
+| The Meaning of Orc | 4 |
+| To Be An Orc | 9 |
+| Axes | 11 |
+| **Axes Make You Crazy** | **24** |
+| **The Dead are Messed Up** | **29** |
+| **Somebody Knocked** | **30** |
+
+Twelve advances and 1065 beakers between position 11 and 24; four more and 482
+between 24 and 29. So the question is not "is it listed" but "how deep may it
+sink" -- and unlike section 231's on-or-off, that is a dose with a ladder.
+
+### Jeremy's two rulings, 2026-12-29
+
+**General, not Horde-scoped.** A faction-scoped lever would be a special case
+written for one caller, and the Kingdom (27 of 30) and the Unbound (20 of 30)
+have the same shape -- it would be rebuilt for them later. The cost is the
+guard: section 231 could say "four sides provably flat" and this cannot.
+
+**Only the stops below the line move.** Lifting a whole road would drag the
+Horde's three early unit advances *down* from 4, 9 and 11, and this list's own
+history is two separate cases of exactly that -- `someone-elses-business` placed
+high cost three seeds in twelve an army with one kind of fighter, twice, and the
+army-composition test caught it both times. Asserted in
+`tests/endingHoist.test.ts`, and the assertion fails against a whole-road
+variant, which was checked rather than assumed.
+
+### What was built
+
+- **`ENDING_HOIST.at`** in `src/sim/endings.ts`, a 0-based index like
+  `SPY.aiListAt` and for the same reason: both slice the list, and one of them
+  being 1-based would be a bug waiting for whoever reads them together. `null`
+  ships and is off.
+- **`endingRoadIds(faction)`**, the road in dependency order, read off the
+  `ending` flag rather than a table of five roads -- `missingEndingTech`'s
+  construction. Free advances are dropped: a side holds them from turn one.
+- **`hoistEndingRoad`**, which pulls only the stops already deeper than the line
+  up to it, keeping road order, and runs **after** section 195's splice so the
+  index counts positions in the list the AI really walks -- the frame
+  `docs/TECH_TREE.md` prints.
+- **`researchOrder` now takes the faction, and it is required.** An optional
+  parameter would mean a reader that forgot it quietly got the unhoisted list,
+  which is a special case outliving its caller and a mistake already paid for
+  here once. `tsc` named all sixteen call sites; `null` is written out where a
+  synthetic list belongs to nobody, and `tests/researchOrder.test.ts` says why
+  every call in it passes `null`.
+
+### The ladder, off the printed table rather than a guess
+
+`tests/endingHoist.test.ts` prints what each side's hoist does at each line:
+
+| side | off | at 20 | at 14 |
+|---|---|---|---|
+| **Horde** | 30/35 | **23/35** (3 moved) | **17/35** (3 moved) |
+| Kingdom | 27/30 | 24/30 (4) | 19/30 (5) |
+| Hive | 3/32 | 3/32 (0) | 3/32 (0) |
+| Wandering Folk | 18/28 | 18/28 (0) | 17/28 (2) |
+| Unbound | 20/30 | 20/30 (0) | 17/30 (3) |
+
+At 20 only two sides move, so three are a guard in their own right; at 14 every
+side but the Hive does. A dose **and** a cleanliness gradient.
+
+### The arm, pre-registered
+
+`SWEEP_HOIST`, three arms: `as shipped`, `no deeper than 20`, `no deeper than
+14`.
+
+**Primary:** `road` and `works` for `orc`, baseline 46%/34% and 0.8/0.4.
+Expected to rise at 20 and further at 14; flat between the rungs says the hoist
+is not the mechanism. Then `por`, their ending, at 2 and 1 per 108.
+
+**The risk, named before the run.** The Kingdom moves at both rungs and is
+already the strongest seat at 32 of 108. A lever meant for the weakest side can
+widen the gap it was aimed at closing: if the Kingdom's wins rise and the
+Horde's do not, this is refused however good the Horde's `road` column looks.
+The three sides that do not move at 20 are the check on whether anything leaks.
+
+### Identity, checked rather than assumed
+
+The lever ships off, so the refactor must change nothing. `docs/TECH_TREE.md`
+regenerates **byte-identical**, and the fixture canary passes 10/10 on the first
+seed in 29 seconds with **zero drift** -- which is what threading a required
+argument through sixteen call sites ought to look like and is not what it would
+look like if the hoist were leaking at `null`.
+
+### No Orcpedia entry
+
+Research priorities are the AI's. The Orcpedia says nothing about what any side
+studies or in what order; section 228 shipped the player-facing half of endings.
+`docs/TECH_TREE.md` is the reference this touches, and it is unchanged because
+the lever is off.
+
+### The smoke: it ladders, and the pre-registered risk is already visible
+
+18 games across three arms. Harness estimate *"about 5 minutes (3-7…) -- but a
+run this short pays all of the warm-up… budget up to 12 minutes."* Done in
+**5.7 min**, exit 0, identity guard satisfied on three arms that differ only in
+a number.
+
+**The refactor is behaviour-neutral on real games, not just on fixtures.** The
+`as shipped` cells reproduce section 231's `list names it` cells to the decimal
+on both sets -- 4.67/40.0/24.0/24.7 tuned and 8.67/75.3/58.3/33.7 held-out, same
+turns, same fights, same ending mix. That is a stronger identity check than the
+canary, because it is the same seeds through the whole changed path.
+
+**The Horde's road ladders with the dose**, which is what the arm is for:
+
+| | off | 20 | 14 |
+|---|---|---|---|
+| `road` tuned | 50% | 67% | 100% |
+| `road` held-out | 67% | 100% | 100% |
+| `works` tuned | 0.0 | 2.0 | 2.0 |
+| `works` held-out | 1.0 | 2.3 | 1.0 |
+
+**And the risk named in the pre-registration is already the shape of rung 14.**
+
+| | off | 20 | **14** |
+|---|---|---|---|
+| Horde cities tuned / held-out | 4.67 / 8.67 | 4.67 / 6.67 | **1.67 / 2.33** |
+| Horde units | 24.0 / 58.3 | 17.7 / 29.7 | **8.7 / 7.7** |
+| Kingdom cities | 7.67 / 6.00 | 9.67 / 6.33 | **12.00 / 11.33** |
+| Kingdom pop | 43.7 / 55.0 | 63.0 / 55.7 | **74.3 / 83.3** |
+
+The Horde collapses and the Kingdom grows into the space. Three games a cell, so
+this is not a result -- but it is precisely the failure this list has suffered
+twice, and the mechanism is the same one: `axes-crazy` at 80 and
+`dead-messed-up` at 130 arriving at positions 15 and 16 displace
+`wall-building`, `joy-making` and `happiness`, and a side that buys an ending
+with the advances that pay for its army has bought nothing. Rung 20 looks
+healthy by the same columns.
+
+**Both rungs stay.** Dropping 14 now would be tuning on three games, and the
+entire value of the ladder is that it separates *the hoist works* from *the
+hoist starves them*. A two-arm run at 14 alone would have confounded exactly
+those two and read as a flat null.
+
+### The 324: the hoist reaches, both rungs pay, and the smoke's collapse was three games
+
+Three arms, 324 games. Harness estimate *"about 97 minutes (58-126, depending on
+how many run to the turn limit)."* Done in **88.1 min**, exit 0.
+
+**The control reproduces section 231's treatment arm exactly.** `as shipped /
+tuned` is `54 0 9 257 506 17.9 94 0/12/4/0/3/8/8/7/3`, byte-identical to
+231's `list names it / tuned`, and held-out likewise; the Orc block matches to
+the decimal (6 / 3.70 / 33.8 / 16 / 16.9 / 26.2 / 47% / 0.8). A third arm in the
+design did not move the other two.
+
+**The primary read, and it is dose-responsive on both seed sets.**
+
+| Horde | off | 20 | 14 |
+|---|---|---|---|
+| `road`, tuned | 47% (18/38) | 66% (27/41) | 82% (27/33) |
+| `road`, held-out | 35% (13/37) | 62% (24/39) | 85% (33/39) |
+| `road` pooled | 31/75 | 51/80, p = 0.0063 | 60/72, **p = 2.1e-07** |
+| `works` t / h | 0.8 / 0.5 | 1.3 / 1.0 | 1.5 / 1.3 |
+| `por` per 108 | 4 | 16, p = 0.0083 | 21, **p = 0.00044** |
+| wins per 108 | 8 | 17, p = 0.087 | 22, **p = 0.0096** |
+
+Every column rises at 20 and rises further at 14, on both sets independently --
+the step the pre-registration asked for. A flat ladder would have said the hoist
+was not the mechanism; it is.
+
+**The refusal condition did not fire.** Kingdom wins are 32 -> 29 -> 32 per 108
+(p = 0.76 and p = 1.0). The Kingdom moves four and five stops at the two rungs
+and its win column does not notice.
+
+**The smoke's starvation was three games a cell, and at 324 it is a tax, not a
+collapse.** Horde cities 3.70/4.07 -> 3.87/4.13 -> 3.20/3.59; units 16.9/17.3 ->
+14.6/16.0 -> 12.9/12.6; `techs` 26.2/25.0 -> 25.5/23.9 -> 22.7/23.1. So rung 14
+does cost the Horde about a quarter of its army and a tenth of its advances --
+but its elimination rate does not move with it (33 -> 28 -> 36 per 108,
+p = 0.55 and p = 0.77), and it converts the loss into wins. Rung 20 costs it
+close to nothing and buys about half as much.
+
+**The leak check.** At rung 20 the Hive, the Wandering Folk and the Unbound move
+*zero* stops, so any drift in their columns is redistribution, and that is what
+it looks like: 26 -> 23 (p = 0.75), 12 -> 9 (p = 0.65), 15 -> 13 (p = 0.84). At
+rung 14 all three of those sides but the Hive really do move stops, and the one
+directional cost in the run sits there: **the Wandering Folk go 12 -> 6 wins and
+their `cir` goes 11 -> 5 per 108** (p = 0.22 and p = 0.19). Inside chance on its
+own, but it is pointed at the side section 231 had just taken from 4 to 12, and
+their own `road` *rises* (76/60% -> 81/78%) while `works` falls (1.5/1.1 ->
+1.3/0.8) -- they reach the road more often and finish it less, which is what
+losing the race rather than being starved looks like.
+
+**So the lever works, and which rung ships is a balance call, not a measurement
+one.** Rung 20 touches two sides, moves the Horde's road and ending with
+p = 0.006 and p = 0.008, leaves its army alone, and leaves its win column short
+of significance at 17 of 108. Rung 14 touches four, doubles the effect, pulls
+the Horde to 22 of 108 -- between the Unbound's 15 and the Hive's 26 -- and
+charges a quarter of the Horde's army plus a possible six of the Wandering
+Folk's twelve wins for it.
+
+### Shipped at rung 20
+
+Jeremy's call. `ENDING_HOIST.at` is **20** by default, `control()` pins 20, and
+`null` stays as the control cell of the ladder -- the identity test keeps
+`toBe(list)` so that cell remains the claim it is, that the lever off is the
+game as section 231 left it. Rung 14 stays in the sweep as the next rung up if
+the Horde ever needs more; it was not taken because it touches four sides
+instead of two, charges the Horde a quarter of its army, and carries the run's
+one directional cost on the side section 231 had just lifted.
+
+`docs/TECH_TREE.md` is regenerated, and the diff is exactly the two sides the
+dose table said would move: the Horde's ending goes from list position 30 of 35
+to 23, the Kingdom's from 27 of 30 to 24, three and four stops rise, and the
+Hive, the Wandering Folk and the Unbound are untouched to the byte. The
+generator also gained a paragraph saying the printed positions are *after* the
+hoist and what they were before it, because a reference that silently reported
+a different order than the one section 230 documented would be the trap this
+file keeps finding.
+
+**No Orcpedia entry, for the third section running.** The hoist changes the
+order the AI studies in and nothing a player can see, choose or counter: there
+is no new rule, no new cost and no new option on any screen. An entry would be
+a note about the opponent's internals, which is the design queue's job. The
+visible consequence -- that the Horde finishes its portal more often -- is
+already covered by section 110's ending entries.

@@ -1,13 +1,19 @@
 import { distance, idx } from '../engine/grid';
 import { BUILDINGS } from '../model/buildings';
-import type { City, GameState, Player, Unit } from '../model/types';
+import type { City, FactionId, GameState, Player, Unit } from '../model/types';
 import { UNIT_TYPES, headcount, unitType } from '../model/units';
 import { TECHS } from '../model/techs';
 import { awardXp, XP } from './combat';
 import { STANDING, adjustStanding } from './diplomacy';
 import { noteFound } from './detection';
 import { isDisguised, uncover } from './disguise';
-import { ENDING_LIST, endingFor, endingWorks, isEndingPiece } from './endings';
+import {
+  ENDING_LIST,
+  endingFor,
+  endingWorks,
+  hoistEndingRoad,
+  isEndingPiece,
+} from './endings';
 import { log, unitsAt, withRng } from './gamestate';
 import { seenBy } from './burrow';
 import { UNSEEN_TRACE, hiddenFrom, unseenOdds } from './unseen';
@@ -1305,17 +1311,28 @@ export const SINK_PAIR = ['someone-elses-business', 'everyone-has-a-price'];
  *
  * This is the one chokepoint both readers go through -- `chooseResearch` and
  * the tech-tree generator -- so the lever does not need to be repeated.
+ *
+ * **`faction` is required, and `null` has to be written out.** Section 232's
+ * hoist needs to know whose road it is, and an optional parameter would mean a
+ * caller that forgot it quietly got the unhoisted list -- a special case
+ * outliving the caller it was written for, which is a mistake this repo has
+ * already paid for once. Required, `tsc` names every reader that has to
+ * decide; `null` is for a synthetic list belonging to nobody, and says so.
+ *
+ * Section 232's hoist runs **last**, after the splice, so its index counts
+ * positions in the list the AI really walks -- the same frame
+ * `docs/TECH_TREE.md` prints.
  */
-export function researchOrder(priority: string[]): string[] {
+export function researchOrder(priority: string[], faction: FactionId | null): string[] {
   const given = ENDING_LIST.enabled
     ? priority
     : priority.filter((id) => !ENDING_LIST.ids.includes(id));
   const at = SPY.aiListAt;
-  if (at === null) return given;
+  if (at === null) return hoistEndingRoad(given, faction);
   const rest = given.filter((id) => !SINK_PAIR.includes(id));
   const ours = SINK_PAIR.filter((id) => given.includes(id));
   const where = Math.max(0, Math.min(at, rest.length));
-  return [...rest.slice(0, where), ...ours, ...rest.slice(where)];
+  return hoistEndingRoad([...rest.slice(0, where), ...ours, ...rest.slice(where)], faction);
 }
 
 /**

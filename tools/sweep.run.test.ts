@@ -6,7 +6,7 @@ import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep'
 import { NAVAL } from '../src/ai/naval';
 import { DOMINANCE } from '../src/sim/turn';
 import { ENDING_ROAD } from '../src/sim/research';
-import { ENDING_FOCUS, ENDING_LIST } from '../src/sim/endings';
+import { ENDING_FOCUS, ENDING_HOIST, ENDING_LIST } from '../src/sim/endings';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1663,6 +1663,78 @@ const buildArms = (): Arm[] => {
    * shared advance, so a Kingdom or Hive column that moves means the lever is
    * reaching further than it should and the run is void, not interesting.
    */
+  /*
+   * Section 232: how deep a side may let its own ending road sink.
+   *
+   * **The Horde, and the first lever in this arc with a real dose.** Section
+   * 231 moved the Wandering Folk from the field's one distinguishable seat (4
+   * wins of 108, p = 0.0002) to inside chance at 12, and the seat that stands
+   * out now is the Horde: **8 of 108 against a field mean of 21, p = 0.016**,
+   * read off that section's treatment arm rather than measured fresh.
+   *
+   * Their problem is not section 231's. Every stop on their road is listed,
+   * `somebody-knocked` was already placed deliberately behind its own line's
+   * prerequisite by section 110, and the road is the cheapest in the game bar
+   * the Hive's -- 480 marked up against the Kingdom's 1199. It sits at 30 of
+   * 35 because the *tail* is interleaved: twelve advances and 1065 beakers
+   * between road stops three and four, four more and 482 before the fifth.
+   *
+   * **The ladder, off `tests/endingHoist.test.ts`'s printed table**, which is
+   * where the two rungs come from rather than from a guess:
+   *
+   * | side | off | at 20 | at 14 |
+   * |---|---|---|---|
+   * | **Horde** | 30/35 | **23/35** | **17/35** |
+   * | Kingdom | 27/30 | 24/30 | 19/30 |
+   * | Hive | 3/32 | 3/32 | 3/32 |
+   * | Wandering | 18/28 | 18/28 | 17/28 |
+   * | Unbound | 20/30 | 20/30 | 17/30 |
+   *
+   * At 20 only two sides move, so three are a guard in their own right; at 14
+   * every side but the Hive does. That is a dose *and* a cleanliness gradient,
+   * which is more than section 229 asked for when it said a lever wants a
+   * dose-response rather than one arm.
+   *
+   * **Pre-registered read.** Primary: `road` and `works` for `orc`, baseline
+   * 46%/34% and 0.8/0.4, expected to rise at 20 and rise further at 14 -- a
+   * step that is flat between the rungs says the hoist is not the mechanism.
+   * Then `por`, the Horde's ending, at 2 and 1 per 108.
+   *
+   * **The risk to name before the run, not after.** The Kingdom moves at both
+   * rungs and the Kingdom is already the strongest seat at 32 wins of 108. A
+   * lever meant for the weakest side could widen the gap it was aimed at
+   * closing, and if Kingdom wins rise while the Horde's do not, this is
+   * refused however good the Horde's `road` column looks. The three sides
+   * that do not move at 20 are the check on whether anything is leaking.
+   *
+   * **Measured, and rung 20 ships.** The Horde's `road` went 31/75 survivors
+   * off to 51/80 at 20 (p = 0.0063) to 60/72 at 14 (p = 2.1e-07), `por` 4 to
+   * 16 to 21 per 108, wins 8 to 17 to 22, every column rising on both seed
+   * sets independently. The refusal did not fire -- Kingdom wins 32, 29, 32.
+   * Rung 14 measured better and was not taken: it moves stops on four sides
+   * instead of two, costs the Horde about a quarter of its army, and carries
+   * the run's one directional cost (Wandering 12 -> 6 wins, `cir` 11 -> 5,
+   * p = 0.22) on the side section 231 had just lifted.
+   *
+   * **The labels now read the other way round.** `no deeper than 20` is the
+   * shipped game and `off` is the control, so a later reader of this arm is
+   * measuring *against* the default rather than towards it; the arm is kept
+   * because rung 14 is the next step up if the Horde ever needs more.
+   */
+  if (process.env.SWEEP_HOIST) {
+    return [
+      research('off', () => {
+        ENDING_HOIST.at = null;
+      }),
+      research('no deeper than 20', () => {
+        ENDING_HOIST.at = 20;
+      }),
+      research('no deeper than 14', () => {
+        ENDING_HOIST.at = 14;
+      }),
+    ];
+  }
+
   if (process.env.SWEEP_LIST) {
     return [
       // Not 'as shipped': this section's change is already the default, so

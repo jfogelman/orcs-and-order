@@ -120,7 +120,7 @@ describe('the research trace, section 230', () => {
     // A fresh side takes the first thing its list asks for that it can study,
     // so the depth is small and -- this is the part worth asserting -- it is
     // the *position of what it picked*, not a constant.
-    const order = researchOrder(PERSONALITIES.wandering.techPriority);
+    const order = researchOrder(PERSONALITIES.wandering.techPriority, 'wandering');
     expect(tally('wandering', 'listDepth')).toBe(order.indexOf(them.researching!) + 1);
   });
 
@@ -135,7 +135,10 @@ describe('the research trace, section 230', () => {
     RESEARCH_TRACE.on = true;
     ENDING_LIST.enabled = false;
     const id = 'nowhere-left-but-up';
-    const knows = [...researchOrder(PERSONALITIES.wandering.techPriority), ...road(id)].filter(
+    const knows = [
+      ...researchOrder(PERSONALITIES.wandering.techPriority, 'wandering'),
+      ...road(id),
+    ].filter(
       (x) => x !== id,
     );
     const { state, them } = board('wandering', knows);
@@ -153,7 +156,10 @@ describe('the research trace, section 230', () => {
     ENDING_FOCUS.enabled = true;
     ENDING_FOCUS.minCities = 3;
     const id = 'nowhere-left-but-up';
-    const knows = [...researchOrder(PERSONALITIES.wandering.techPriority), ...road(id)].filter(
+    const knows = [
+      ...researchOrder(PERSONALITIES.wandering.techPriority, 'wandering'),
+      ...road(id),
+    ].filter(
       (x) => x !== id,
     );
     const { state, them } = board('wandering', knows);
@@ -177,7 +183,10 @@ describe('the research trace, section 230', () => {
     ENDING_FOCUS.enabled = true;
     ENDING_FOCUS.minCities = 3;
     const id = 'nowhere-left-but-up';
-    const knows = [...researchOrder(PERSONALITIES.wandering.techPriority), ...road(id)].filter(
+    const knows = [
+      ...researchOrder(PERSONALITIES.wandering.techPriority, 'wandering'),
+      ...road(id),
+    ].filter(
       (x) => x !== id,
     );
     const { state, them } = board('wandering', knows);

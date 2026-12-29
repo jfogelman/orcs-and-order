@@ -176,6 +176,13 @@ it('writes docs/TECH_TREE.md', () => {
       "list; **road advances unlisted** counts the stops on its own road that the side's list "+
       'never asks for at all.',
     '',
+    'Section 232 then put a ceiling on how deep that can sink. `ENDING_HOIST.at` ships at 20: ' +
+      'any stop on a side\'s own ending road that its list would otherwise leave past position ' +
+      '20 is pulled up to 20, in dependency order. The positions printed below are after that ' +
+      'hoist, because they are the order the AI really walks -- off the lever, the Horde\'s ' +
+      'ending sits at 30 of 35 and the Kingdom\'s at 27 of 30. The other three sides have ' +
+      'nothing that deep and are untouched.',
+    '',
     '| Side | Ending advance | Advances on the road | Base cost | Straight run, marked up | Where the ending sits | Road advances unlisted | Asked for first, not on the road | Their base cost |',
     '|---|---|---|---|---|---|---|---|---|',
   );
@@ -185,6 +192,7 @@ it('writes docs/TECH_TREE.md', () => {
     const base = path.reduce((n, t) => n + t.cost, 0);
     const list = researchOrder(
       PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+      faction,
     );
     const at = list.indexOf(id);
     const ahead = (at < 0 ? list : list.slice(0, at)).map((x) => TECHS_BY_ID[x]).filter(Boolean);
@@ -251,6 +259,7 @@ it('writes docs/TECH_TREE.md', () => {
     const onRoad = new Set(road(ENDING[faction]).map((t) => t.id));
     const list = researchOrder(
       PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+      faction,
     );
     lines.push(`**${SIDE_NAME[faction]}**`, '');
     list.forEach((id, i) => {

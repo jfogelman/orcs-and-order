@@ -104,7 +104,10 @@ function road(id: string): string[] {
  * returns the list exactly as it stood before that section.
  */
 const listOf = (faction: FactionId) =>
-  researchOrder(PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i));
+  researchOrder(
+    PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+    faction,
+  );
 
 describe('the ending advance in each side\'s own research list, sections 230 and 231', () => {
   it('gives every faction exactly one ending advance, which is what the flag is read for', () => {
