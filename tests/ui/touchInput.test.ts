@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createGame, spawnUnit } from '../../src/sim/gamestate';
-import { foundCity } from '../../src/sim/city';
+import { MIN_CITY_SPACING, foundCity } from '../../src/sim/city';
 import { beginPlayerTurn, isOver } from '../../src/sim/turn';
 import { closeModal, isModalOpen } from '../../src/ui/dom';
 import { FACTIONS } from '../../src/model/factions';
@@ -365,10 +365,28 @@ describe('section 182: tap again, where a tap would select instead of act', () =
   let next: { sx: number; tile: { x: number; y: number } };
   let mine: Unit;
 
-  /** A town of ours, so we exist. See the `beforeEach` below for why. */
+  /**
+   * A town of ours, so we exist. See the `beforeEach` below for why.
+   *
+   * **The return value is checked, and that is the whole point of it.**
+   * `foundCity` returns `null` and says nothing when the spot is refused, and
+   * `MIN_CITY_SPACING` refuses anything within two tiles of another town. The
+   * settler is not consumed, so the tile ends up holding a unit of ours where
+   * the test believes there is a city -- and every tap below then aims at a
+   * settler. Nothing throws, nothing logs, and the assertions fail somewhere
+   * else entirely.
+   */
   function town(x: number, y: number): void {
     const faction = app.state.players[app.viewerId].faction;
-    foundCity(app.state, spawnUnit(app.state, app.viewerId, FACTIONS[faction].settlerUnit, x, y));
+    const city = foundCity(app.state, spawnUnit(app.state, app.viewerId, FACTIONS[faction].settlerUnit, x, y));
+    expect(city, `no town was built at (${x}, ${y}): too close to another one`).not.toBeNull();
+  }
+
+  /** Somewhere `town` would not be refused. */
+  function couldHoldATown(t: { x: number; y: number }): boolean {
+    return app.state.cities.every(
+      (c) => Math.max(Math.abs(c.x - t.x), Math.abs(c.y - t.y)) >= MIN_CITY_SPACING,
+    );
   }
 
   beforeEach(() => {
@@ -385,9 +403,23 @@ describe('section 182: tap again, where a tap would select instead of act', () =
     town(1, 1);
     beginPlayerTurn(app.state, app.viewerId);
     expect(isOver(app.state), 'the game is still running, so orders mean something').toBe(false);
-    here = tileAt(0, 0);
-    next = eastOf(here);
-    expect([here, next.tile], 'the probes missed the town above').not.toContainEqual({ x: 1, y: 1 });
+    // **And the probe has to land somewhere a second town can stand.** Where
+    // the camera stops is not fixed: it depends on the canvas, and the canvas
+    // is not the same size under every jsdom. When screen x=0 happens to sit
+    // within two tiles of the town above, `town(next.tile)` is refused in
+    // silence, its settler stays standing there, and the taps below aim at a
+    // settler instead of a city -- which is a passing file here and a failing
+    // one on CI, on a commit that changed three version numbers and no code.
+    // So pan until there is room, rather than trusting where it stopped.
+    for (let panned = 0; ; panned++) {
+      here = tileAt(0, 0);
+      next = eastOf(here);
+      if (couldHoldATown(next.tile)) break;
+      expect(panned, 'panned the whole map without finding room for a town').toBeLessThan(
+        app.state.width,
+      );
+      app.camera.centerOnTile(panned, here.y);
+    }
     mine = spawnUnit(app.state, app.viewerId, 'footman', here.x, here.y);
     town(next.tile.x, next.tile.y);
     app.select(mine);
