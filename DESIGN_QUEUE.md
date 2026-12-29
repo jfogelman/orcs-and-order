@@ -26889,3 +26889,106 @@ is no new rule, no new cost and no new option on any screen. An entry would be
 a note about the opponent's internals, which is the design queue's job. The
 visible consequence -- that the Horde finishes its portal more often -- is
 already covered by section 110's ending entries.
+
+## 233. The road the player could not see
+
+Sections 229 to 232 established that the research list is the whole gate on an
+ending, and section 232 shipped the machine a guarantee that its own road
+surfaces by list position 20. **None of it reached the player, and four
+sections in a row shipped with "no Orcpedia entry" written in the commit.** The
+last player-facing change before this was section 228.
+
+### What a player could actually find out, before this
+
+Checked rather than remembered, because three of these were a surprise.
+
+- **The book named the works and not the road.** `Three works end the game`
+  (`src/ui/pedia.ts`) says every side has an ending, it is three buildings, the
+  last holds for a count of turns, here is the shield cost per side, and here is
+  why the Hive is priced by arrival. It does not contain the word *advance*.
+- **The advances screen marked the destination and none of the way there.** The
+  ending advance carries `Leads to a way to end the game` from `FLAG_LABELS`.
+  Every stop before it gets `opens the way to <the next one>` and nothing else,
+  one hop at a time, from `opensSummary`. Finding the road meant chaining six
+  cards by hand for the Horde and eleven for the Kingdom, across a tree of
+  thirty-odd.
+- **The advisors are silent for the whole road.** Eight advisor lines are gated
+  on `endingRoad`, and `endingRoad` is `null` until the ending advance is
+  *already researchable* (`src/ui/advisors.ts`). So the advice arrives one step
+  from the end: six advances and 380 base beakers of silence for the Horde,
+  eleven and 765 for the Kingdom. By then the decision has been made.
+- **`docs/TECH_TREE.md` has all of it, for a developer.**
+
+### Jeremy's two rulings
+
+**Slices 1 and 2, not 3.** The book and the panel; the advisors keep their
+three states. Widening `endingRoad` touches a shared situation shape with eight
+consumers and adds prose that wants the section 206b linter, and the two
+additive slices already cover the screen where the choice is made.
+
+**Show the cost as well as the road.** The question put was whether a player who
+can see six stops and a price converts far more often than the machine's 16 of
+108 with the hoist on, and whether that makes the alt victories too easy. The
+ruling: finding the road is an interface problem and reaching it is the balance
+problem, and if human conversion turns out too high that is a cost or a
+hold-turns change, measured then -- not a reason to hide information now.
+
+### What was built
+
+**Slice 1, the book.** A topic, `And the road to each of them`, directly under
+the works. Every side's ending advance, how many stops behind it, and what
+those come to; then the reader's own road in order, each stop priced, and what
+is left to pay.
+
+The prices are the honest ones. Summing `techCost` over the remaining stops
+would understate the road, because learning each stop marks up the next -- so
+the book walks the road with the earlier stops counted as learned, by handing
+`techCost` a player whose advances include the road so far. That keeps the
+single door section 113 built: the book cannot drift from the panel, because it
+is the panel's function. The Horde's six come to 480, which is the same number
+`docs/TECH_TREE.md` prints for the straight run.
+
+**One count deliberately differs from the reference.** The book says the Horde's
+road is six advances and `TECH_TREE.md` says seven. `endingRoadIds` drops the
+advance a side begins the game holding; the reference counts the road as a
+graph and the book counts what is paid for. Commented in both directions so
+neither gets "fixed" into the other.
+
+**Slice 2, the panel.** Every card on the player's own road says
+`On the road to <ending advance> -- stop N of M`, and the ending advance itself
+says how many are left instead of numbering itself. A gold left edge marks the
+road as a shape, chosen over a background because the four card states already
+use the background and a locked stop has to stay legibly locked.
+
+### A bug found on the way, and fixed here
+
+**`.pedia-table` has no CSS rule and never had one.** It was written for section
+110's ending costs and used three more times after it, and nothing in
+`src/style.css` ever matched it -- so four tables of reference prose rendered as
+bare browser defaults inside a dark panel: black text, no padding, no rule
+between rows. It is fixed here because the new topic is the fifth user of it and
+the fix is six selectors off `.report-table`, which is the house table.
+
+### Tests
+
+`tests/ui/endingRoadShown.test.ts`, twelve in jsdom against the real
+`openTechPanel` and `openPedia`. **Eleven of the twelve fail against the code
+before this section**, checked by stashing the three source files and running
+them. The twelfth is honest about being a guard rather than a test of the fix:
+it asserts that *Happiness* and *Insanity* -- shared advances that sit on the
+**Kingdom's** road and are drawn on an Orc screen -- do not pick up the marker,
+and it passed before too, because nothing was marked at all. It is asserted on
+the DOM rather than on the text for that reason.
+
+Also checked in the browser rather than taken on the tests' word: the markers
+render on all six Horde stops with the gold edge, the end-of-road card reads
+`6 of 6 still to learn`, the book's table draws with its new style, and the
+console is clean.
+
+### No measurement
+
+Nothing here changes a rule, a cost or what any side does, so there is nothing
+for the sweep to read: `control()` is untouched and no lever was added. The
+question the ruling above leaves open -- whether a human who can see the road
+converts too often -- is a question about players and cannot be answered by an
+arm of machines playing each other.

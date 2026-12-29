@@ -10,6 +10,7 @@ import { advisorSuggestions } from '../model/suggestions';
 import { portraitPath } from './advisors';
 import { afterModalCloses, bar, escapeHtml, openModal } from './dom';
 import { openPedia } from './pedia';
+import { ALT_VICTORY, endingRoadIds } from '../sim/endings';
 import type { TechFlag } from '../model/techs';
 
 /**
@@ -176,6 +177,23 @@ export function openTechPanel(state: GameState, player: Player, onChange: () => 
   // with no explanation, is the same failure as the given-up branch below.
   const all = techsForFaction(player.faction).filter(techInPlay);
   const available = new Set(researchableTechs(player).map((t) => t.id));
+  // Section 233: this side's own ending road, as a position in it.
+  //
+  // The screen marked the destination and none of the way there. The ending
+  // advance carried `Leads to a way to end the game` from `FLAG_LABELS` and
+  // every stop before it said only `opens the way to <the next one>`, one hop
+  // at a time -- so finding out what a side was aiming at meant chaining six
+  // cards by hand for the Horde and eleven for the Kingdom, across a tree of
+  // thirty-odd. Section 232 gave the machine a guarantee that its own road
+  // surfaces by list position 20; this is the half of that the player can see.
+  //
+  // `endingRoadIds` drops the free advance a side begins with, so the
+  // positions below count the stops that are actually paid for, and they are
+  // the same positions `docs/TECH_TREE.md` and the book's road table print.
+  const road = ALT_VICTORY.enabled ? endingRoadIds(player.faction) : [];
+  const roadAt = new Map(road.map((id, i) => [id, i]));
+  const roadLeft = road.filter((id) => !knowsTech(player, id)).length;
+  const roadGoal = road.length > 0 ? TECHS_BY_ID[road[road.length - 1]]?.name : undefined;
   const maxDepth = Math.max(...all.map((t) => depthOf(t, cache)));
 
   const columns: string[] = [];
@@ -187,7 +205,10 @@ export function openTechPanel(state: GameState, player: Player, onChange: () => 
         const known = knowsTech(player, t.id);
         const canResearch = available.has(t.id);
         const active = player.researching === t.id;
-        const cls = known ? 'known' : active ? 'active' : canResearch ? 'open' : 'locked';
+        const onRoad = roadAt.get(t.id);
+        const cls =
+          (known ? 'known' : active ? 'active' : canResearch ? 'open' : 'locked') +
+          (onRoad === undefined ? '' : ' road');
         const unlocks = unlockSummary(t, player);
         // A card that unlocks nothing for *this* side says what it is for
         // instead of sitting there blank. See `opensSummary`.
@@ -211,6 +232,25 @@ export function openTechPanel(state: GameState, player: Player, onChange: () => 
             <div class="tech-cost">${known ? 'known' : `${techCost(player, t)} beakers`}</div>
             ${unlocks ? `<div class="tech-unlocks">${unlocks}</div>` : ''}
             ${opens ? `<div class="tech-opens">${escapeHtml(opens)}</div>` : ''}
+            ${
+              onRoad === undefined || roadGoal === undefined
+                ? ''
+                : `<div class="tech-road">${
+                    onRoad === road.length - 1
+                      ? // The last stop says what is left rather than where it
+                        // sits, because where it sits is the whole point of it.
+                        known
+                        ? 'The end of your road &mdash; the last work is yours to begin'
+                        : `The end of your road &mdash; ${
+                            roadLeft === 1
+                              ? 'the only one still to learn'
+                              : `${roadLeft} of ${road.length} still to learn`
+                          }`
+                      : `On the road to <em>${escapeHtml(roadGoal)}</em> &mdash; stop ${
+                          onRoad + 1
+                        } of ${road.length}`
+                  }</div>`
+            }
             ${
               rival
                 ? `<div class="tech-needs">not any more &mdash; this empire took ${escapeHtml(
