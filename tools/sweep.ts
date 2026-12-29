@@ -53,6 +53,7 @@ import { SPELL_TURNS } from '../src/sim/status';
 import {
   ALT_VICTORY,
   ENDING_FOCUS,
+  ENDING_HOIST,
   ENDING_LIST,
   endingFor,
   endingWorks,
@@ -305,6 +306,14 @@ export const LEVERS: Record<string, object> = {
    * would have had to be a stashed edit.
    */
   ENDING_LIST,
+  /**
+   * Section 232: how deep a side may let its own ending road sink in its list.
+   *
+   * A number rather than a flag, so this one has a dose and a ladder -- which
+   * is what section 229 asked for and section 231 could not give, its change
+   * being on or off with nothing in between.
+   */
+  ENDING_HOIST,
   /**
    * Section 176: whether what a city can build arrives in cost order or in the
    * order its advances did. Registered with the lever, as everything above is

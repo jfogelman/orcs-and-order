@@ -141,7 +141,7 @@ function board(
 
 /** The order the AI really walks, section 195's hoist included. */
 const listOf = (faction: FactionId) =>
-  researchOrder(PERSONALITIES[faction].techPriority);
+  researchOrder(PERSONALITIES[faction].techPriority, faction);
 
 /** Their whole priority list and their whole road bar the last stop. */
 function allBarTheEnding(faction: FactionId): string[] {
@@ -270,7 +270,7 @@ describe('what the branch asks for, section 230', () => {
     for (const faction of ['orc', 'human', 'hivekin', 'wandering', 'unbound'] as const) {
       expect(endingOf(faction), faction).toBeTruthy();
     }
-    const listed = researchOrder(PERSONALITIES.wandering.techPriority);
+    const listed = researchOrder(PERSONALITIES.wandering.techPriority, 'wandering');
     expect(listed).not.toContain('nowhere-left-but-up');
   });
 });

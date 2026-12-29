@@ -26640,3 +26640,125 @@ thousand shields and 280 beakers on an ending instead of on an army, and it is
 worth it: eight more wins against five more deaths. That is the shape a victory
 condition is supposed to have, and it is the first time in this arc that a side
 has paid for one.
+
+## 232. How deep a side may let its own ending road sink
+
+Section 231 moved the Wandering Folk from the one seat the field could
+distinguish -- 4 wins of 108, p = 0.0002 -- to inside chance at 12. Reading its
+treatment arm, the field now sits:
+
+| side | wins per 108 | against the field |
+|---|---|---|
+| Kingdom | 32 | p = 0.008 |
+| Hive | 26 | p = 0.17 |
+| Unbound | 15 | p = 0.46 |
+| Wandering Folk | 12 | p = 0.18 |
+| **Horde** | **8** | **p = 0.016** |
+
+That is one arm rather than a fresh measurement and is quoted as such, but it is
+what picked this section.
+
+### What I got wrong recommending it, corrected before anything was built
+
+I proposed the Horde as "section 231 again" off the `30 of 35` figure alone.
+That was wrong, and reading their list says so: every stop on their road is
+listed, and `somebody-knocked` was already placed deliberately -- "straight
+after its own line's prerequisite" -- which section 110 measured and moved it
+to. Their road is also the cheapest in the game bar the Hive's: **480 beakers
+marked up, against the Kingdom's 1199 and the Unbound's 1230.**
+
+The problem is depth, not naming. The tail of the road is interleaved with
+everything else:
+
+| their road | list position |
+|---|---|
+| The Meaning of Orc | 4 |
+| To Be An Orc | 9 |
+| Axes | 11 |
+| **Axes Make You Crazy** | **24** |
+| **The Dead are Messed Up** | **29** |
+| **Somebody Knocked** | **30** |
+
+Twelve advances and 1065 beakers between position 11 and 24; four more and 482
+between 24 and 29. So the question is not "is it listed" but "how deep may it
+sink" -- and unlike section 231's on-or-off, that is a dose with a ladder.
+
+### Jeremy's two rulings, 2026-12-29
+
+**General, not Horde-scoped.** A faction-scoped lever would be a special case
+written for one caller, and the Kingdom (27 of 30) and the Unbound (20 of 30)
+have the same shape -- it would be rebuilt for them later. The cost is the
+guard: section 231 could say "four sides provably flat" and this cannot.
+
+**Only the stops below the line move.** Lifting a whole road would drag the
+Horde's three early unit advances *down* from 4, 9 and 11, and this list's own
+history is two separate cases of exactly that -- `someone-elses-business` placed
+high cost three seeds in twelve an army with one kind of fighter, twice, and the
+army-composition test caught it both times. Asserted in
+`tests/endingHoist.test.ts`, and the assertion fails against a whole-road
+variant, which was checked rather than assumed.
+
+### What was built
+
+- **`ENDING_HOIST.at`** in `src/sim/endings.ts`, a 0-based index like
+  `SPY.aiListAt` and for the same reason: both slice the list, and one of them
+  being 1-based would be a bug waiting for whoever reads them together. `null`
+  ships and is off.
+- **`endingRoadIds(faction)`**, the road in dependency order, read off the
+  `ending` flag rather than a table of five roads -- `missingEndingTech`'s
+  construction. Free advances are dropped: a side holds them from turn one.
+- **`hoistEndingRoad`**, which pulls only the stops already deeper than the line
+  up to it, keeping road order, and runs **after** section 195's splice so the
+  index counts positions in the list the AI really walks -- the frame
+  `docs/TECH_TREE.md` prints.
+- **`researchOrder` now takes the faction, and it is required.** An optional
+  parameter would mean a reader that forgot it quietly got the unhoisted list,
+  which is a special case outliving its caller and a mistake already paid for
+  here once. `tsc` named all sixteen call sites; `null` is written out where a
+  synthetic list belongs to nobody, and `tests/researchOrder.test.ts` says why
+  every call in it passes `null`.
+
+### The ladder, off the printed table rather than a guess
+
+`tests/endingHoist.test.ts` prints what each side's hoist does at each line:
+
+| side | off | at 20 | at 14 |
+|---|---|---|---|
+| **Horde** | 30/35 | **23/35** (3 moved) | **17/35** (3 moved) |
+| Kingdom | 27/30 | 24/30 (4) | 19/30 (5) |
+| Hive | 3/32 | 3/32 (0) | 3/32 (0) |
+| Wandering Folk | 18/28 | 18/28 (0) | 17/28 (2) |
+| Unbound | 20/30 | 20/30 (0) | 17/30 (3) |
+
+At 20 only two sides move, so three are a guard in their own right; at 14 every
+side but the Hive does. A dose **and** a cleanliness gradient.
+
+### The arm, pre-registered
+
+`SWEEP_HOIST`, three arms: `as shipped`, `no deeper than 20`, `no deeper than
+14`.
+
+**Primary:** `road` and `works` for `orc`, baseline 46%/34% and 0.8/0.4.
+Expected to rise at 20 and further at 14; flat between the rungs says the hoist
+is not the mechanism. Then `por`, their ending, at 2 and 1 per 108.
+
+**The risk, named before the run.** The Kingdom moves at both rungs and is
+already the strongest seat at 32 of 108. A lever meant for the weakest side can
+widen the gap it was aimed at closing: if the Kingdom's wins rise and the
+Horde's do not, this is refused however good the Horde's `road` column looks.
+The three sides that do not move at 20 are the check on whether anything leaks.
+
+### Identity, checked rather than assumed
+
+The lever ships off, so the refactor must change nothing. `docs/TECH_TREE.md`
+regenerates **byte-identical**, and the fixture canary passes 10/10 on the first
+seed in 29 seconds with **zero drift** -- which is what threading a required
+argument through sixteen call sites ought to look like and is not what it would
+look like if the hoist were leaking at `null`.
+
+### No Orcpedia entry
+
+Research priorities are the AI's. The Orcpedia says nothing about what any side
+studies or in what order; section 228 shipped the player-facing half of endings.
+`docs/TECH_TREE.md` is the reference this touches, and it is unchanged because
+the lever is off.

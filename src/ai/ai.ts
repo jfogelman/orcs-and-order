@@ -3214,7 +3214,7 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
 
   // Section 195: the walk reads the list through `researchOrder`, which is the
   // identity until `SPY.aiListAt` says otherwise.
-  const order = researchOrder(personality.techPriority);
+  const order = researchOrder(personality.techPriority, player.faction);
   for (let at = 0; at < order.length; at++) {
     const match = options.find((t) => t.id === order[at]);
     if (match) {

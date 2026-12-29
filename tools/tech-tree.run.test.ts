@@ -185,6 +185,7 @@ it('writes docs/TECH_TREE.md', () => {
     const base = path.reduce((n, t) => n + t.cost, 0);
     const list = researchOrder(
       PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+      faction,
     );
     const at = list.indexOf(id);
     const ahead = (at < 0 ? list : list.slice(0, at)).map((x) => TECHS_BY_ID[x]).filter(Boolean);
@@ -251,6 +252,7 @@ it('writes docs/TECH_TREE.md', () => {
     const onRoad = new Set(road(ENDING[faction]).map((t) => t.id));
     const list = researchOrder(
       PERSONALITIES[faction].techPriority.filter((x, i, all) => all.indexOf(x) === i),
+      faction,
     );
     lines.push(`**${SIDE_NAME[faction]}**`, '');
     list.forEach((id, i) => {
