@@ -1,6 +1,7 @@
 import { BUILDINGS, BUILDING_IDS } from '../model/buildings';
 import type { BuildingDef } from '../model/buildings';
-import type { BuiltEnding, City, FactionId, GameState, ProductionItem } from '../model/types';
+import { TECHS } from '../model/techs';
+import type { BuiltEnding, City, FactionId, GameState, Player, ProductionItem } from '../model/types';
 import { contenders, log, playerCities } from './gamestate';
 
 /**
@@ -147,6 +148,235 @@ export function endingBuilt(state: GameState, playerId: number): boolean {
 /** Whether a work stands in any of this empire's cities. */
 export function workStanding(state: GameState, playerId: number, id: string): boolean {
   return playerCities(state, playerId).some((c) => c.buildings.includes(id));
+}
+
+/**
+ * Whether a side with towns enough to build its works goes and learns how.
+ * Section 230.
+ *
+ * **The sixth situational branch in `chooseResearch`, and the reason it is a
+ * branch rather than a list entry.** Section 230 measured what gates an
+ * ending, and it is not the price of the road: on the held-out set the Unbound
+ * learn 14.7 advances a game against the Wandering Folk's 17.4, with the same
+ * 44 eliminations per 108, on a road of 1035 against 700 -- and reach their
+ * ending advance 52% of the time against 18%. The poorer side on the longer
+ * road gets there three times as often.
+ *
+ * What differs is where each side's own `techPriority` asks for it: the Hive
+ * 3rd of 32, the Unbound 20th of 30, the Kingdom 27th of 30, the Horde 30th of
+ * 35, and the Wandering Folk **not at all** -- their list names neither
+ * `nowhere-left-but-up` nor `caravan-building`, the stop before it. They reach
+ * it only when the list runs out and the cheapest-available fallback climbs to
+ * the dearest advance on their tree, which is why section 229's near-maximal
+ * discount on that road bought nothing and why `circle` endings are **0 in 216
+ * games** while the Unbound took theirs 10 times.
+ *
+ * Jeremy's ruling of 2026-12-27, given both options: the branch, not two more
+ * list entries. Five sections running have found a hand-kept list stale --
+ * 125, 142, 152, 164, 194 -- and this reads the `ending` flag, the same field
+ * `techCost` reads for `ENDING_ROAD`, so a sixth faction is covered the day it
+ * has an ending rather than the day somebody remembers.
+ *
+ * **It fires for every side**, which is also his ruling and is what the other
+ * three situational branches do. The Hive is unaffected either way, since its
+ * list asks 3rd; the Kingdom's and the Horde's endings move substantially
+ * forward, and that is the part the sweep has to price.
+ *
+ * **It ships off**, and where it is asked is now the live question rather
+ * than the floor: see `afterList`. In front of the list it was measured over
+ * 324 games and refused; below the list it reaches a side only as often as
+ * that side's list runs dry, which is the arm `SWEEP_FOCUS` now holds.
+ */
+export const ENDING_FOCUS = {
+  /**
+   * Whether the branch exists. A mutable object in the style of `DOMINANCE`
+   * and `BEAKERS_PER_TRADE` so an arm can switch it without a stashed edit,
+   * which is section 59's rule.
+   *
+   * **Off until a sweep prices it**, which is what section 221 did with both
+   * of its levers. The 324-game run of the in-front-of-the-list version is in
+   * `afterList` below; it was refused on its own pre-registered secondary.
+   *
+   * The cheap instrument on both versions is `tests/fixtures.test.ts`, which
+   * searches twenty-five seeds for a game reaching turn 299 with both original
+   * empires still standing. It separates them completely:
+   *
+   * | | seeds tried | reaches turn 299 | run |
+   * |---|---|---|---|
+   * | off | 1 | yes, the first one | 35s |
+   * | on, in front of the list | **all 25** | **none** | 255s |
+   * | on, below the list | 1 | yes, the first one | 39s |
+   *
+   * Measured all three ways rather than assumed: a red fixture after a change
+   * is not evidence the change caused it until the baseline is run, and a
+   * green one is not evidence of nothing until the other arm is. Two of the
+   * three late fixtures still drift below the list, so the rule does change
+   * games -- it does not abolish the long ones, which is exactly what
+   * `RESEARCH_TRACE`'s 7-12% said it should do.
+   *
+   * **Refused in both positions, so this stays off for good.** The below-the-
+   * list version was measured over 216 games and is inert: `cir` 0 in all four
+   * cells against the other version's 15 per 216, the Wandering road 16 to 23
+   * of 64 survivors at p = 0.249, every other side flat to the integer and
+   * turns identical in both arms. The rule reaches -- seven more survivors
+   * learn the stop -- and not one of them builds.
+   *
+   * Position was the whole effect: it pays only where it preempts the list,
+   * and preempting the list buys a different game. The code is kept with both
+   * measurements on it rather than deleted, because the next section's cheaper
+   * answer (`ENDING_LIST`, below) is the one the diagnosis actually pointed at
+   * and this is what it is measured against.
+   */
+  enabled: false,
+  /**
+   * Towns a side must hold before it will drop what it is studying.
+   *
+   * **The gate, and the whole reason this is not simply "research your
+   * ending".** The three works cost 800 to 1200 shields between them, and none
+   * of them exists before the advance -- so works standing cannot be the
+   * condition, and without any condition a one-town side about to be
+   * eliminated spends its last forty turns on a 200-beaker advance it could
+   * never have built. That is the mistake section 164 argued against in its
+   * own terms: a research reordering for everybody, bought for nothing.
+   *
+   * Three, as a first number and **unmeasured**. Sides average 2.7 to 7.9
+   * towns at the end of a game and the Wandering Folk 3.4, so three is near
+   * the bottom of the range rather than in the middle of it: it is meant to
+   * exclude the side that is dying, not to make the rule rare. The dose is the
+   * obvious thing to sweep, and section 229's lesson is that a lever wants a
+   * dose-response rather than one arm.
+   */
+  /**
+   * Whether the branch is asked **after** the priority list rather than in
+   * front of it. Section 230, and the thing that section's whole arc comes
+   * down to.
+   *
+   * In front of the list it is the fourth situational branch and it reaches
+   * every side equally. Measured over 324 games: the Wandering ending went
+   * from 0 of 108 to 15 of 216 (p = 0.005) and the game went with it -- points
+   * endings 10 to 1, object 16 to 80, portal 3 to 37, the Kingdom up sixteen
+   * games (p = 0.017), the Hive down four (p = 0.022), and fights down a fifth.
+   * The pre-registered secondary was exactly that, so it was refused.
+   *
+   * Below the list it sits between a list that has run dry and the
+   * cheapest-available fallback, and it reaches a side only as often as that
+   * side's list runs dry. `RESEARCH_TRACE` measured that over 36 games:
+   *
+   * | side | share of decisions at the fallback |
+   * |---|---|
+   * | hivekin, unbound | 0-1% |
+   * | orc | 2% |
+   * | human | 4-5% |
+   * | **wandering, games it survived** | **7-12%, 1.8 to 3.0 a game** |
+   * | **wandering, games it was eliminated** | **0 on both sets** |
+   *
+   * So this position discriminates, which the other does not -- two to seven
+   * times the reach on the one side whose list omits its ending -- and the
+   * zero in the bottom row means it cannot spend a dying side's research
+   * either. **True**, because that is the only version of this rule worth
+   * measuring; `enabled` is what decides whether it runs at all.
+   */
+  afterList: true,
+  minCities: 3,
+};
+
+/**
+ * Whether a faction's own ending road may appear in its own research list.
+ *
+ * **The cheap answer section 230 spent two sweeps arriving at.** That section
+ * asked why a side on a longer road reaches its ending advance less than half
+ * as often as a poorer side on a shorter one, ruled out income, and found the
+ * cause in the list: the Wandering Folk's `techPriority` named neither
+ * `caravan-building` nor `nowhere-left-but-up`, so the only way they ever
+ * reached their own ending was the cheapest-available fallback. Every other
+ * faction's ending sits in its list -- the Hive's at effective 3 of 32
+ * reaching 98-100% of the time, the Unbound's at 20 of 30 reaching 52%, the
+ * Kingdom's at 27 of 30 reaching 62% -- and the Wandering Folk's was the one
+ * omission.
+ *
+ * Section 230 then built `ENDING_FOCUS` to route *around* the list, and both
+ * positions were refused: in front of it the branch rewrites the game, behind
+ * it the branch is inert. So this section does the thing the diagnosis
+ * pointed at in the first place and puts the two advances in the list, which
+ * is a data change in `PERSONALITIES.wandering` and needs no branch at all.
+ *
+ * **`ids` exists so the sweep can take the change back out.** A data edit to
+ * a personality list is invisible to the sweep's identity guard, which
+ * fingerprints `LEVERS`; without a lever the control arm would have to be a
+ * stashed edit, which is section 59's trap. Off, `researchOrder` filters these
+ * ids out of whatever list it is handed, which reproduces the shipped game
+ * before this section exactly -- and that identity is what `control()` and the
+ * `as shipped` arm rely on.
+ *
+ * Named rather than derived from the `ending` flag, for the same reason
+ * `SINK_PAIR` is: `nowhere-left-but-up` carries the flag but `caravan-building`
+ * carries `anyone-parks`, and "the advances this section added to one list" is
+ * not a shape the tech table can be asked for.
+ */
+export const ENDING_LIST = {
+  enabled: true,
+  ids: ['caravan-building', 'nowhere-left-but-up'],
+};
+
+/**
+ * The next advance on the road to this side's own ending, or null.
+ *
+ * **It walks to the first step that is open now**, which is not a refinement.
+ * `missingExorcismTech` returns the unlock whether or not its prerequisites
+ * are in, and section 194 found what that costs: the branch looks for it in
+ * `researchableTechs`, does not find it, and falls through -- so the rule
+ * fires only for a side that has already got itself most of the way there by
+ * accident. This is `missingAgentTech`'s walk, for that reason.
+ *
+ * Read off the `ending` flag rather than a table of five ids, which is the
+ * same construction as `exorcistOf` and the point of the whole exercise.
+ * Returns null once the advance is learned, which closes the loop: the
+ * personality list takes over again and never hears about this.
+ */
+export function missingEndingTech(player: Player): string | null {
+  const goal = TECHS.find((t) => t.faction === player.faction && t.flags.includes('ending'));
+  if (!goal || player.techs.includes(goal.id)) return null;
+
+  // Depth-first to the first open step. `seen` is there so a malformed tree
+  // edit cannot hang a turn, exactly as in `missingAgentTech`.
+  const seen = new Set<string>();
+  const firstOpen = (id: string): string | null => {
+    if (seen.has(id)) return null;
+    seen.add(id);
+    const def = TECHS.find((t) => t.id === id);
+    if (!def || player.techs.includes(id)) return null;
+    for (const p of def.prereqs) {
+      if (player.techs.includes(p)) continue;
+      return firstOpen(p);
+    }
+    return id;
+  };
+  return firstOpen(goal.id);
+}
+
+/**
+ * Whether this side should drop what it is researching and go and learn its
+ * ending. Section 230.
+ *
+ * Three conditions, each doing work, in `wantsAnAgentBadly`'s shape:
+ *
+ * - **the rule is on**, and the endings are on at all -- without the second a
+ *   switched-off subsystem's advance is not in the tree, so this would be
+ *   asking for something `researchableTechs` will never offer;
+ * - **it holds `minCities` towns**, so a side that cannot build the works is
+ *   not studying the way to them;
+ * - **it has not learned the advance**, via `missingEndingTech`, which closes
+ *   the loop for good once it has.
+ *
+ * Deliberately not conditioned on whether anybody else is close to winning.
+ * That would need the AI to read other empires' works, which section 206 is
+ * the standing argument against: a rule priced off knowledge the side has not
+ * paid for.
+ */
+export function wantsItsEnding(state: GameState, player: Player): boolean {
+  if (!ENDING_FOCUS.enabled || !ALT_VICTORY.enabled) return false;
+  if (playerCities(state, player.id).length < ENDING_FOCUS.minCities) return false;
+  return missingEndingTech(player) !== null;
 }
 
 /**

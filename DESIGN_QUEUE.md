@@ -25870,3 +25870,773 @@ section's run, so the committed data is current rather than section 154's.
 **The printed warning is not in those two files**, because putting it there
 means re-running the probe -- twelve minutes of CPU -- and that was neither
 asked for nor approved. The next run emits it.
+
+## 230. It was never the economy. It is the list.
+
+Section 229 left one question: why a side with a **longer** road learns its
+ending advance more than twice as often. Two candidates were named and they
+are separable -- the research economy, and the AI's choice of what to study.
+
+**It is the second, and the first is ruled out by data already on disk.**
+
+### The economy is not the cause
+
+From section 229's own control arm, advances learned a game beside the share
+of games a side reached its ending advance in:
+
+| side | advances a game | eliminated /108 | reaches its ending advance |
+| --- | --- | --- | --- |
+| hivekin | 18.2 / 19.7 | 25 | 98% / 100% |
+| human | 29.3 / 29.4 | 8 | 62% / 62% |
+| unbound | 17.9 / **14.7** | 44 | 68% / **52%** |
+| orc | 26.5 / 25.0 | 31 | 46% / 34% |
+| wandering | 16.6 / **17.4** | 44 | 33% / **18%** |
+
+The pair that matters is the bottom two, and they are matched on the thing
+that would otherwise confound this: **44 eliminations each per 108 games**. On
+the held-out set the Unbound learn **14.7** advances a game against the
+Wandering Folk's **17.4** -- they are the *poorer* side of the pair -- and they
+reach their ending advance 52% of the time against 18%. A longer road, less
+research, three times the reach. Income cannot be the explanation.
+
+(The advances column is captured with `each` rather than section 227's
+`eachWhere`, so it is not conditional on holding a city and reads low for a
+side that dies often. That is why the argument rests on the matched pair and
+not on the five-way ordering, which is confounded by exactly that.)
+
+### What differs is where each side's own list asks for it
+
+| side | ending advance sits at | road advances its list never names |
+| --- | --- | --- |
+| hivekin | 3 of 32 | 0 |
+| unbound | 20 of 30 | 0 |
+| human | 27 of 30 | 1 (See the World) |
+| orc | 30 of 35 | 0 |
+| **wandering** | **not listed** | **2** (Somewhere To Ask From, Nowhere Left But Up) |
+
+The Wandering Folk's `techPriority` does not contain `nowhere-left-but-up`,
+and does not contain `caravan-building` either -- the stop immediately before
+the last one. It asks for the other eight stops, `wall-building` at 12 and
+`signature-champion` at 14, and then stops. They reach the ending advance only
+when the list is exhausted and the cheapest-available fallback at the foot of
+`chooseResearch` works its way up to it -- and at 200 base it is the dearest
+thing on their tree, so it is last in that queue every time.
+
+This is the fifth time this shape has been written down here: section 125 for
+the Hivekin, 142 for the Wandering Folk's list existing at all, 152 for the
+Unbound's own ending sitting at the bottom until a probe came back `ever
+fielded an Archon: 0/12`, 164 for the exorcism advances, 194 for the agent.
+The Unbound's two were **measured and moved**; the Wandering Folk's were never
+added.
+
+It also squares the two halves of section 229: the road is a real gate, a
+near-maximal discount on it bought nothing, and **zero `circle` endings in 216
+games** -- because the discount cheapened an advance the AI was never going to
+ask for. The Unbound, on the longer road, took their ending **10 times** in
+the same 216.
+
+### The reference that could not be regenerated
+
+`docs/TECH_TREE.md` is generated from the tree so it cannot drift. It named
+**three** sides in a five-sided game, and the road-to-each-ending table that
+section 169 quotes was therefore not produced by it.
+
+The cause: the generator kept a hand-written map of each side's ending
+advance, with `unbound: ''` and a note from section 152 saying the advance was
+not built yet -- true when it was written and false from the moment
+`arrangement-permanent` landed. The empty id made the road walk a node that is
+not in the tree, so **regenerating threw**
+(`TypeError: Cannot read properties of undefined (reading 'prereqs')`), and
+whoever last tried stopped there. The dead-ends section had the same stale
+literal, `['both', 'orc', 'human']`.
+
+Fixed by reading the `ending` flag -- the same field `techCost` reads for
+`ENDING_ROAD` -- so a sixth faction appears the moment it has an ending, and
+by making an unknown id an empty road rather than a throw, so one unbuilt
+faction cannot stop the other four being written down.
+
+### A second thing the first draft of this table got wrong
+
+The list columns first read `personality.techPriority`. The AI walks
+`researchOrder(techPriority)`, which lifts section 195's two espionage
+advances out and splices them back in at `SPY.aiListAt` -- so every entry
+below position 5 sits **two places deeper** than the source field reads. The
+Unbound's ending is at raw 18 and effective **20 of 30**.
+
+Found by the test, not by reading: the Unbound mechanism test below learned
+the seventeen entries the raw field said were ahead of the ending and the side
+studied `someone-elses-business` instead. Both the generator and the test now
+ask the function the AI asks.
+
+### What ships, and what does not
+
+Shipped: the generator fix, the regenerated reference with three new columns,
+and `tests/endingPriority.test.ts` -- a census asserting that the set of sides
+whose list omits its own ending is **exactly** `['wandering']`, so a sixth
+faction cannot repeat it quietly, plus a matched pair of mechanism tests on
+the same engine and the same turn: the Unbound take their ending the moment
+the list gets down to it, and the Wandering Folk pass over theirs with their
+entire list learned and the advance researchable in front of them.
+
+**No Orcpedia entry.** Nothing here is a rule a player meets: a designers'
+reference, a generator, and tests. The player-facing half of this arc already
+shipped as section 228's *The four ways a game is won*.
+
+**Not shipped: the fix.** Adding `caravan-building` and `nowhere-left-but-up`
+to the Wandering Folk's list changes what that side researches in every game
+it appears in, which is a balance change and wants a sweep. The obvious arm is
+the Unbound's own precedent -- both entries at roughly their position, late
+but inside reach -- against as shipped, on the pre-registered reads of
+`road`, `works` and `cir`. Not run: not asked for.
+
+The open question underneath it was whether that is even the right fix, or
+whether a situational branch in `chooseResearch` -- *my ending is reachable
+and nobody has won yet* -- is better than a sixth hand-kept list entry, given
+that five sections in a row have now found a hand-kept list stale. **Jeremy
+took the branch**, and the rest of this section is it.
+
+### The fourth situational branch
+
+Jeremy's rulings of 2026-12-27, given the two options and then the two design
+choices inside the one he took:
+
+- **a branch, not two list entries** -- `ENDING_FOCUS` in `src/sim/endings.ts`,
+  asked in `chooseResearch` after the boat, the exorcist and the agent;
+- **it fires for every side**, which is what the other three branches do, and
+  not only for a side whose list omits its ending. So no list is consulted and
+  a sixth faction is covered the day it has an `ending`-flagged advance rather
+  than the day somebody remembers;
+- **gated on a town floor**, `minCities`, starting at three. The three works
+  cost 800 to 1200 shields between them and *none of them exists before the
+  advance*, so works standing cannot be the gate; without any gate a one-town
+  side about to be eliminated spends its last forty turns on a 200-beaker
+  advance it could never have built, which is section 164's own argument.
+
+`missingEndingTech` walks to the first step whose prerequisites are all in,
+rather than naming the goal. That is not a refinement: section 194 found that
+a helper returning an unreachable unlock makes the branch look in
+`researchableTechs`, miss, and fall through -- so the rule would fire only for
+a side that had already got most of the way there by accident.
+
+Deliberately **not** conditioned on whether a rival is close to winning. That
+needs the AI to read other empires' works, and section 206 is the standing
+argument against a rule priced off knowledge the side has not paid for.
+
+### It ships off, and the fixtures are why
+
+`tests/fixtures.test.ts` searches twenty-five seeds for a game reaching turn
+299 with both original empires still standing. Measured both ways:
+
+| | seeds tried | reaches turn 299 | run time |
+| --- | --- | --- | --- |
+| branch off | 1 | **yes, the first one** | 35s |
+| branch on, floor 3 | **all 25** | **none** | 255s |
+
+The baseline was run as well as the treatment, because a red fixture after a
+change is not evidence the change caused it -- it could have been red already.
+It was not: 10 of 10 green with zero drift.
+
+That is not a verdict. Games stopping short of the turn limit are what the
+sweep's `unfin` warning counts and fewer of them is the thing endings are
+*for*. But the step from "the first seed" to "none of twenty-five" is a large
+dose, and section 184's lesson is that a threshold set off an instrument built
+for something else is set wrongly -- so the floor is **not** being tuned until
+the fixture goes green again. The rule ships inert, the game is byte-identical
+to section 229's, and `SWEEP_FOCUS` prices it. Section 221 shipped both its
+levers the same way.
+
+Consequence worth stating plainly: with the lever off there is **zero fixture
+drift** and every number measured from section 229 back is still a number
+about the game as it stands.
+
+### The arm, pre-registered
+
+`SWEEP_FOCUS=1`, three arms and a ladder rather than one dose -- no dose, half
+of it, all of it:
+
+- `as shipped` (the branch off, which is both the control and the shipped game)
+- `floor 5` -- only a side with a real empire qualifies
+- `floor 3` -- anything that is not dying qualifies
+
+Sides end a game holding 2.7 to 7.9 towns and the Wandering Folk 3.4, so the
+two rungs sit either side of that median. Reads, in order: `cir` (the
+Wandering ending, **0 of 216** before this), then `road` and `works` per side,
+then wins per side.
+
+**The secondary that would kill it**: the Kingdom's and the Horde's endings
+move forward too, since their lists ask at 27 of 30 and 30 of 35. If `obj` and
+`por` climb while `poi` collapses, the rule has flattened the midgame into a
+works race and the floor wants to go up rather than down. The fixture result
+above is the first hint that this is the live risk rather than a formality.
+
+**No Orcpedia entry**, for the same reason as the rest of section 230 and as
+sections 164 and 194 before it: this changes what the AI studies, not a rule
+the player meets. The Orcpedia says nothing about research priorities at all,
+and section 228 shipped the player-facing half of this arc.
+
+### The plumbing smoke, and what the guard caught first
+
+`SWEEP_FOCUS=1 SWEEP_PER_BASE=1`, 18 games. The harness's own estimate: *"about
+5 minutes (3-7, depending on how many run to the turn limit) -- but a run this
+short pays all of the warm-up, measured at 26-39s a game, so budget up to 12
+minutes."* Done in **3.8 min**, exit 0.
+
+**The first attempt was refused in 1.6 seconds**, and correctly:
+
+> Arms "as shipped" and "floor 5" leave every setting the same, so they are the
+> same arm run twice. This is the section 59 trap.
+
+`ENDING_FOCUS` was not in `LEVERS`, and the ladder moves nothing else, so the
+fingerprint read three identical arms. Registered, and the entry says so. This
+is the second time in this arc an eighteen-game smoke has handed over the
+answer before anything expensive was paid for -- section 229's was an arm label
+two characters too wide for the column.
+
+**The plumbing is sound and the lever reaches hard.** `road`, the share of
+games a side still holding a town learned its own ending advance:
+
+| side | as shipped | floor 5 | floor 3 |
+| --- | --- | --- | --- |
+| orc | 50% / 67% | 100% / 100% | 100% / 100% |
+| human | 67% / 67% | 100% / 100% | 100% / 100% |
+| hivekin | 67% / 100% | 100% / 100% | 100% / 100% |
+| **wandering** | **0% / 0%** | **100% / 100%** | 50% / 100% |
+
+The Wandering Folk's `works` goes 0.0/0.0 to 2.0/1.7, and **one `cir` ending
+fired** -- the first in this project, against 0 in section 229's 216 games.
+Turns fall with the dose, 226/252 to 194/206, and `unfin` goes to zero in every
+treatment cell, which is the fixture search saying the same thing in the
+sweep's own units.
+
+**Three games a cell. None of that is a result** -- not the win counts, not the
+Wandering Folk's 50% on one tuned cell against 100% on the other three, and not
+the ending mix. What the smoke establishes is that the arms differ, the columns
+populate, the labels fit their width and nothing throws.
+
+The signal it does carry is a warning: every side's `road` goes to 100%. The
+pre-registered secondary -- the Kingdom's and the Horde's endings moving
+forward, `dom` and `poi` giving way to `obj` and `por` -- is visible even here,
+with `dom` at 2 in the control and 0 in all four treatment cells. The 324-game
+run is what decides whether that is the rule working or the midgame being
+flattened into a works race.
+
+### The 324, and the secondary that killed it
+
+The harness's own estimate: *"324 games, about 97 minutes (58-126, depending on
+how many run to the turn limit)."* Done in **73.9 min**, exit 0. The control arm
+reproduces section 229's control to the decimal -- 261/241 turns, 527/482
+fights, the same per-side blocks -- which is the bit-reproducibility check, and
+it says the lever shipping off really did leave the game alone.
+
+**Read one, pre-registered first: the rule reaches, and it unlocks the ending
+it was built for.** Per 108 games:
+
+| | as shipped | floor 5 | floor 3 |
+| --- | --- | --- | --- |
+| `cir`, the Wandering ending | **0** | **9** | **6** |
+| their `road` | 25% | 88% | 82% |
+| their `works` /3 | 0.2 | 1.1 | 0.9 |
+
+`cir` 0 against 15 of 216, **p = 0.005**, and both seed sets agree in both
+treatments. The first circling caravans this project has ever produced.
+
+**Read two: it rewrote the game.** Every one of these is both sets agreeing,
+with a second column moving alongside:
+
+| | as shipped | both treatments /216 | p |
+| --- | --- | --- | --- |
+| points endings | 10 | **1** | <0.0001 |
+| object endings | 16 | **80** | <0.0001 |
+| portal endings | 3 | **37** | 0.0002 |
+| unfinished games | 23 | **12** | <0.0001 |
+| Kingdom wins | 34 | **98** | 0.017 |
+| Horde wins | 7 | **38** | 0.006 |
+| Hive wins | 26 | **30** | 0.022 |
+| Wandering wins | 4 | 17 | 0.15 |
+| Unbound wins | 14 | 21 | 0.38 |
+
+Turns fall from 251 to 224 and fights from 505 to 397 a game. **This is exactly
+the secondary that was pre-registered to kill it**: `obj` and `por` climb while
+`poi` collapses, so the midgame is a works race. It was written down before the
+run and it fired, which is the only reason that sentence is worth anything.
+
+And it does not even pay the side it was for. The Wandering Folk's wins double,
+4 to 17 of 216, at **p = 0.15** -- and the tuned set does not move at all at
+floor 3 (3 to 3). Meanwhile the Kingdom takes sixteen extra games at p = 0.017
+and the Horde triples at p = 0.006. The rule's clearest beneficiaries are the
+two sides that already had their endings in their lists, and its clearest
+victim is the Hive, whose 99% road was its one structural advantage and is now
+everybody's.
+
+**So: not shipped on, at either floor.** It was already off; it stays off.
+
+### The floor is a latch, not a filter
+
+The two rungs are indistinguishable -- Kingdom 48 against 50, `cir` 9 against
+6, `poi` 1 against 0 -- which looked wrong, because sides average 3.3 to 8.1
+towns and a floor of five should exclude most of the Horde's, the Hive's, the
+Wandering Folk's and the Unbound's games outright.
+
+It does not, because **the gate is asked once per decision and the advance is
+learned for ever.** A side that touches five towns on any turn it has nothing
+to study starts up the road, and `missingEndingTech` goes null the moment it
+arrives and never speaks again. So the floor does not hold a side back; it
+delays it until the first window, and nearly every side gets one.
+
+That is why the dose-response is flat, and it is the real finding under the
+null: **the town floor is not the lever.** Raising it to seven would move
+little and would make the rule arbitrary rather than weaker.
+
+### The arm that this points at, untested
+
+Not a gate on the branch but a **position** for it. The whole of section 230's
+diagnosis is that the Wandering Folk's list *runs out* and the cheapest-
+available fallback then takes the dearest advance on their tree last. The
+Kingdom's and the Horde's lists do not run out -- they ask for their endings at
+27 of 30 and 30 of 35, inside and just outside their reach.
+
+So: ask for the ending road **after the list is exhausted and before the
+cheapest-available fallback**, rather than before the list. A side whose list
+still has something researchable is untouched -- which is the Kingdom and the
+Horde, the two this run broke -- and a side whose list has run dry goes up its
+own road instead of buying the cheapest thing on the shelf. One move of one
+block in `chooseResearch`, and the lever is already built.
+
+**Unmeasured, and it may well not fire at all**: a list "runs out" when no
+entry is *researchable*, not when every entry is learned, and whether the
+Wandering Folk reach that state often enough is the thing to instrument before
+paying for another 324. The counter wants to be *how often each side reaches
+the fallback at all*, which no column has ever reported.
+
+### The counter the next arm needs, built and unrun
+
+`RESEARCH_TRACE` in `src/ai/ai.ts`, `PRODUCTION_TRACE`'s shape for
+`PRODUCTION_TRACE`'s reason: the question is a distribution, and
+`chooseResearch` is an ordered list where the first thing that answers wins.
+Every decision is tagged with whatever answered -- `boat`, `exorcist`, `agent`,
+`ending`, `list`, `cheapest` -- and **the tags sum to the decisions**, so there
+is no residual for a future branch to hide in. Sections 193 and 196 are both
+cases of a share divided by something that had stopped being the denominator,
+and a test asserts the sum rather than trusting it.
+
+`listDepth` rides alongside as a running sum of one-based list positions, so
+the probe can divide it by `list` and say how deep into its own priorities a
+side is answering. Against the 30-to-35-entry lists in `docs/TECH_TREE.md`,
+that is the number which says whether "the list runs dry" is a thing that
+happens or a thing I inferred.
+
+`tools/researchprobe.run.test.ts`, `npm run research`. Off by default, so
+ordinary play pays nothing; `control()` pins the levers, so it plays the
+sweep's game -- including `ENDING_FOCUS` **off**, which means the `ending` tag
+should read zero in the report and a non-zero one is a drifted control.
+
+**Writing the tests found a wrong belief of mine.** The boards in
+`endingFocus.test.ts` are solid grass with no water, and I had written that
+this meant "nothing to sail to", so the boat branch was shut. It is not: a
+fresh side on that board answers **`boat`** and studies `mapmaking`, because
+`passageWanted` is about somewhere it wants to reach rather than about water it
+can see. The list tag read zero and the test failed, which is how it surfaced.
+What actually shuts the branch in those tests is that their boards have already
+learned `mapmaking`. The comment is corrected and the trace tests switch
+`NAVAL` off instead.
+
+That is also a result in advance of the run: **`boat` is going to be a real
+share of early decisions**, and the fallback share has to be read against a
+denominator that includes it.
+
+The list walk was rewritten from a `for...of` to an indexed loop to carry the
+position. Behaviour-identical, and checked rather than asserted: the fixture
+canary is 10 of 10 with **zero drift**.
+
+### What decides research: the list, 80 to 100% of the time
+
+18 games a set, both sets, exit 0. `tools/out/research.md` and
+`research-held-out.md`. Decisions a game, share in brackets, every game:
+
+| side | advances | decisions | boat | exorcist | agent | list | cheapest | list depth |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| orc | 27.9 / 27.3 | 27.8 / 27.1 | · | 1% / 1% | · | **98% / 98%** | 2% / 2% | 15.0 / 14.5 |
+| human | 29.2 / 29.3 | 28.6 / 28.7 | · | 2% / 3% | · | **94% / 93%** | 4% / 4% | 14.5 / 14.5 |
+| hivekin | 19.8 / 20.3 | 19.7 / 20.2 | 1% / · | 2% / 2% | · | **97% / 97%** | 1% / 1% | 11.8 / 12.0 |
+| unbound | 19.4 / 14.0 | 19.2 / 13.6 | 1% / 0% | · | · | **98% / 100%** | 1% / · | 12.9 / 10.7 |
+| wandering | 17.0 / 19.9 | 16.6 / 19.6 | 1% / · | 8% / 9% | · | **81% / 84%** | 10% / 7% | 11.3 / 12.0 |
+
+**The priority lists are the research AI.** They answer four decisions in five
+at worst and virtually all of them for three sides. The `ending` column is
+empty on both sets, which is the control canary passing -- `ENDING_FOCUS` is
+pinned off and reads off.
+
+**And sides answer in the middle of their own lists, never near the end.** List
+depth is 10.7 to 16.2 against lists of 30 to 35 entries. That is the whole of
+section 230 in one column: an ending asked for at 20, 27 or 30 is asked for
+past where its side ever gets, and the Hive's at 3 is asked for every game.
+
+### Two things I said before the run that the run contradicts
+
+- **`boat` is not a real share of early decisions.** I wrote that after the
+  trace tests found a fresh side on grass studying `mapmaking` off the boat
+  branch. In a real game it is **0 to 1%**. The test board -- a fresh side with
+  no `mapmaking` and no water -- is not a state a real game spends time in, and
+  a prediction from a unit-test board is worth what this one was.
+- **`agent` is zero on every side in both sets**, and that is not section 194's
+  branch being dead. `SPY.aiResearches` **ships off**, and `control()` pins it
+  off. Checked before it was written down, because "the branch never fires" and
+  "the branch is switched off" read identically in a report and mean opposite
+  things.
+
+### The fallback-position arm: the reach is where it needs to be
+
+`cheapest` is the column the arm lives on, and it is rare -- 1 to 4% for four
+sides. For the Wandering Folk it is the highest in the table, and splitting by
+outcome sharpens it:
+
+| | tuned | held-out |
+| --- | --- | --- |
+| Wandering, games they survived | **3.0 a game (12%)** | **1.8 a game (7%)** |
+| Wandering, games they were eliminated | **0** | **0** |
+| the other four, games they survived | 0.1 to 1.4 | 0.1 to 1.4 |
+
+Both sets agree on the ordering; the magnitude is soft, 3.0 against 1.8.
+
+Three things follow:
+
+1. **The arm discriminates**, which the 324 did not. It would reach the
+   Wandering Folk two to seven times as often as anybody else, where asking
+   before the list reached everybody equally and handed the Kingdom sixteen
+   games.
+2. **The position subsumes the town floor.** The fallback share is already
+   **zero** in the games a side is eliminated, on both sets -- a dying side
+   never gets near the end of its list (depth 3.9, 4.9 advances). So the rule
+   cannot waste a dying side's research, and `minCities` becomes an unmeasured
+   number the arm does not need.
+3. **It is thin.** Two stops on the Wandering road are unlisted, and the arm
+   offers 1.8 to 3.0 chances a game against a 25% baseline. It should raise
+   their road materially and will not take it to the Hive's 99%.
+
+That is a pre-registered read before it is run: `road` and `works` for the
+Wandering Folk up, `cir` above 0, and **no movement at all** in the Kingdom's
+and the Horde's endings -- which, unlike the 324's arm, this one has a
+mechanism for leaving alone.
+
+### The position arm, built
+
+`ENDING_FOCUS.afterList`, shipping **true** as the shape of the rule, with
+`enabled` still **false** as what holds it back. In `chooseResearch` the ending
+ask is now a closure called from one of two places: in front of the list, which
+is the version 324 games refused, or between a list that has run dry and the
+cheapest-available fallback, which is the arm.
+
+The floor stays at 3 and is **not** swept again. It was measured as a latch
+rather than a filter, and the fallback share is already zero for a dying side,
+so the position subsumes the gate -- varying a lever the mechanism has made
+redundant is section 207's mistake.
+
+Two arms rather than three, because there is no dose to ladder: the position is
+on or off.
+
+### The fixture canary separates the two positions completely
+
+The same twenty-five-seed search that condemned the first arm, run on all three
+states rather than two:
+
+| | seeds tried | reaches turn 299 | run |
+| --- | --- | --- | --- |
+| off | 1 | yes, the first one | 35s |
+| on, in front of the list | **all 25** | **none** | 255s |
+| on, **below** the list | 1 | **yes, the first one** | 39s |
+
+Two of the three late fixtures still drift below the list, so the rule does
+change games. It does not abolish the long ones, which is what
+`RESEARCH_TRACE`'s 7 to 12% said it should do and is the first independent
+confirmation that the trace is measuring the thing it claims to.
+
+A green canary is not evidence of nothing, any more than a red one was evidence
+of cause -- it is one cheap instrument agreeing with another, before anything
+expensive is paid for. The flip was temporary and reverted; the lever ships off
+and the committed fixtures are untouched.
+
+**Pre-registered, before the run**: the Wandering Folk's `road` and `works` up,
+`cir` above 0, and **no movement in `obj`, `por`, `poi`, or in the Kingdom's and
+the Horde's wins**. The first arm moved every one of those and that is what
+refused it. The honest expectation is a *partial* fix -- two unlisted stops
+against 1.8 to 3.0 chances a game from a 25% baseline -- so a `road` that goes
+to 100% would mean the position is not doing what the trace says it does.
+
+### The position arm's smoke: it fires, and almost nothing else moves
+
+`SWEEP_FOCUS=1 SWEEP_PER_BASE=1`, 12 games. The harness's own estimate: *"about
+4 minutes (2-5, depending on how many run to the turn limit) -- but a run this
+short pays all of the warm-up, measured at 26-39s a game, so budget up to 8
+minutes."* Done in **3.9 min**, exit 0.
+
+**The tuned cell is byte-identical between the arms.** Every column, both
+blocks: the rule never found a qualifying moment in those three games. On
+held-out it fired once -- the Wandering Folk's `road` goes **0% to 33%** --
+and the only other columns that move at all are that set's `fights` 583 to 585
+and `caps` 14.0 to 14.3. The Kingdom is identical on both sets. The ending mix
+is identical on both sets.
+
+That is the shape the trace predicted and the opposite of the first arm's
+smoke, where every side's `road` went to 100% and `dom` emptied in all four
+treatment cells. Three games a cell, so none of it is a result; what it
+establishes is that the arms differ, the labels fit and nothing throws.
+
+**A power problem it surfaces, worth saying before the run rather than after.**
+A rule this quiet may not be measurable in `cir` at 216 games. The first arm
+produced 9 and 6 circling caravans per 108; a partial fix might produce three
+or four, and 0 against 4 of 108 is p = 0.12 -- a null that means *underpowered*
+rather than *inert*, which is the worst kind of result to pay an hour for.
+
+So the primary read moves: **`road` and `works` per side carry this run**, not
+`cir`. Section 229 separated 16 of 64 from 38 of 64 at p = 0.00015 on those
+columns, and they are per-side shares over every game rather than a count of a
+rare event. `cir` stays pre-registered as a secondary, and a zero in it will be
+reported as what it is -- not enough games to tell -- rather than as the rule
+failing.
+
+### The 216: below the list, the branch is inert
+
+216 games, harness estimate *"about 65 minutes (39-84…)"*, **done in 66.0 min**,
+exit 0.
+
+The pre-registered primary, the Wandering Folk's `road` -- a 0/1 per side that
+still holds a city, so the denominator is survivors, not games:
+
+| set | survivors | as shipped | after list | p |
+|---|---|---|---|---|
+| tuned | 30 | 10 (33%) | 12 (40%) | 0.79 |
+| held-out | 34 | 6 (18%) | 11 (32%) | 0.26 |
+| **pooled** | **64** | **16** | **23** | **0.249** |
+
+Both sets move the same way and neither moves far enough to believe. `works`
+goes 0.3 to 0.5 on tuned and does not move at all on held-out, so the standing
+rule -- both sets agree *and* a second column moves with it -- is half met.
+
+**`cir` is 0 in all four cells.** In front of the list the same branch produced
+9 and 6 circling caravans per 108. Below the list it produced none, in 216
+games, while still lifting the advance by seven survivors of 64. So the rule
+reaches, a few more sides learn the stop, and not one of them builds.
+
+Everything else is flat, which was the point of asking for the position:
+Kingdom wins 34 to 33 of 108 (p = 1.0), Hive 26 to 26, Horde 7 to 8, Unbound
+14 to 14, Wandering 4 to 4 (p = 1.0). Turns 261 and 241 in both arms to the
+integer. `unfin` 23 to 23. The ending mix differs by one `obj` and one `poi`.
+The collateral the 324 measured is entirely gone, and so is the effect.
+
+**Position was the whole effect, and that is the finding.** The branch pays only
+where it preempts the list, and preempting the list buys a different game --
+`obj` 16 to 80, `por` 3 to 37, turns 251 to 224, the Kingdom's wins tripled.
+Behind the list it is too late to matter, because a list of thirty advances is
+never dry; the trace said so in advance (`cheapest` answers 1.8 to 3.0 decisions
+a game) and the run agrees.
+
+**One thing the run raises and does not answer.** Seven more sides learned the
+advance and `cir` stayed at zero, so learning it late is not the same as
+building. Whether that is a clock problem (the advance arrives around turn 240
+and the works need longer) or something else is not measured here -- there is
+no turn-learned column -- and it should not be asserted.
+
+### Where section 230 leaves the branch
+
+Built, measured twice, refused twice: once for the collateral in front of the
+list, once for inertness behind it. `ENDING_FOCUS.enabled` ships `false` and
+the code stays in as a documented dead end with both measurements on it.
+
+The diagnosis the branch was built to act on still stands, and the branch was
+always a way to route *around* the list. The direct reading of the diagnosis is
+to fix the list: **name `caravan-building` and `nowhere-left-but-up` in the
+Wandering Folk's `techPriority`**, which is a data change, needs no situational
+branch, and puts their ending where every other faction's already sits -- the
+Hive's at effective 3 of 32 reaching 98-100%, the Unbound's at 20 of 30
+reaching 52%. That is the next section, and it changes `tests/endingPriority.ts`'s
+`expect(missing).toEqual(['wandering'])`, which was written to fail when
+somebody fixes this.
+
+## 231. Put the ending on the list
+
+Section 230's diagnosis was that the list, not the road, is what gates an ending,
+and that the Wandering Folk's `techPriority` named neither of the two stops on
+their own. It then built `ENDING_FOCUS` to route *around* the list and was
+refused twice -- collateral in front of it, inertness behind it. This section
+does the thing the diagnosis pointed at in the first place.
+
+### The change
+
+Two entries in `PERSONALITIES.wandering.techPriority`, each directly behind its
+own last prerequisite: `caravan-building` after `wall-building`, and
+`nowhere-left-but-up` after `signature-champion`. That placement is not a
+preference -- it is the Unbound's `archon-tech` note applied without having to
+learn it twice, which section 152 paid for with `nobody fielded an Archon: 0/12`
+against a list whose ending sat at the bottom.
+
+`docs/TECH_TREE.md`, regenerated off the change:
+
+| | before | after |
+|---|---|---|
+| where the ending sits | **not listed** | 18 of 28 |
+| road advances unlisted | 2 | **0** |
+| asked for first, off the road | 19 advances, 2015 beakers | 9, 665 |
+
+So their ending now sits between the Unbound's 20 of 30 (52-68% reached) and the
+Kingdom's 27 of 30 (62%), and the detour ahead of it is a third of what it was.
+
+### The lever, and why a data change needs one
+
+`ENDING_LIST` in `src/sim/endings.ts`, registered in `LEVERS` **with** the
+change rather than after the arms -- the mistake `ENDING_FOCUS` made and a
+refused smoke caught. It matters more here than for most entries: the change
+itself is a data edit to a personality list, which the identity guard cannot
+see, so without the lever the control arm would have had to be a stashed edit.
+That is section 59's trap exactly.
+
+`researchOrder` filters the two ids out when the lever is off, and **the filter
+runs before section 195's splice**, which is asserted. `SPY.aiListAt` is an
+index: dropping two entries afterwards would shift the gold-sink pair relative
+to everything below it, and the control arm would have differed from the shipped
+game in a second way nobody asked for.
+
+### What it does to section 230's branch
+
+**It kills it by construction, and that is worth stating plainly.** With every
+faction's ending on its own list, a list can only run dry once its ending is
+learned -- and `missingEndingTech` is null from that moment -- so the
+`afterList` branch, which sits *between* a dry list and the cheapest-available
+fallback, has nothing left to answer for any of the five. `tests/endingFocus.ts`
+now pins `ENDING_LIST` off for the whole file and says why; the branch's tests
+describe the list as it stood when the 216-game run measured it.
+`tests/researchTrace.ts` gained a test asserting the new state rather than
+leaving it as a note.
+
+### The fixture canary
+
+| | seeds tried | reaches turn 299 | run |
+|---|---|---|---|
+| no branch, old list | 1 | yes, the first | 35s |
+| branch in front of the list | **all 25** | **none** | 255s |
+| branch below the list | 1 | yes, the first | 39s |
+| **ending on the list (this)** | **1** | **yes, the first** | **26s** |
+
+All three late fixtures drift, so the game did change; the long games still
+exist, so it did not abolish them. That is the signature the canary is for, and
+the reason this ships on where the branch shipped off.
+
+### The arm, pre-registered
+
+`SWEEP_LIST`, two arms, labelled `list omits it` and `list names it` rather than
+`as shipped` -- the change is already the default, so saying which way round the
+lever is beats leaving a reader of the report to work it out. There is no dose to
+ladder: the entries are on the list or they are not.
+
+**Primary:** `road` for `wandering`, from 16 of 64 survivors (25%). Registered
+expectation: **a rise into the 50-65% band**, in line with the reference
+positions. Reaching the Hive's 98-100% would mean something other than the list
+moved.
+
+**Secondary, and the one that decides whether it ships:** `works` and `cir`.
+Section 230's below-the-list arm lifted the advance by seven survivors and
+produced **zero** caravans, and left open whether that is a clock -- an advance
+learned near turn 240 against three works costing a thousand shields. This arm
+learns it on the research curve rather than as a late fallback, which is the only
+version of the question that can answer it. A road that rises with `works` still
+at 0.1 says the clock, not the list, is what remains.
+
+**Guard:** every other side flat. One faction's list, no shared advance touched;
+a Kingdom or Hive column that moves means the lever reaches further than it
+should and the run is void rather than interesting.
+
+### No Orcpedia entry, again
+
+Research priorities are the AI's, not a rule a player can act on: nothing in the
+Orcpedia says what any side studies or in what order, and section 228 shipped the
+player-facing half of endings. The reference that *does* need to stay right is
+`docs/TECH_TREE.md`, which is regenerated and committed with the change.
+
+### The smoke: the arm reaches, and builds
+
+`SWEEP_LIST=1 SWEEP_PER_BASE=1`, 12 games. Harness estimate *"about 4 minutes
+(2-5…) -- but a run this short pays all of the warm-up… budget up to 8
+minutes."* Done in **3.7 min**, exit 0, and the identity guard took both arms.
+
+The tuned cell is byte-identical in every column, which is not a failure to
+reach: the Wandering Folk hold two towns and seven advances across those three
+games -- they are dying, and `ENDING_LIST` cannot help a side that never gets
+down the list. On held-out:
+
+| | omits | names |
+|---|---|---|
+| Wandering `road` | 0% | **100%** |
+| Wandering `works` | 0.0 | **2.0** |
+| `cir` | 0 | **1** |
+| Wandering wins | 0 | 1 |
+| `unfin` | 1 | 0 |
+
+Two of three works standing, and a circling caravan -- which section 230's
+below-the-list branch did not produce once in 216 games. The rest of that cell
+moves a lot (Horde 6.3 towns to 8.7, Unbound 2.0 to 0.3, fights 583 to 499) and
+**that is one game, not a signal**: `unfin` went 1 to 0, so a game that used to
+run out of turns now ends with a caravan, and everything downstream of a changed
+ending reshuffles. Three games a cell. None of this is a result.
+
+**This arm is well powered, which is the opposite of the last one and worth
+saying before the run.** The 216 reads `cir` against a hard 0 of 108: six
+caravans is p = 0.029 and ten is p = 0.0016, where section 230's arm would have
+needed a number it was never going to produce. On `road`, 16 of 64 survivors
+against 30 is p = 0.016 and against 40 is p = 3e-5. The registered 50-65% band
+sits well inside that.
+
+### The 216: it was the list, and it ships
+
+216 games, harness estimate *"about 65 minutes (39-84…)"*, **done in 63.2 min**,
+exit 0. Control reproduces section 230's control to the integer in every column,
+which is the identity check worth doing before reading anything else.
+
+**Primary, `road` for the Wandering Folk, over survivors:**
+
+| set | omits | names | p |
+|---|---|---|---|
+| tuned | 10 of 30 (33%) | **22 of 29 (76%)** | 0.0016 |
+| held-out | 6 of 34 (18%) | **18 of 30 (60%)** | 0.0007 |
+| **pooled** | **16 of 64** | **40 of 59** | **2.1e-6** |
+
+Both seed sets, both significant on their own, pooled at two in a million. The
+registered band was 50-65%: held-out lands in it at 60 and tuned overshoots at
+76, which is above the Unbound's 52-68 and still nowhere near the Hive's 98-100
+from position 3 -- the number that would have meant something other than the
+list moved.
+
+**Secondary, and it answers section 230's open question outright:**
+
+| | omits | names | p |
+|---|---|---|---|
+| `works` tuned | 0.3 | **1.5** | -- |
+| `works` held-out | 0.1 | **1.1** | -- |
+| `cir` tuned | 0 of 54 | **7** | 0.013 |
+| `cir` held-out | 0 of 54 | **4** | 0.118 |
+| **`cir` pooled** | **0 of 108** | **11 of 108** | **0.0007** |
+
+Section 230's branch lifted the advance by seven survivors and produced **zero**
+caravans in 216 games, and left open whether that was a clock -- an advance
+learned near turn 240 against three works costing a thousand shields. It was not
+the clock. **It was the list.** Learned on the research curve instead of as a
+late fallback, the same advance turns into eleven endings and a tenfold rise in
+works standing.
+
+**The guard passes, and it is the cleanest one this arc has had.** Pooled wins
+per 108: Kingdom 34 to 32 (p = 0.88), Hive 26 to 26 (p = 1.0), Horde 7 to 8,
+Unbound 14 to 15. The only side whose wins move is the only side whose list
+changed: the Wandering Folk, **4 to 12 of 108, p = 0.066**. Turns 261/241 to
+257/241, `unfin` 23 to 15 of 216 (p = 0.23) -- slightly fewer games run out of
+turns, which is what giving one more side a reachable ending should do and is
+not significant on its own.
+
+So the lever ships **on**, which is where it already is. Section 229 asked why a
+poorer side on a longer road reached its ending three times as often; the answer
+was four words long and took two refused sweeps to act on.
+
+**What it cost the Wandering Folk, stated because it is a real trade.** Their
+towns go 3.35/3.57 to 3.07/3.15, units 16.5/15.9 to 13.1/12.9, advances
+16.6/17.4 to 15.9/16.6, and eliminations 44 to 49 per 108. They are spending a
+thousand shields and 280 beakers on an ending instead of on an army, and it is
+worth it: eight more wins against five more deaths. That is the shape a victory
+condition is supposed to have, and it is the first time in this arc that a side
+has paid for one.

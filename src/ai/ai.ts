@@ -98,7 +98,14 @@ import { rankBonus } from '../sim/combat';
 import { COWED, hasStatus } from '../sim/status';
 import { RUINS, expectedGuard, isWarden, standingRuins } from '../sim/ruins';
 import { faceAnUnbound, missingExorcismTech } from '../sim/exorcism';
-import { endingOpen, hasEndingPiece, isEndingPiece } from '../sim/endings';
+import {
+  ENDING_FOCUS,
+  endingOpen,
+  hasEndingPiece,
+  isEndingPiece,
+  missingEndingTech,
+  wantsItsEnding,
+} from '../sim/endings';
 import { HARD_TARGET, townHardness } from './hardness';
 import { anyUnitAt, playerCities, playerUnits, unitAt, withRng } from '../sim/gamestate';
 import { buyUpgrade, upgradeBlocked, upgradeFee } from '../sim/upgrading';
@@ -551,6 +558,17 @@ export const PERSONALITIES: Record<FactionId, AiPersonality> = {
    * with no homeland roster has nothing at all until it can field something,
    * and because `tier-warband` gates both the Mystic and the whole upper half
    * of the fork.
+   *
+   * **Section 231 put their own ending road on it, which section 142 did not.**
+   * The list named every unit tier and both gold sinks and neither
+   * `caravan-building` nor `nowhere-left-but-up` -- the same omission section
+   * 142 is written about, one level up: a faction's own *ending* reached only
+   * by the cheapest-thing fallback rather than by any intention. The symptom
+   * was the one this comment already describes, measured again in a different
+   * column: 18-33% of games ever reaching the advance, against the Hive's
+   * 98-100% from effective position 3 and the Unbound's 52% from position 20.
+   * `ENDING_LIST` in `src/sim/endings.ts` is the lever that takes it back out,
+   * and carries the whole measurement.
    */
   wandering: {
     // Between the Horde's spread and the Hive's five. They expand like an
@@ -580,8 +598,22 @@ export const PERSONALITIES: Record<FactionId, AiPersonality> = {
       'tier-brute',
       'joy-making',
       'wall-building',
+      // **Section 231, and each of these sits directly behind its own last
+      // prerequisite rather than at the bottom.** This is the Unbound's
+      // `archon-tech` note below, applied before it had to be learned twice:
+      // listed last, an entry on a list this side only gets seventeen deep is
+      // an entry nobody reaches. `caravan-building` needs `wall-building`,
+      // immediately above; `nowhere-left-but-up` needs `caravan-building` and
+      // `signature-champion`, immediately above it in turn.
+      //
+      // Before this they were on no list at all, which section 230 measured:
+      // this side reached its own ending advance 18-33% of the time against
+      // every other faction's 34-100%, on nothing but the cheapest-available
+      // fallback, 1.8 to 3.0 decisions a game.
+      'caravan-building',
       'hammers-of-glory',
       'signature-champion',
+      'nowhere-left-but-up',
       'happiness',
       // Espionage after the fighting advances, exactly as the Hive's note
       // explains: asked for earlier, sixty beakers of it displaces a weapon
@@ -2690,6 +2722,53 @@ function escortDuty(state: GameState, unit: Unit): boolean {
  * Keyed `branch|faction`, so the two empires are always the control.
  */
 export const AI_TRACE: { on: boolean; hits: Record<string, number> } = { on: false, hits: {} };
+
+/**
+ * Section 230: which part of `chooseResearch` answered, by side.
+ *
+ * `PRODUCTION_TRACE`'s shape, for `PRODUCTION_TRACE`'s reason -- the question
+ * is a distribution, *what decides this side's research?*, and the chooser is
+ * an ordered list where the first thing that answers wins.
+ *
+ * **The question it exists to answer.** Section 230 measured that the list is
+ * what gates an ending, and its 324-game treatment -- asking for the ending
+ * before the list -- reached (the Wandering ending went from 0 of 108 to 15 of
+ * 216) and rewrote the game around it: points endings 10 to 1, the Kingdom up
+ * sixteen games, the Hive down. The arm that follows from the diagnosis
+ * instead is a *position*: ask for the ending road after the list is exhausted
+ * and before the cheapest-available fallback, which would leave alone every
+ * side whose list still has something to say.
+ *
+ * That arm is worth nothing unless sides actually reach the fallback, and a
+ * list "runs out" when no entry is **researchable** rather than when every
+ * entry is learned -- so the share cannot be reasoned out from list lengths
+ * and advances learned. Nothing in the project counts it. Sections 193 and 196
+ * are both cases of a share computed against the wrong denominator, so this
+ * counts **every** decision and tags it, and the tags sum to the total by
+ * construction.
+ *
+ * Tags: `boat`, `exorcist`, `agent`, `ending` (the four situational branches,
+ * in the order they are asked), `list` (an entry answered), `cheapest` (the
+ * fallback). `listDepth` is not a tag but a running **sum of positions**, so
+ * the probe can divide it by `list` and report how deep into its own list a
+ * side is answering.
+ *
+ * Keyed by faction rather than by player id, as `PRODUCTION_TRACE` is. Two
+ * seats of one faction (section 158's twins) therefore merge, which is wrong
+ * for a twin run and right for every other, and the probe says so.
+ *
+ * Off by default: in ordinary play this costs nothing at all.
+ */
+export const RESEARCH_TRACE: { on: boolean; counts: Record<string, number> } = {
+  on: false,
+  counts: {},
+};
+
+function researchStep(player: Player, tag: string, n = 1): void {
+  if (!RESEARCH_TRACE.on) return;
+  const key = `${player.faction}|${tag}`;
+  RESEARCH_TRACE.counts[key] = (RESEARCH_TRACE.counts[key] ?? 0) + n;
+}
 function trace(state: GameState, unit: Unit, where: string): void {
   if (!AI_TRACE.on) return;
   const faction = state.players[unit.owner]?.faction;
@@ -3049,6 +3128,7 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
   if (NAVAL.enabled && (passageWanted(state, player.id) > 0 || stranded(state, player.id))) {
     const boats = options.find((t) => t.units.some((u) => UNIT_TYPES[u]?.carries && UNIT_TYPES[u].faction === player.faction));
     if (boats) {
+      researchStep(player, 'boat');
       setResearch(state, player, boats.id);
       return;
     }
@@ -3071,6 +3151,7 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
     const needed = missingExorcismTech(player);
     const match = needed ? options.find((t) => t.id === needed) : undefined;
     if (match) {
+      researchStep(player, 'exorcist');
       setResearch(state, player, match.id);
       return;
     }
@@ -3097,20 +3178,64 @@ function chooseResearch(state: GameState, player: Player, personality: AiPersona
     const needed = missingAgentTech(player);
     const match = needed ? options.find((t) => t.id === needed) : undefined;
     if (match) {
+      researchStep(player, 'agent');
       setResearch(state, player, match.id);
       return;
     }
   }
 
+  // Section 230: it holds the towns to build its works and does not yet know
+  // how.
+  //
+  // It is a branch rather than two more entries in the Wandering Folk's list
+  // because section 230 found the list is what gates an ending -- theirs names
+  // neither its last stop nor the one before -- and because five sections
+  // running have found a hand-kept list stale. `missingEndingTech` reads the
+  // `ending` flag, so a sixth faction is covered on arrival.
+  //
+  // **Where it is asked is the whole question, and it is a lever.** Asked here,
+  // in front of the list like the other three branches, it reaches every side
+  // equally: measured over 324 games it took the Wandering ending from 0 of 108
+  // to 15 of 216 and rewrote the game around it -- points endings 10 to 1,
+  // object 16 to 80, the Kingdom up sixteen games at p = 0.017. Asked below the
+  // list instead it reaches a side only as often as that side's list runs dry,
+  // which `RESEARCH_TRACE` measured at 1 to 4% of decisions for four sides and
+  // 7 to 12% for a surviving Wandering Folk. See `ENDING_FOCUS.afterList`.
+  const askEnding = (): boolean => {
+    if (!wantsItsEnding(state, player)) return false;
+    const needed = missingEndingTech(player);
+    const match = needed ? options.find((t) => t.id === needed) : undefined;
+    if (!match) return false;
+    researchStep(player, 'ending');
+    setResearch(state, player, match.id);
+    return true;
+  };
+  if (!ENDING_FOCUS.afterList && askEnding()) return;
+
   // Section 195: the walk reads the list through `researchOrder`, which is the
   // identity until `SPY.aiListAt` says otherwise.
-  for (const wanted of researchOrder(personality.techPriority)) {
-    const match = options.find((t) => t.id === wanted);
+  const order = researchOrder(personality.techPriority);
+  for (let at = 0; at < order.length; at++) {
+    const match = options.find((t) => t.id === order[at]);
     if (match) {
+      researchStep(player, 'list');
+      // A sum, not a tag: divided by `list` it is how deep into its own list
+      // this side is answering. One-based, so the first entry reads as 1.
+      researchStep(player, 'listDepth', at + 1);
       setResearch(state, player, match.id);
       return;
     }
   }
+
+  // The list had nothing researchable to say.
+  //
+  // Section 230's position arm sits exactly here: between a list that has run
+  // dry and a fallback that buys the cheapest thing on the shelf. A side whose
+  // list still has something to say never gets this far, which is why this
+  // position discriminates where the one above does not.
+  if (ENDING_FOCUS.afterList && askEnding()) return;
+
+  researchStep(player, 'cheapest');
   const cheapest = options.reduce((a, b) => (techCost(player, a) <= techCost(player, b) ? a : b));
   setResearch(state, player, cheapest.id);
 }
