@@ -25086,6 +25086,74 @@ for wins -- all three smokes carried both levers, at three games a cell. The
 mechanism is measured and the consequence is not. A 216-game run of the
 inverted pair is the next thing, if Jeremy wants it.
 
+### The 216: a released rule that fires every turn it can and changes nothing
+
+`SWEEP_SHELL`, 2 arms x 2 sets x 18 per base, 216 games, **81.2 min** against
+the harness's printed "about 65 minutes (39-84)". The pair is the inverted one
+promised above: `no shelling` (`NAVAL.bombard = 0`) is the counterfactual and
+`archipelago` is the shipped game.
+
+**The mechanism is real and it is total.** `chances` counts a legal shot before
+the lever is read, so the control arm answers "was there ever a shot" without
+firing one, and the treatment arm answers "did it take them".
+
+| per game | off | on |
+| --- | --- | --- |
+| `chances` | 24.2 / 24.9 | 23.4 / 21.2 |
+| `shots` | 0 | 23.4 / 21.2 |
+| `dmg/shot` | - | 2.26 / 2.25 |
+| `kills` | 0 | 0.8 / 0.6 |
+
+`shots` equals `chances` to the decimal on both sets: **a warship with a legal
+shot and a magazine takes it, every time**. The control's slightly higher
+`chances` is the ammunition -- with nothing ever spent the magazine is always
+full, so a few more turns count as a chance. Pooled, the rule adds **22.3 shots
+a game** (z = 15.6), 50 damage, and **0.69 kills** (z = 8.7).
+
+**The shots are not where section 118 wanted them.** `onTgt` -- a shot at the
+garrison of a town one of our own loaded carriers is sailing for -- is **0.39 a
+game against 22.3 shots, 1.7%** (z = 4.4, so it is not zero, it is small). The
+shelling is a coastal nuisance spread over the map, not an invasion softened
+before a landing.
+
+**And it costs a warship a fifth of its life.** `dry` 27.0 turns a game begun
+with an empty magazine, `dryTry` 11.4 of those reaching the restock branch,
+`restock` 1.9 refills. A warship is empty more turns than it shoots.
+
+**Nothing downstream moves, in either direction.** Wins, per 108:
+
+| side | off | on | p |
+| --- | --- | --- | --- |
+| Orcs | 23 | 20 | 0.73 |
+| Kingdom | 11 | 17 | 0.31 |
+| Hive | 42 | 39 | 0.78 |
+| Wandering | 16 | 17 | 1.00 |
+| Unbound | 9 | 9 | 1.00 |
+| unfinished | 7 | 6 | 1.00 |
+
+The Kingdom's 11 to 17 is the largest swing and it fails both halves of the
+bar: the seed sets disagree (tuned 7 to 12, held-out 4 to 5) and no second
+column moves with it -- Kingdom cities 7.76/7.37 to 7.89/7.59, units 58.7/60.1
+to 60.1/59.2, pop flat. It is noise. The ending mix is flat too (`por` 23 to
+20, `obj` 8 to 12, `hiv` 42 to 39, `cir` 14 to 15; no p below 0.48). So are
+towns taken (13.6 to 14.2, z = 0.63), landings (15.7 to 16.8, z = 0.60), fights
+(326 to 347, z = 1.31) and game length (234 to 233).
+
+**`con` is 0 in both arms.** Conquest now stands at **0 endings across 648
+archipelago games**, which is section 225's 1.2% being a continental figure.
+
+**What this retires.** The honest reading is that `bombard` is a flavour rule:
+it fires at every opportunity the game gives it, it kills something every other
+game, and over 216 games it moves no outcome a player or an opponent would
+notice. It is also the sixth consecutive archipelago-war lever to reach and pay
+nothing -- after the soft-target scorer, rendezvous, the sibling wave, the
+roomy beach and the carrier hold. The arc's instruments all work; the thing
+they are aimed at does not turn on wins, and the next section that wants to
+move the archipelago should aim somewhere other than the invasion.
+
+No re-tune is proposed. `bombard` stays at 1 because it is harmless, visible,
+and the player has the same ability.
+
 ## 224. The carrier that waits for its escort
 
 Section 223 shipped warships that shell the shore and three smokes agreed on
