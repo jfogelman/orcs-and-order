@@ -906,6 +906,46 @@ input[type='range']::-moz-range-thumb {
   color: #c6b696;
 }
 
+/* The book's tables had no rule at all.
+   `.pedia-table` was written for section 110's ending costs and used three
+   more times after it, and nothing in this file ever matched it -- so four
+   tables of reference prose rendered as bare browser defaults inside a dark
+   panel: black text, no padding, no rule between rows. It reads as a styled
+   page everywhere else, which is exactly why nobody looked. Built off
+   `.report-table`, which is the house table, with the pedia's own colours. */
+.pedia-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 6px 0 2px;
+  color: #c6b696;
+}
+
+.pedia-table th,
+.pedia-table td {
+  text-align: left;
+  padding: 3px 9px 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: top;
+}
+
+.pedia-table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* The reader's own side, and a stop they already hold. Weight and opacity
+   rather than a colour, so the two can appear in the same row without the
+   table turning into a traffic light. */
+.pedia-table tr.pedia-mine td {
+  color: #d0b98a;
+  font-weight: 600;
+}
+
+.pedia-table tr.pedia-done td {
+  opacity: 0.55;
+}
+
 /* The glow a jump leaves behind, on a topic rather than a card. */
 .pedia-topic.pedia-highlight {
   border-radius: 4px;
@@ -2364,6 +2404,34 @@ kbd {
   font-style: italic;
   font-size: 11px;
   margin-top: 2px;
+}
+
+/*
+ * Where this card sits on the road to your own ending.
+ *
+ * Louder than `tech-opens` and quieter than `tech-unlocks`: it is not a thing
+ * you get now, but unlike a stepping stone it is the one line on the card that
+ * answers a question about the whole game rather than about the card.
+ */
+.tech-road {
+  color: var(--gold);
+  font-size: 11px;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.tech-road em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* The road as a shape, so it can be picked out of a tier at a glance without
+   reading six cards. A left edge rather than a background, because the four
+   card states already use the background and a fifth would fight them --
+   a locked stop on the road has to stay legibly locked. */
+.tech-card.road {
+  border-left: 3px solid var(--gold);
+  padding-left: 7px;
 }
 
 /* Who a sweep saw through. */

@@ -36,7 +36,8 @@ import { EXORCISTS, couldExorcise } from '../sim/exorcism';
 import { GUEST_LIST, PHYSICAL, UNIQUE, WATERSIDE } from '../sim/dispersal';
 import { CALM, CITY_DAMAGE, CIVIC_PRIDE, POSTING } from '../sim/city';
 import { MOOD_LADDER } from '../model/citizens';
-import { ALT_VICTORY, endingFor, endingWorks } from '../sim/endings';
+import { ALT_VICTORY, endingFor, endingRoadIds, endingWorks } from '../sim/endings';
+import { knowsTech, techCost } from '../sim/research';
 import { FOLLIES } from '../sim/follyEffects';
 import { TERRAFORM, jobName } from '../sim/terraform';
 import { RANGED_ROUNDS } from '../sim/abilities';
@@ -1934,6 +1935,86 @@ export function openPedia(state: GameState, player: Player, focus?: string): voi
           game in hand is not the same bargain as the same road walked with a third of one, and
           the Hive is the only side whose starting turn is not a fact about the map.
         </p>`
+            : ''
+        }` },
+      { title: 'And the road to each of them', body: `${
+          ALT_VICTORY.enabled
+            ? `<p class="flavor">
+          <strong>The three works are the second half. The first is an advance.</strong> The last
+          work of an ending can only be built by a side that has learned one particular thing, and
+          that thing sits at the far end of its own tree behind everything leading up to it. Up to
+          section 232 this page named the works and said nothing whatever about the road, which
+          left a player to trace prerequisites by hand across thirty-odd cards to find out what
+          their own side was even aiming at.
+        </p>
+        <table class="pedia-table"><tbody>
+          <tr><th>Side</th><th>What it must learn</th><th>Advances on the way</th><th>Between
+            them</th></tr>${// One fewer than `docs/TECH_TREE.md` prints in the same column, and
+        // deliberately: `endingRoadIds` drops the advance a side begins the
+        // game holding, because a player who already has it was never going to
+        // walk to it. The reference counts the road as a graph and this counts
+        // what is actually paid for, so the two will always differ by the free
+        // one. Neither is wrong and neither should be "fixed" into the other.
+        FACTION_IDS.map((f) => {
+          const road = endingRoadIds(f);
+          if (road.length === 0) return '';
+          const goal = TECHS_BY_ID[road[road.length - 1]];
+          const base = road.reduce((n, id) => n + (TECHS_BY_ID[id]?.cost ?? 0), 0);
+          const mine = f === faction;
+          const name = `${escapeHtml(FACTIONS[f].name)}${mine ? ' <em>(yours)</em>' : ''}`;
+          return `<tr${mine ? ' class="pedia-mine"' : ''}><td>${name}</td><td><em>${escapeHtml(
+            goal?.name ?? road[road.length - 1],
+          )}</em></td><td>${road.length}</td><td>${base} beakers</td></tr>`;
+        }).join('')}</tbody></table>
+        <p class="flavor">
+          Those are <em>base</em> prices and nobody pays them. Every advance is marked up by
+          everything already known, so a road walked last costs a great deal more than the same
+          road walked first &mdash; which is the whole of why a cheap ending can still be out of
+          reach. The Hive's four advances are the shortest road on the board and the Hive arrives
+          with a third of a game in hand.
+        </p>
+        ${(() => {
+          const road = endingRoadIds(faction);
+          if (road.length === 0) return '';
+          // Priced the way the road is actually walked: each stop in turn, with
+          // the ones before it counted as learned. Summing today's price for
+          // every stop would understate it, because learning each one marks up
+          // the next. `techCost` is the single door the tech panel and the
+          // turn's accrual go through, so the book cannot drift from the screen
+          // -- it is handed a player whose advances include the road so far
+          // rather than a second copy of the markup.
+          const learned: string[] = [];
+          let left = 0;
+          const rows = road.map((id) => {
+            const def = TECHS_BY_ID[id];
+            const known = knowsTech(player, id);
+            let price: string;
+            if (known) {
+              price = 'known';
+            } else {
+              const asIf = { ...player, techs: [...player.techs, ...learned] };
+              const n = techCost(asIf, def);
+              left += n;
+              price = `${n} beakers`;
+              learned.push(id);
+            }
+            return `<tr${known ? ' class="pedia-done"' : ''}><td>${escapeHtml(
+              def?.name ?? id,
+            )}</td><td>${price}</td></tr>`;
+          }).join('');
+          const todo = road.filter((id) => !knowsTech(player, id)).length;
+          return `${subhead('Your own road, in the order you would walk it')}
+        <table class="pedia-table"><tbody>${rows}</tbody></table>
+        <p class="flavor">${
+          todo === 0
+            ? `<strong>You have all of it.</strong> The last work is yours to begin whenever a
+               city can spare the shields.`
+            : `<strong>${todo} of ${road.length} still to learn, ${left} beakers at today's
+               prices</strong> &mdash; and the price of the later ones will rise again with
+               everything else you learn on the way. The advances screen marks every one of these,
+               so you can see where you are without coming back here.`
+        }</p>`;
+        })()}`
             : ''
         }` },
       { title: 'Follies', body: `${
