@@ -26806,3 +26806,60 @@ healthy by the same columns.
 entire value of the ladder is that it separates *the hoist works* from *the
 hoist starves them*. A two-arm run at 14 alone would have confounded exactly
 those two and read as a flat null.
+
+### The 324: the hoist reaches, both rungs pay, and the smoke's collapse was three games
+
+Three arms, 324 games. Harness estimate *"about 97 minutes (58-126, depending on
+how many run to the turn limit)."* Done in **88.1 min**, exit 0.
+
+**The control reproduces section 231's treatment arm exactly.** `as shipped /
+tuned` is `54 0 9 257 506 17.9 94 0/12/4/0/3/8/8/7/3`, byte-identical to
+231's `list names it / tuned`, and held-out likewise; the Orc block matches to
+the decimal (6 / 3.70 / 33.8 / 16 / 16.9 / 26.2 / 47% / 0.8). A third arm in the
+design did not move the other two.
+
+**The primary read, and it is dose-responsive on both seed sets.**
+
+| Horde | off | 20 | 14 |
+|---|---|---|---|
+| `road`, tuned | 47% (18/38) | 66% (27/41) | 82% (27/33) |
+| `road`, held-out | 35% (13/37) | 62% (24/39) | 85% (33/39) |
+| `road` pooled | 31/75 | 51/80, p = 0.0063 | 60/72, **p = 2.1e-07** |
+| `works` t / h | 0.8 / 0.5 | 1.3 / 1.0 | 1.5 / 1.3 |
+| `por` per 108 | 4 | 16, p = 0.0083 | 21, **p = 0.00044** |
+| wins per 108 | 8 | 17, p = 0.087 | 22, **p = 0.0096** |
+
+Every column rises at 20 and rises further at 14, on both sets independently --
+the step the pre-registration asked for. A flat ladder would have said the hoist
+was not the mechanism; it is.
+
+**The refusal condition did not fire.** Kingdom wins are 32 -> 29 -> 32 per 108
+(p = 0.76 and p = 1.0). The Kingdom moves four and five stops at the two rungs
+and its win column does not notice.
+
+**The smoke's starvation was three games a cell, and at 324 it is a tax, not a
+collapse.** Horde cities 3.70/4.07 -> 3.87/4.13 -> 3.20/3.59; units 16.9/17.3 ->
+14.6/16.0 -> 12.9/12.6; `techs` 26.2/25.0 -> 25.5/23.9 -> 22.7/23.1. So rung 14
+does cost the Horde about a quarter of its army and a tenth of its advances --
+but its elimination rate does not move with it (33 -> 28 -> 36 per 108,
+p = 0.55 and p = 0.77), and it converts the loss into wins. Rung 20 costs it
+close to nothing and buys about half as much.
+
+**The leak check.** At rung 20 the Hive, the Wandering Folk and the Unbound move
+*zero* stops, so any drift in their columns is redistribution, and that is what
+it looks like: 26 -> 23 (p = 0.75), 12 -> 9 (p = 0.65), 15 -> 13 (p = 0.84). At
+rung 14 all three of those sides but the Hive really do move stops, and the one
+directional cost in the run sits there: **the Wandering Folk go 12 -> 6 wins and
+their `cir` goes 11 -> 5 per 108** (p = 0.22 and p = 0.19). Inside chance on its
+own, but it is pointed at the side section 231 had just taken from 4 to 12, and
+their own `road` *rises* (76/60% -> 81/78%) while `works` falls (1.5/1.1 ->
+1.3/0.8) -- they reach the road more often and finish it less, which is what
+losing the race rather than being starved looks like.
+
+**So the lever works, and which rung ships is a balance call, not a measurement
+one.** Rung 20 touches two sides, moves the Horde's road and ending with
+p = 0.006 and p = 0.008, leaves its army alone, and leaves its win column short
+of significance at 17 of 108. Rung 14 touches four, doubles the effect, pulls
+the Horde to 22 of 108 -- between the Unbound's 15 and the Hive's 26 -- and
+charges a quarter of the Horde's army plus a possible six of the Wandering
+Folk's twelve wins for it.
