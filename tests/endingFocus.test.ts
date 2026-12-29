@@ -27,26 +27,57 @@
 // from a standing start measures nothing -- these boards hand the side the
 // road up to its last stop, which is the only state in which the branch and
 // the list disagree.
+//
+// **Section 231 turned `ENDING_LIST` off for this whole file, and the reason
+// is the branch's epitaph.** That section put `caravan-building` and
+// `nowhere-left-but-up` into the Wandering Folk's list, which is the last
+// faction whose list omitted its own ending. With every ending listed, a list
+// can only be dry once its ending is learned -- and `missingEndingTech`
+// returns null the moment it is -- so the `afterList` branch, which sits
+// *between* a dry list and the fallback, is unreachable by construction for
+// all five factions.
+//
+// So these tests now describe the branch against the list as it stood before
+// section 231, which is also the list the 216-game run was measured on. They
+// are kept rather than deleted because `enabled` is the thing that would have
+// to be flipped to revisit the branch, and a lever with no tests under it is
+// worse than a dead end with them.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PERSONALITIES, runAiTurn } from '../src/ai/ai';
 import { TECHS, TECHS_BY_ID } from '../src/model/techs';
 import { foundCity } from '../src/sim/city';
 import { createGame, spawnUnit } from '../src/sim/gamestate';
-import { ALT_VICTORY, ENDING_FOCUS, missingEndingTech, wantsItsEnding } from '../src/sim/endings';
+import {
+  ALT_VICTORY,
+  ENDING_FOCUS,
+  ENDING_LIST,
+  missingEndingTech,
+  wantsItsEnding,
+} from '../src/sim/endings';
 import { researchOrder } from '../src/sim/spying';
 import type { FactionId, GameState, Player } from '../src/model/types';
 
 const WAS = { ...ENDING_FOCUS };
+const LIST_WAS = ENDING_LIST.enabled;
 // The rule ships **off** -- see `ENDING_FOCUS.enabled` -- so every test below
 // that exercises it has to turn it on, and one test asserts the default
 // itself. Restored afterwards so a leak cannot make the next file's game a
 // different game.
+//
+// `ENDING_LIST` goes off with it, for the reason in the header note: with
+// section 231's two entries in the list the branch cannot be reached at all,
+// so turning only `ENDING_FOCUS` on would measure the list instead and every
+// assertion here would be about the wrong mechanism.
 beforeEach(() => {
   ENDING_FOCUS.enabled = true;
   ENDING_FOCUS.afterList = true;
   ENDING_FOCUS.minCities = 3;
+  ENDING_LIST.enabled = false;
 });
-afterEach(() => Object.assign(ENDING_FOCUS, WAS));
+afterEach(() => {
+  Object.assign(ENDING_FOCUS, WAS);
+  ENDING_LIST.enabled = LIST_WAS;
+});
 
 const endingOf = (faction: FactionId) =>
   TECHS.find((t) => t.faction === faction && t.flags.includes('ending'))!;

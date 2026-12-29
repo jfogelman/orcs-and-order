@@ -20,13 +20,14 @@ import { PERSONALITIES, RESEARCH_TRACE, runAiTurn } from '../src/ai/ai';
 import { TECHS_BY_ID } from '../src/model/techs';
 import { foundCity } from '../src/sim/city';
 import { createGame, spawnUnit } from '../src/sim/gamestate';
-import { ENDING_FOCUS } from '../src/sim/endings';
+import { ENDING_FOCUS, ENDING_LIST } from '../src/sim/endings';
 import { NAVAL } from '../src/ai/naval';
 import { researchOrder } from '../src/sim/spying';
 import type { FactionId, GameState, Player } from '../src/model/types';
 
 const WAS = { ...ENDING_FOCUS };
 const NAVAL_WAS = NAVAL.enabled;
+const LIST_WAS = ENDING_LIST.enabled;
 /**
  * The boats are switched off for these tests, and finding out why was the
  * point of writing them.
@@ -49,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   NAVAL.enabled = NAVAL_WAS;
   Object.assign(ENDING_FOCUS, WAS);
+  ENDING_LIST.enabled = LIST_WAS;
   RESEARCH_TRACE.on = false;
   RESEARCH_TRACE.counts = {};
 });
@@ -122,8 +124,16 @@ describe('the research trace, section 230', () => {
     expect(tally('wandering', 'listDepth')).toBe(order.indexOf(them.researching!) + 1);
   });
 
+  // The next two are a matched pair on one board, one lever apart, and both
+  // run with `ENDING_LIST` **off**: before section 231 the Wandering Folk's
+  // list omitted their ending, so a side holding the whole list and the whole
+  // road bar the last stop had a dry list and an unlearned ending at the same
+  // time. That is the only state in which the fallback and the `afterList`
+  // branch disagree, and section 231 removed it -- see the test below the pair.
+  // The 36-game probe these tests price was run on this list.
   it('tags the fallback when the list has nothing researchable left', () => {
     RESEARCH_TRACE.on = true;
+    ENDING_LIST.enabled = false;
     const id = 'nowhere-left-but-up';
     const knows = [...researchOrder(PERSONALITIES.wandering.techPriority), ...road(id)].filter(
       (x) => x !== id,
@@ -139,6 +149,7 @@ describe('the research trace, section 230', () => {
 
   it('tags the ending branch separately from the fallback it sits in front of', () => {
     RESEARCH_TRACE.on = true;
+    ENDING_LIST.enabled = false;
     ENDING_FOCUS.enabled = true;
     ENDING_FOCUS.minCities = 3;
     const id = 'nowhere-left-but-up';
@@ -152,6 +163,28 @@ describe('the research trace, section 230', () => {
     // whole reason the tags are separate.
     expect(them.researching).toBe(id);
     expect(tally('wandering', 'ending')).toBe(1);
+    expect(tally('wandering', 'cheapest')).toBe(0);
+  });
+
+  it('leaves the ending branch nothing to answer once the list names every ending', () => {
+    // Section 231, asserted rather than reasoned about. The same board with
+    // the lever at its shipped value: the list now asks for the ending, so the
+    // side studies it off the list, and the `ending` tag stays empty with the
+    // branch switched on. A dry list is now only reachable once the ending is
+    // learned, and `missingEndingTech` is null from then on -- so the branch
+    // sits between two states that cannot both hold, for any faction.
+    RESEARCH_TRACE.on = true;
+    ENDING_FOCUS.enabled = true;
+    ENDING_FOCUS.minCities = 3;
+    const id = 'nowhere-left-but-up';
+    const knows = [...researchOrder(PERSONALITIES.wandering.techPriority), ...road(id)].filter(
+      (x) => x !== id,
+    );
+    const { state, them } = board('wandering', knows);
+    runAiTurn(state, them.id);
+    expect(them.researching).toBe(id);
+    expect(tally('wandering', 'list')).toBe(1);
+    expect(tally('wandering', 'ending')).toBe(0);
     expect(tally('wandering', 'cheapest')).toBe(0);
   });
 

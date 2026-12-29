@@ -7,7 +7,7 @@ import { awardXp, XP } from './combat';
 import { STANDING, adjustStanding } from './diplomacy';
 import { noteFound } from './detection';
 import { isDisguised, uncover } from './disguise';
-import { endingFor, endingWorks, isEndingPiece } from './endings';
+import { ENDING_LIST, endingFor, endingWorks, isEndingPiece } from './endings';
 import { log, unitsAt, withRng } from './gamestate';
 import { seenBy } from './burrow';
 import { UNSEEN_TRACE, hiddenFrom, unseenOdds } from './unseen';
@@ -1288,18 +1288,32 @@ function readingOf(state: GameState, city: City): CityReading {
 export const SINK_PAIR = ['someone-elses-business', 'everyone-has-a-price'];
 
 /**
- * A side's research priorities, with section 195's reordering applied.
+ * A side's research priorities, with section 195's reordering applied and
+ * section 231's addition taken back out when its lever is off.
  *
  * The pair is lifted out and spliced back in at `SPY.aiListAt`, keeping its
  * own order, so the licence still follows the key -- one entry later, not
  * eighty turns later. Off (`null`) this returns the list it was given, and the
  * identity is what `control()` relies on.
+ *
+ * **The `ENDING_LIST` filter runs first, before the splice**, which matters
+ * and is tested: `SPY.aiListAt` is an index into the list, so dropping two
+ * entries after the splice would move the sink pair relative to everything
+ * below it and the control arm would differ from the shipped game in a second
+ * way. Filtering first means the control arm reproduces the list exactly as it
+ * stood before this section, which is the only thing that makes it a control.
+ *
+ * This is the one chokepoint both readers go through -- `chooseResearch` and
+ * the tech-tree generator -- so the lever does not need to be repeated.
  */
 export function researchOrder(priority: string[]): string[] {
+  const given = ENDING_LIST.enabled
+    ? priority
+    : priority.filter((id) => !ENDING_LIST.ids.includes(id));
   const at = SPY.aiListAt;
-  if (at === null) return priority;
-  const rest = priority.filter((id) => !SINK_PAIR.includes(id));
-  const ours = SINK_PAIR.filter((id) => priority.includes(id));
+  if (at === null) return given;
+  const rest = given.filter((id) => !SINK_PAIR.includes(id));
+  const ours = SINK_PAIR.filter((id) => given.includes(id));
   const where = Math.max(0, Math.min(at, rest.length));
   return [...rest.slice(0, where), ...ours, ...rest.slice(where)];
 }

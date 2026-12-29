@@ -213,6 +213,19 @@ export const ENDING_FOCUS = {
    * three late fixtures still drift below the list, so the rule does change
    * games -- it does not abolish the long ones, which is exactly what
    * `RESEARCH_TRACE`'s 7-12% said it should do.
+   *
+   * **Refused in both positions, so this stays off for good.** The below-the-
+   * list version was measured over 216 games and is inert: `cir` 0 in all four
+   * cells against the other version's 15 per 216, the Wandering road 16 to 23
+   * of 64 survivors at p = 0.249, every other side flat to the integer and
+   * turns identical in both arms. The rule reaches -- seven more survivors
+   * learn the stop -- and not one of them builds.
+   *
+   * Position was the whole effect: it pays only where it preempts the list,
+   * and preempting the list buys a different game. The code is kept with both
+   * measurements on it rather than deleted, because the next section's cheaper
+   * answer (`ENDING_LIST`, below) is the one the diagnosis actually pointed at
+   * and this is what it is measured against.
    */
   enabled: false,
   /**
@@ -265,6 +278,44 @@ export const ENDING_FOCUS = {
    */
   afterList: true,
   minCities: 3,
+};
+
+/**
+ * Whether a faction's own ending road may appear in its own research list.
+ *
+ * **The cheap answer section 230 spent two sweeps arriving at.** That section
+ * asked why a side on a longer road reaches its ending advance less than half
+ * as often as a poorer side on a shorter one, ruled out income, and found the
+ * cause in the list: the Wandering Folk's `techPriority` named neither
+ * `caravan-building` nor `nowhere-left-but-up`, so the only way they ever
+ * reached their own ending was the cheapest-available fallback. Every other
+ * faction's ending sits in its list -- the Hive's at effective 3 of 32
+ * reaching 98-100% of the time, the Unbound's at 20 of 30 reaching 52%, the
+ * Kingdom's at 27 of 30 reaching 62% -- and the Wandering Folk's was the one
+ * omission.
+ *
+ * Section 230 then built `ENDING_FOCUS` to route *around* the list, and both
+ * positions were refused: in front of it the branch rewrites the game, behind
+ * it the branch is inert. So this section does the thing the diagnosis
+ * pointed at in the first place and puts the two advances in the list, which
+ * is a data change in `PERSONALITIES.wandering` and needs no branch at all.
+ *
+ * **`ids` exists so the sweep can take the change back out.** A data edit to
+ * a personality list is invisible to the sweep's identity guard, which
+ * fingerprints `LEVERS`; without a lever the control arm would have to be a
+ * stashed edit, which is section 59's trap. Off, `researchOrder` filters these
+ * ids out of whatever list it is handed, which reproduces the shipped game
+ * before this section exactly -- and that identity is what `control()` and the
+ * `as shipped` arm rely on.
+ *
+ * Named rather than derived from the `ending` flag, for the same reason
+ * `SINK_PAIR` is: `nowhere-left-but-up` carries the flag but `caravan-building`
+ * carries `anyone-parks`, and "the advances this section added to one list" is
+ * not a shape the tech table can be asked for.
+ */
+export const ENDING_LIST = {
+  enabled: true,
+  ids: ['caravan-building', 'nowhere-left-but-up'],
 };
 
 /**

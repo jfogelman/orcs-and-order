@@ -20,7 +20,7 @@ import { TRADE } from '../src/sim/trade';
 import { PILLAGE } from '../src/sim/roads';
 import { POSTS } from '../src/sim/posts';
 import { SPECIALS } from '../src/model/terrain';
-import { ALT_VICTORY, ENDING_FOCUS } from '../src/sim/endings';
+import { ALT_VICTORY, ENDING_FOCUS, ENDING_LIST } from '../src/sim/endings';
 import { GOBLIN_SCOUT } from '../src/model/units';
 import { NAVAL } from '../src/ai/naval';
 import { INTIMIDATE, LEGION, RAIDER_TIERS } from '../src/sim/wilds';
@@ -351,6 +351,11 @@ export const control = () => {
   ENDING_FOCUS.enabled = false;
   ENDING_FOCUS.afterList = true;
   ENDING_FOCUS.minCities = 3;
+  // Section 231. On, which is the shipped game: the Wandering Folk's own
+  // ending road is on their research list. Off reproduces every game played
+  // before that section, which is what the control arm needs.
+  ENDING_LIST.enabled = true;
+  ENDING_LIST.ids = ['caravan-building', 'nowhere-left-but-up'];
   // Section 111's follies ship too, so the game being measured has them.
   FOLLIES.enabled = true;
   AI_TUNING.sharedFollyFirst = true;

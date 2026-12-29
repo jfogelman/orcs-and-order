@@ -22,7 +22,7 @@ Section 230 added the three list columns. The road is only half of what gates an
 | Horde | Somebody Knocked | 7 | 430 | 480 | 30 of 35 | 0 | 24 | 1982 |
 | Kingdom | Do Not Touch That | 12 | 965 | 1199 | 27 of 30 | **1** (See the World) | 17 | 1456 |
 | Hive | All Is The Hive | 4 | 165 | 174 | 3 of 32 | 0 | 0 | 0 |
-| Wandering Folk | Nowhere Left But Up | 10 | 700 | 839 | **not listed** | **2** (Somewhere To Ask From, Nowhere Left But Up) | 19 | 2015 |
+| Wandering Folk | Nowhere Left But Up | 10 | 700 | 839 | 18 of 28 | 0 | 9 | 665 |
 | Unbound | The Arrangement Became Permanent | 10 | 1035 | 1230 | 20 of 30 | 0 | 11 | 675 |
 
 **Horde:** First Orc (0) → The Meaning of Orc (25) → To Be An Orc (45) → Axes (50) → Axes Make You Crazy (80) → The Dead are Messed Up (130) → Somebody Knocked (100)
@@ -988,18 +988,20 @@ Listed in the order the AI really walks -- `researchOrder` (`src/sim/spying.ts`)
 12. The One-Headed Sort (95)
 13. Joy Making (65)
 14. Wall Building (75) — *on the road to its ending*
-15. Hammers of Glory (85)
-16. An Order Of One (125) — *on the road to its ending*
-17. Happiness (105)
-18. Asking Around (85)
-19. A Word In The Wrong Ear (120)
-20. Nobody In Particular (160)
-21. A Guide, Picked Up (130)
-22. Caught, Not Bred (185)
-23. Insanity (150)
-24. Setting Things Alight (165)
-25. The Cold Shoulder (180)
-26. The Argument With The Sky (70)
+15. Somewhere To Ask From (80) — *on the road to its ending*
+16. Hammers of Glory (85)
+17. An Order Of One (125) — *on the road to its ending*
+18. Nowhere Left But Up (200) — *on the road to its ending*
+19. Happiness (105)
+20. Asking Around (85)
+21. A Word In The Wrong Ear (120)
+22. Nobody In Particular (160)
+23. A Guide, Picked Up (130)
+24. Caught, Not Bred (185)
+25. Insanity (150)
+26. Setting Things Alight (165)
+27. The Cold Shoulder (180)
+28. The Argument With The Sky (70)
 
 **Unbound**
 

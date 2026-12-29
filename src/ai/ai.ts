@@ -558,6 +558,17 @@ export const PERSONALITIES: Record<FactionId, AiPersonality> = {
    * with no homeland roster has nothing at all until it can field something,
    * and because `tier-warband` gates both the Mystic and the whole upper half
    * of the fork.
+   *
+   * **Section 231 put their own ending road on it, which section 142 did not.**
+   * The list named every unit tier and both gold sinks and neither
+   * `caravan-building` nor `nowhere-left-but-up` -- the same omission section
+   * 142 is written about, one level up: a faction's own *ending* reached only
+   * by the cheapest-thing fallback rather than by any intention. The symptom
+   * was the one this comment already describes, measured again in a different
+   * column: 18-33% of games ever reaching the advance, against the Hive's
+   * 98-100% from effective position 3 and the Unbound's 52% from position 20.
+   * `ENDING_LIST` in `src/sim/endings.ts` is the lever that takes it back out,
+   * and carries the whole measurement.
    */
   wandering: {
     // Between the Horde's spread and the Hive's five. They expand like an
@@ -587,8 +598,22 @@ export const PERSONALITIES: Record<FactionId, AiPersonality> = {
       'tier-brute',
       'joy-making',
       'wall-building',
+      // **Section 231, and each of these sits directly behind its own last
+      // prerequisite rather than at the bottom.** This is the Unbound's
+      // `archon-tech` note below, applied before it had to be learned twice:
+      // listed last, an entry on a list this side only gets seventeen deep is
+      // an entry nobody reaches. `caravan-building` needs `wall-building`,
+      // immediately above; `nowhere-left-but-up` needs `caravan-building` and
+      // `signature-champion`, immediately above it in turn.
+      //
+      // Before this they were on no list at all, which section 230 measured:
+      // this side reached its own ending advance 18-33% of the time against
+      // every other faction's 34-100%, on nothing but the cheapest-available
+      // fallback, 1.8 to 3.0 decisions a game.
+      'caravan-building',
       'hammers-of-glory',
       'signature-champion',
+      'nowhere-left-but-up',
       'happiness',
       // Espionage after the fighting advances, exactly as the Hive's note
       // explains: asked for earlier, sixty beakers of it displaces a weapon

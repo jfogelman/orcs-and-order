@@ -53,6 +53,7 @@ import { SPELL_TURNS } from '../src/sim/status';
 import {
   ALT_VICTORY,
   ENDING_FOCUS,
+  ENDING_LIST,
   endingFor,
   endingWorks,
   workStanding,
@@ -291,6 +292,19 @@ export const LEVERS: Record<string, object> = {
    * by an eighteen-game smoke before paying for the real thing.
    */
   ENDING_FOCUS,
+  /**
+   * Section 231: whether the Wandering Folk's own ending road is on their
+   * research list.
+   *
+   * Registered with the lever this time rather than after the arms, which is
+   * what `ENDING_FOCUS` above had to learn from a refused smoke. It matters
+   * more here than for most entries, because the change this gates is a data
+   * edit in `PERSONALITIES.wandering` -- the identity guard can only see it
+   * through this table, so without the entry a two-arm ladder would
+   * fingerprint as one arm run twice and be refused, or worse, the control arm
+   * would have had to be a stashed edit.
+   */
+  ENDING_LIST,
   /**
    * Section 176: whether what a city can build arrives in cost order or in the
    * order its advances did. Registered with the lever, as everything above is

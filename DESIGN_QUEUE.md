@@ -26451,3 +26451,102 @@ Hive's at effective 3 of 32 reaching 98-100%, the Unbound's at 20 of 30
 reaching 52%. That is the next section, and it changes `tests/endingPriority.ts`'s
 `expect(missing).toEqual(['wandering'])`, which was written to fail when
 somebody fixes this.
+
+## 231. Put the ending on the list
+
+Section 230's diagnosis was that the list, not the road, is what gates an ending,
+and that the Wandering Folk's `techPriority` named neither of the two stops on
+their own. It then built `ENDING_FOCUS` to route *around* the list and was
+refused twice -- collateral in front of it, inertness behind it. This section
+does the thing the diagnosis pointed at in the first place.
+
+### The change
+
+Two entries in `PERSONALITIES.wandering.techPriority`, each directly behind its
+own last prerequisite: `caravan-building` after `wall-building`, and
+`nowhere-left-but-up` after `signature-champion`. That placement is not a
+preference -- it is the Unbound's `archon-tech` note applied without having to
+learn it twice, which section 152 paid for with `nobody fielded an Archon: 0/12`
+against a list whose ending sat at the bottom.
+
+`docs/TECH_TREE.md`, regenerated off the change:
+
+| | before | after |
+|---|---|---|
+| where the ending sits | **not listed** | 18 of 28 |
+| road advances unlisted | 2 | **0** |
+| asked for first, off the road | 19 advances, 2015 beakers | 9, 665 |
+
+So their ending now sits between the Unbound's 20 of 30 (52-68% reached) and the
+Kingdom's 27 of 30 (62%), and the detour ahead of it is a third of what it was.
+
+### The lever, and why a data change needs one
+
+`ENDING_LIST` in `src/sim/endings.ts`, registered in `LEVERS` **with** the
+change rather than after the arms -- the mistake `ENDING_FOCUS` made and a
+refused smoke caught. It matters more here than for most entries: the change
+itself is a data edit to a personality list, which the identity guard cannot
+see, so without the lever the control arm would have had to be a stashed edit.
+That is section 59's trap exactly.
+
+`researchOrder` filters the two ids out when the lever is off, and **the filter
+runs before section 195's splice**, which is asserted. `SPY.aiListAt` is an
+index: dropping two entries afterwards would shift the gold-sink pair relative
+to everything below it, and the control arm would have differed from the shipped
+game in a second way nobody asked for.
+
+### What it does to section 230's branch
+
+**It kills it by construction, and that is worth stating plainly.** With every
+faction's ending on its own list, a list can only run dry once its ending is
+learned -- and `missingEndingTech` is null from that moment -- so the
+`afterList` branch, which sits *between* a dry list and the cheapest-available
+fallback, has nothing left to answer for any of the five. `tests/endingFocus.ts`
+now pins `ENDING_LIST` off for the whole file and says why; the branch's tests
+describe the list as it stood when the 216-game run measured it.
+`tests/researchTrace.ts` gained a test asserting the new state rather than
+leaving it as a note.
+
+### The fixture canary
+
+| | seeds tried | reaches turn 299 | run |
+|---|---|---|---|
+| no branch, old list | 1 | yes, the first | 35s |
+| branch in front of the list | **all 25** | **none** | 255s |
+| branch below the list | 1 | yes, the first | 39s |
+| **ending on the list (this)** | **1** | **yes, the first** | **26s** |
+
+All three late fixtures drift, so the game did change; the long games still
+exist, so it did not abolish them. That is the signature the canary is for, and
+the reason this ships on where the branch shipped off.
+
+### The arm, pre-registered
+
+`SWEEP_LIST`, two arms, labelled `list omits it` and `list names it` rather than
+`as shipped` -- the change is already the default, so saying which way round the
+lever is beats leaving a reader of the report to work it out. There is no dose to
+ladder: the entries are on the list or they are not.
+
+**Primary:** `road` for `wandering`, from 16 of 64 survivors (25%). Registered
+expectation: **a rise into the 50-65% band**, in line with the reference
+positions. Reaching the Hive's 98-100% would mean something other than the list
+moved.
+
+**Secondary, and the one that decides whether it ships:** `works` and `cir`.
+Section 230's below-the-list arm lifted the advance by seven survivors and
+produced **zero** caravans, and left open whether that is a clock -- an advance
+learned near turn 240 against three works costing a thousand shields. This arm
+learns it on the research curve rather than as a late fallback, which is the only
+version of the question that can answer it. A road that rises with `works` still
+at 0.1 says the clock, not the list, is what remains.
+
+**Guard:** every other side flat. One faction's list, no shared advance touched;
+a Kingdom or Hive column that moves means the lever reaches further than it
+should and the run is void rather than interesting.
+
+### No Orcpedia entry, again
+
+Research priorities are the AI's, not a rule a player can act on: nothing in the
+Orcpedia says what any side studies or in what order, and section 228 shipped the
+player-facing half of endings. The reference that *does* need to stay right is
+`docs/TECH_TREE.md`, which is regenerated and committed with the change.

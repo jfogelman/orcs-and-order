@@ -6,7 +6,7 @@ import { NEW_GAME, estimate, rawRows, report, runSweep, seedSet } from './sweep'
 import { NAVAL } from '../src/ai/naval';
 import { DOMINANCE } from '../src/sim/turn';
 import { ENDING_ROAD } from '../src/sim/research';
-import { ENDING_FOCUS } from '../src/sim/endings';
+import { ENDING_FOCUS, ENDING_LIST } from '../src/sim/endings';
 
 // The shipped game, shared with the probes. See the note at the top of it.
 import { control } from './control';
@@ -1610,6 +1610,70 @@ const buildArms = (): Arm[] => {
       research('after list', () => {
         ENDING_FOCUS.enabled = true;
         ENDING_FOCUS.afterList = true;
+      }),
+    ];
+  }
+
+  /*
+   * Section 231: the Wandering Folk's own ending road, on their own list.
+   *
+   * **The cheap answer, after section 230 spent two sweeps establishing that
+   * the list is the gate and then failing twice to route around it.** In front
+   * of the list the branch rewrote the game (324 games: object endings 16 to
+   * 80, the Kingdom's wins tripled, turns 251 to 224) and was refused on its
+   * own pre-registered secondary. Behind the list it was inert (216 games:
+   * `cir` 0 in all four cells, road 16 to 23 of 64 survivors at p = 0.249,
+   * every other side flat to the integer). Position was the whole effect.
+   *
+   * So this arm does the thing the diagnosis pointed at: `caravan-building` and
+   * `nowhere-left-but-up` go into `PERSONALITIES.wandering.techPriority`, each
+   * directly behind its own last prerequisite. **The control arm is the lever,
+   * not a stashed edit** -- `ENDING_LIST` is in `LEVERS`, and off,
+   * `researchOrder` filters both ids back out and reproduces the list exactly
+   * as every game before this section played it.
+   *
+   * The dose is not a number and cannot be laddered: the entries are in the
+   * list or they are not. What *is* a dose is where they sit, and they sit as
+   * shallow as the road allows -- behind `wall-building` and
+   * `signature-champion` respectively -- because the Unbound's `archon-tech`
+   * note already paid for the lesson that an entry at the bottom of a list is
+   * an entry nobody reaches.
+   *
+   * **Pre-registered read.** `docs/TECH_TREE.md` regenerated off this change
+   * says the ending now sits at **18 of 28** on their effective list, with
+   * **nothing** left unlisted on its road and the off-road detours asked for
+   * ahead of it down from 19 advances and 2015 beakers to 9 and 665. The
+   * reference points in the same table: the Unbound at 20 of 30 reach theirs
+   * 52-68% of the time and the Kingdom at 27 of 30 reach 62%. So the primary is
+   * `road` for `wandering`, from a baseline of 16 of 64 survivors (25%), and
+   * the registered expectation is **a rise into the 50-65% band** -- materially
+   * short of the Hive's 98-100% from position 3, which would mean something
+   * other than the list moved.
+   *
+   * Secondary, and the one that decides whether this is worth shipping:
+   * **`works` and `cir`**. Section 230's below-the-list arm lifted the advance
+   * by seven survivors of 64 and produced **zero** circling caravans, and left
+   * open whether that is a clock -- an advance learned near turn 240 against
+   * three works costing a thousand shields. This arm learns it on the research
+   * curve instead of as a late fallback, which is the only version of the
+   * question that can answer it. A road that rises with `works` still at 0.1
+   * says the clock, not the list, is what is left.
+   *
+   * Guard: every other side flat. This is one faction's list and touches no
+   * shared advance, so a Kingdom or Hive column that moves means the lever is
+   * reaching further than it should and the run is void, not interesting.
+   */
+  if (process.env.SWEEP_LIST) {
+    return [
+      // Not 'as shipped': this section's change is already the default, so
+      // the control is the list as it stood *before* it, and the labels say so
+      // rather than leaving a reader of the report to guess which way round the
+      // lever is. Both fit the 18-wide arm column.
+      research('list omits it', () => {
+        ENDING_LIST.enabled = false;
+      }),
+      research('list names it', () => {
+        ENDING_LIST.enabled = true;
       }),
     ];
   }
