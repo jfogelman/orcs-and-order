@@ -26762,3 +26762,47 @@ Research priorities are the AI's. The Orcpedia says nothing about what any side
 studies or in what order; section 228 shipped the player-facing half of endings.
 `docs/TECH_TREE.md` is the reference this touches, and it is unchanged because
 the lever is off.
+
+### The smoke: it ladders, and the pre-registered risk is already visible
+
+18 games across three arms. Harness estimate *"about 5 minutes (3-7…) -- but a
+run this short pays all of the warm-up… budget up to 12 minutes."* Done in
+**5.7 min**, exit 0, identity guard satisfied on three arms that differ only in
+a number.
+
+**The refactor is behaviour-neutral on real games, not just on fixtures.** The
+`as shipped` cells reproduce section 231's `list names it` cells to the decimal
+on both sets -- 4.67/40.0/24.0/24.7 tuned and 8.67/75.3/58.3/33.7 held-out, same
+turns, same fights, same ending mix. That is a stronger identity check than the
+canary, because it is the same seeds through the whole changed path.
+
+**The Horde's road ladders with the dose**, which is what the arm is for:
+
+| | off | 20 | 14 |
+|---|---|---|---|
+| `road` tuned | 50% | 67% | 100% |
+| `road` held-out | 67% | 100% | 100% |
+| `works` tuned | 0.0 | 2.0 | 2.0 |
+| `works` held-out | 1.0 | 2.3 | 1.0 |
+
+**And the risk named in the pre-registration is already the shape of rung 14.**
+
+| | off | 20 | **14** |
+|---|---|---|---|
+| Horde cities tuned / held-out | 4.67 / 8.67 | 4.67 / 6.67 | **1.67 / 2.33** |
+| Horde units | 24.0 / 58.3 | 17.7 / 29.7 | **8.7 / 7.7** |
+| Kingdom cities | 7.67 / 6.00 | 9.67 / 6.33 | **12.00 / 11.33** |
+| Kingdom pop | 43.7 / 55.0 | 63.0 / 55.7 | **74.3 / 83.3** |
+
+The Horde collapses and the Kingdom grows into the space. Three games a cell, so
+this is not a result -- but it is precisely the failure this list has suffered
+twice, and the mechanism is the same one: `axes-crazy` at 80 and
+`dead-messed-up` at 130 arriving at positions 15 and 16 displace
+`wall-building`, `joy-making` and `happiness`, and a side that buys an ending
+with the advances that pay for its army has bought nothing. Rung 20 looks
+healthy by the same columns.
+
+**Both rungs stay.** Dropping 14 now would be tuning on three games, and the
+entire value of the ladder is that it separates *the hoist works* from *the
+hoist starves them*. A two-arm run at 14 alone would have confounded exactly
+those two and read as a flat null.
