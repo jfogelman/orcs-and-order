@@ -26550,3 +26550,36 @@ Research priorities are the AI's, not a rule a player can act on: nothing in the
 Orcpedia says what any side studies or in what order, and section 228 shipped the
 player-facing half of endings. The reference that *does* need to stay right is
 `docs/TECH_TREE.md`, which is regenerated and committed with the change.
+
+### The smoke: the arm reaches, and builds
+
+`SWEEP_LIST=1 SWEEP_PER_BASE=1`, 12 games. Harness estimate *"about 4 minutes
+(2-5…) -- but a run this short pays all of the warm-up… budget up to 8
+minutes."* Done in **3.7 min**, exit 0, and the identity guard took both arms.
+
+The tuned cell is byte-identical in every column, which is not a failure to
+reach: the Wandering Folk hold two towns and seven advances across those three
+games -- they are dying, and `ENDING_LIST` cannot help a side that never gets
+down the list. On held-out:
+
+| | omits | names |
+|---|---|---|
+| Wandering `road` | 0% | **100%** |
+| Wandering `works` | 0.0 | **2.0** |
+| `cir` | 0 | **1** |
+| Wandering wins | 0 | 1 |
+| `unfin` | 1 | 0 |
+
+Two of three works standing, and a circling caravan -- which section 230's
+below-the-list branch did not produce once in 216 games. The rest of that cell
+moves a lot (Horde 6.3 towns to 8.7, Unbound 2.0 to 0.3, fights 583 to 499) and
+**that is one game, not a signal**: `unfin` went 1 to 0, so a game that used to
+run out of turns now ends with a caravan, and everything downstream of a changed
+ending reshuffles. Three games a cell. None of this is a result.
+
+**This arm is well powered, which is the opposite of the last one and worth
+saying before the run.** The 216 reads `cir` against a hard 0 of 108: six
+caravans is p = 0.029 and ten is p = 0.0016, where section 230's arm would have
+needed a number it was never going to produce. On `road`, 16 of 64 survivors
+against 30 is p = 0.016 and against 40 is p = 3e-5. The registered 50-65% band
+sits well inside that.
