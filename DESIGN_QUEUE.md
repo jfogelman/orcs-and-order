@@ -26583,3 +26583,60 @@ caravans is p = 0.029 and ten is p = 0.0016, where section 230's arm would have
 needed a number it was never going to produce. On `road`, 16 of 64 survivors
 against 30 is p = 0.016 and against 40 is p = 3e-5. The registered 50-65% band
 sits well inside that.
+
+### The 216: it was the list, and it ships
+
+216 games, harness estimate *"about 65 minutes (39-84…)"*, **done in 63.2 min**,
+exit 0. Control reproduces section 230's control to the integer in every column,
+which is the identity check worth doing before reading anything else.
+
+**Primary, `road` for the Wandering Folk, over survivors:**
+
+| set | omits | names | p |
+|---|---|---|---|
+| tuned | 10 of 30 (33%) | **22 of 29 (76%)** | 0.0016 |
+| held-out | 6 of 34 (18%) | **18 of 30 (60%)** | 0.0007 |
+| **pooled** | **16 of 64** | **40 of 59** | **2.1e-6** |
+
+Both seed sets, both significant on their own, pooled at two in a million. The
+registered band was 50-65%: held-out lands in it at 60 and tuned overshoots at
+76, which is above the Unbound's 52-68 and still nowhere near the Hive's 98-100
+from position 3 -- the number that would have meant something other than the
+list moved.
+
+**Secondary, and it answers section 230's open question outright:**
+
+| | omits | names | p |
+|---|---|---|---|
+| `works` tuned | 0.3 | **1.5** | -- |
+| `works` held-out | 0.1 | **1.1** | -- |
+| `cir` tuned | 0 of 54 | **7** | 0.013 |
+| `cir` held-out | 0 of 54 | **4** | 0.118 |
+| **`cir` pooled** | **0 of 108** | **11 of 108** | **0.0007** |
+
+Section 230's branch lifted the advance by seven survivors and produced **zero**
+caravans in 216 games, and left open whether that was a clock -- an advance
+learned near turn 240 against three works costing a thousand shields. It was not
+the clock. **It was the list.** Learned on the research curve instead of as a
+late fallback, the same advance turns into eleven endings and a tenfold rise in
+works standing.
+
+**The guard passes, and it is the cleanest one this arc has had.** Pooled wins
+per 108: Kingdom 34 to 32 (p = 0.88), Hive 26 to 26 (p = 1.0), Horde 7 to 8,
+Unbound 14 to 15. The only side whose wins move is the only side whose list
+changed: the Wandering Folk, **4 to 12 of 108, p = 0.066**. Turns 261/241 to
+257/241, `unfin` 23 to 15 of 216 (p = 0.23) -- slightly fewer games run out of
+turns, which is what giving one more side a reachable ending should do and is
+not significant on its own.
+
+So the lever ships **on**, which is where it already is. Section 229 asked why a
+poorer side on a longer road reached its ending three times as often; the answer
+was four words long and took two refused sweeps to act on.
+
+**What it cost the Wandering Folk, stated because it is a real trade.** Their
+towns go 3.35/3.57 to 3.07/3.15, units 16.5/15.9 to 13.1/12.9, advances
+16.6/17.4 to 15.9/16.6, and eliminations 44 to 49 per 108. They are spending a
+thousand shields and 280 beakers on an ending instead of on an army, and it is
+worth it: eight more wins against five more deaths. That is the shape a victory
+condition is supposed to have, and it is the first time in this arc that a side
+has paid for one.
